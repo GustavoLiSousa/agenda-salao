@@ -6,10 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
 import { uploadImage } from "@/lib/upload";
 
-export async function clientSignOut(formData: FormData) {
+/** Sair da conta: sempre volta para a tela de login do cliente. */
+export async function clientSignOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect(safeNext(String(formData.get("back") ?? ""), "/minha-conta/entrar"));
+  revalidatePath("/", "layout");
+  redirect("/minha-conta/entrar");
 }
 
 function back(formData: FormData, fallback = "/minha-conta") {
