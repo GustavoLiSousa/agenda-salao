@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { sendClientError } from "@/components/error-reporter";
 
 /** Tela amigável quando algo dá errado. A falha vai para o administrador. */
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const path = usePathname();
   useEffect(() => {
     // Com "digest" a falha foi no servidor e já foi registrada lá.
     if (!error.digest) sendClientError(error.message, { stack: (error.stack ?? "").split("\n").slice(0, 6).join("\n") });
@@ -28,6 +30,12 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           Início
         </Link>
       </div>
+      <Link
+        href={`/suporte/novo?tipo=problema&pagina=${encodeURIComponent(path ?? "")}`}
+        className="text-sm text-stone-500 underline underline-offset-4 hover:text-stone-900 dark:hover:text-stone-100"
+      >
+        Relatar o problema ao suporte
+      </Link>
     </main>
   );
 }

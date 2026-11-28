@@ -6,6 +6,7 @@ import { SalonSwitcher } from "@/components/salon-switcher";
 import { BottomNav, TopNav } from "@/components/painel-nav";
 import { licenseAlert } from "@/lib/license";
 import { isPlatformAdmin, requireUser } from "@/lib/session";
+import { supportCounts } from "@/lib/support";
 import { switchSalon } from "./trocar-salao";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const { supabase, membership, memberships } = await requireUser();
   const owner = membership?.role === "owner";
-  const [admin, { data: license }] = await Promise.all([
+  const [admin, { data: license }, support] = await Promise.all([
     isPlatformAdmin(),
     owner
       ? supabase
@@ -22,6 +23,7 @@ export default async function PainelLayout({ children }: { children: React.React
           .eq("salon_id", membership!.salon.id)
           .maybeSingle<{ status: string; next_due: string | null }>()
       : Promise.resolve({ data: null }),
+    supportCounts(supabase),
   ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
@@ -84,6 +86,19 @@ export default async function PainelLayout({ children }: { children: React.React
           >
             {alert.text}
           </div>
+        )}
+        {support.unread > 0 && (
+          <Link
+            href="/suporte"
+            className="print:hidden mb-4 flex items-center justify-between gap-3 rounded-xl border border-fuchsia-200 bg-fuchsia-50 px-4 py-3 text-sm text-fuchsia-900 dark:border-fuchsia-900 dark:bg-fuchsia-950 dark:text-fuchsia-200"
+          >
+            <span>
+              {support.unread === 1
+                ? "O suporte respondeu seu chamado."
+                : `O suporte respondeu ${support.unread} chamados seus.`}
+            </span>
+            <span className="shrink-0 font-semibold">Ver ›</span>
+          </Link>
         )}
         {salon && (
           <div className="print:hidden">

@@ -8,6 +8,7 @@ export const RESERVED_SLUGS = [
   "admin",
   "app",
   "minha-conta",
+  "suporte",
   "manifest.webmanifest",
 ];
 

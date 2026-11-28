@@ -7,11 +7,13 @@ const TABS = [
   { href: "/admin", label: "Resumo" },
   { href: "/admin/saloes", label: "Salões e licenças" },
   { href: "/admin/usuarios", label: "Usuários" },
+  { href: "/admin/suporte", label: "Suporte" },
   { href: "/admin/falhas", label: "Falhas" },
   { href: "/admin/convites", label: "Convites" },
 ];
 
-export function AdminNav() {
+/** badge: chamados esperando resposta do suporte. */
+export function AdminNav({ badge = 0 }: { badge?: number }) {
   const path = usePathname();
   const on = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
   return (
@@ -27,6 +29,9 @@ export function AdminNav() {
           }`}
         >
           {t.label}
+          {t.href === "/admin/suporte" && badge > 0 && (
+            <span className="ml-1.5 rounded-full bg-fuchsia-600 px-1.5 text-xs font-semibold text-white">{badge}</span>
+          )}
         </Link>
       ))}
     </nav>
