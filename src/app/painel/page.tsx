@@ -255,7 +255,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
       {/* Avisos que pedem ação */}
       {isAdmin && (
-        <Notify href="/painel/convites">🎟️ Convites: gere códigos para novos salões entrarem na plataforma</Notify>
+        <Notify href="/admin/convites">🎟️ Convites: gere códigos para novos salões entrarem na plataforma</Notify>
       )}
       {(joinRequests ?? 0) > 0 && (
         <Notify href="/painel/profissionais#pedidos">
