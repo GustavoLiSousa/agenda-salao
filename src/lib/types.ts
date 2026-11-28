@@ -6,6 +6,9 @@ export type Salon = {
   name: string;
   whatsapp: string | null;
   address: string | null;
+  /** ponto no mapa (para "salões perto de você"); vazio até o dono marcar */
+  latitude?: number | null;
+  longitude?: number | null;
   instagram: string | null;
   logo_url: string | null;
   cover_url?: string | null;

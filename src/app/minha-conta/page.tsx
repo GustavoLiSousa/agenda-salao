@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Card, Notice } from "@/components/ui";
 import {
@@ -9,12 +10,15 @@ import {
   type MyPackageRequest,
 } from "@/lib/client-area";
 import { formatPrice, whatsappLink } from "@/lib/format";
+import { CLIENT_LOCATION_COOKIE, distanceMeters, isValidPoint, parsePoint } from "@/lib/geo";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { Icon } from "@/components/icons";
 import { clientSignOut } from "./actions";
 import { SalonCard, type SalonSummary } from "./salon-card";
 import { MyPackages } from "./my-packages";
+import { NearbyLocator } from "./nearby-locator";
+import { NearbyList } from "./nearby-list";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central do cliente", robots: { index: false } };
@@ -36,7 +40,7 @@ export default async function MinhaContaPage({
 }) {
   const { salao, vincular, busca } = await searchParams;
   const query = (busca ?? "")
-    .replace(/[%_,()]/g, " ")
+    .replace(/[%_,()"\\*]/g, " ")
     .trim()
     .slice(0, 60);
   const slug = salao && /^[a-z0-9-]{3,60}$/.test(salao) ? salao : null;
@@ -92,7 +96,9 @@ export default async function MinhaContaPage({
     ]),
   ].slice(0, 10);
   const salonCols = "id, slug, name, logo_url, address, whatsapp";
-  const [{ data: mine }, { data: found }] = await Promise.all([
+  // onde o cliente está (o navegador guarda num cookie depois que ele permite)
+  const clientPoint = parsePoint((await cookies()).get(CLIENT_LOCATION_COOKIE)?.value);
+  const [{ data: mine }, { data: found }, { data: nearRows }] = await Promise.all([
     mySlugs.length
       ? supabase.from("salons").select(salonCols).in("slug", mySlugs).returns<SalonSummary[]>()
       : Promise.resolve({ data: [] as SalonSummary[] }),
@@ -100,12 +106,37 @@ export default async function MinhaContaPage({
       ? supabase
           .from("salons")
           .select(salonCols)
-          .ilike("name", `%${query}%`)
+          // pelo nome ou pelo endereço (bairro, cidade, rua)
+          .or(`name.ilike."%${query}%",address.ilike."%${query}%"`)
           .order("name")
-          .limit(8)
+          .limit(10)
+          .returns<SalonSummary[]>()
+      : Promise.resolve({ data: null }),
+    // salões mais perto (se o banco ainda não tiver a função, só não mostra a lista)
+    clientPoint
+      ? supabase
+          .rpc("nearby_salons", { p_lat: clientPoint.lat, p_lng: clientPoint.lng, p_limit: 10 + mySlugs.length })
           .returns<SalonSummary[]>()
       : Promise.resolve({ data: null }),
   ]);
+
+  // distância até os salões salvos e os da busca
+  const coordIds = [...(mine ?? []), ...(found ?? [])].map((x) => x.id);
+  const { data: coords } =
+    clientPoint && coordIds.length
+      ? await supabase
+          .from("salons")
+          .select("id, latitude, longitude")
+          .in("id", [...new Set(coordIds)])
+          .returns<{ id: string; latitude: number | null; longitude: number | null }[]>()
+      : { data: null };
+  const distanceTo = (id: string) => {
+    const c = (coords ?? []).find((x) => x.id === id);
+    if (!clientPoint || !c || c.latitude == null || c.longitude == null) return null;
+    const p = { lat: Number(c.latitude), lng: Number(c.longitude) };
+    return isValidPoint(p) ? Math.round(distanceMeters(clientPoint, p)) : null;
+  };
+  const withDistance = (list: SalonSummary[]) => list.map((x) => ({ ...x, distance_m: distanceTo(x.id) }));
   const withRating = async (list: SalonSummary[]) =>
     Promise.all(
       list.map(async (x) => {
@@ -119,9 +150,21 @@ export default async function MinhaContaPage({
       }),
     );
   const mySalons = await withRating(
-    mySlugs.map((sl) => (mine ?? []).find((x) => x.slug === sl)).filter((x): x is SalonSummary => !!x),
+    withDistance(
+      mySlugs.map((sl) => (mine ?? []).find((x) => x.slug === sl)).filter((x): x is SalonSummary => !!x),
+    ),
   );
-  const foundSalons = found ? await withRating(found) : null;
+  // na busca, os mais perto primeiro (quem não tem localização vai para o fim, por nome)
+  const foundSalons = found
+    ? await withRating(
+        withDistance(found).sort(
+          (a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity) || a.name.localeCompare(b.name, "pt-BR"),
+        ),
+      )
+    : null;
+  const nearSalons = await withRating(
+    ((nearRows ?? []) as unknown as SalonSummary[]).filter((x) => !mySalons.some((m) => m.id === x.id)).slice(0, 10),
+  );
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 px-5 py-6 pb-16">
@@ -170,7 +213,7 @@ export default async function MinhaContaPage({
             <input
               name="busca"
               defaultValue={query}
-              placeholder="Buscar barbearia, salão ou estúdio"
+              placeholder="Buscar por nome, bairro ou cidade"
               minLength={2}
               className="min-w-0 flex-1 rounded-xl border border-white/20 bg-white/95 px-3.5 py-2.5 text-base text-stone-900 outline-none focus:ring-4 focus:ring-white/30"
             />
@@ -207,13 +250,31 @@ export default async function MinhaContaPage({
         </section>
       )}
 
-      <section className="flex flex-col gap-3" id="saloes">
+      {mySalons.length > 0 && (
+        <section className="flex flex-col gap-3" id="saloes">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
+            Meus salões
+          </h2>
+          {mySalons.map((x) => (
+            <SalonCard key={x.id} s={x} saved={favSlugs.includes(x.slug)} />
+          ))}
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3" id="perto">
         <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
-          {mySalons.length > 0 ? "Meus salões" : "Encontre seu salão pela busca acima"}
+          {mySalons.length > 0 ? "Outros salões perto de você" : "Salões perto de você"}
         </h2>
-        {mySalons.map((x) => (
-          <SalonCard key={x.id} s={x} saved={favSlugs.includes(x.slug)} />
-        ))}
+        <NearbyLocator known={!!clientPoint} />
+        {clientPoint &&
+          (nearSalons.length > 0 ? (
+            <NearbyList salons={nearSalons} />
+          ) : (
+            <Notice>
+              Ainda não encontramos salões com localização perto de você. Busque pelo nome, bairro ou cidade lá em
+              cima.
+            </Notice>
+          ))}
       </section>
 
       <section className="flex flex-col gap-3">
