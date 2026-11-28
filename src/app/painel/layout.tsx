@@ -31,11 +31,11 @@ export default async function PainelLayout({ children }: { children: React.React
     <div className="min-h-screen pb-24 md:pb-10">
       <header className="print:hidden sticky top-0 z-20 border-b border-stone-200/80 bg-[var(--background)]/90 backdrop-blur dark:border-stone-800">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <Link href="/painel" className="flex min-w-0 items-center gap-2">
+          <Link href="/painel" className="flex shrink-0 items-center gap-2">
             {salon ? (
               <>
                 <SalonLogo salon={salon} />
-                <span className="min-w-0">
+                <span className="min-w-0 md:hidden xl:block">
                   <span className="block max-w-[11rem] truncate font-display text-lg font-semibold leading-tight sm:max-w-xs">
                     {salon.name}
                   </span>

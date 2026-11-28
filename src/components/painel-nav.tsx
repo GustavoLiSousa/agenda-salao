@@ -31,7 +31,7 @@ export const NAV = [
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
   { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
   { href: "/painel/auditoria", label: "Auditoria", icon: I.settings, desktopOnly: true, ownerOnly: true },
-  { href: "/admin", label: "Administração", icon: I.shield, desktopOnly: true, adminOnly: true },
+  { href: "/admin", label: "Admin", icon: I.shield, desktopOnly: true, adminOnly: true },
 ];
 
 export type NavAccess = { owner: boolean; perms: string[]; admin?: boolean };
@@ -69,12 +69,12 @@ function Icon({ d }: { d: string }) {
 export function TopNav({ access }: { access: NavAccess }) {
   const active = useActive();
   return (
-    <nav className="hidden gap-1 md:flex">
+    <nav className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
       {visible(access).map((n) => (
         <Link
           key={n.href}
           href={n.href}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
             active(n.href)
               ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
               : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
