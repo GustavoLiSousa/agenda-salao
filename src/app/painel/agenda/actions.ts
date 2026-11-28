@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
+import { deliverPushes } from "@/lib/push";
 import { requireSalon } from "@/lib/session";
 import { zonedToDate } from "@/lib/time";
 
@@ -27,6 +29,7 @@ export async function setStatus(formData: FormData) {
       p_reason: "Desmarcado pelo salão",
     });
     if (error) back(returnTo, `erro=${encodeURIComponent(error.message)}`);
+    after(deliverPushes);
   } else if (["completed", "no_show", "confirmed"].includes(status)) {
     const { error } = await supabase.from("appointments").update({ status }).eq("id", id);
     if (error) back(returnTo, `erro=${encodeURIComponent(error.message)}`);
@@ -55,6 +58,7 @@ export async function bookByStaff(_: StaffBookState, formData: FormData): Promis
     p_notes: String(formData.get("notes") ?? ""),
   });
   if (error) return { error: error.message };
+  after(deliverPushes);
 
   revalidatePath("/painel/agenda");
   redirect(`/painel/agenda?data=${String(formData.get("day"))}&ok=1`);

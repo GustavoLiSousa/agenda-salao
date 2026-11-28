@@ -4,16 +4,18 @@ import { BrandMark } from "@/components/brand-mark";
 import { SalonBanner, SalonLogo } from "@/components/salon-brand";
 import { SalonSwitcher } from "@/components/salon-switcher";
 import { BottomNav, TopNav } from "@/components/painel-nav";
+import { LiveAlerts, PushPrompt } from "@/components/avisos";
 import { licenseAlert } from "@/lib/license";
+import { vapidPublicKey } from "@/lib/push";
 import { isPlatformAdmin, requireUser } from "@/lib/session";
 import { switchSalon } from "./trocar-salao";
 
 export const dynamic = "force-dynamic";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, membership, memberships } = await requireUser();
+  const { supabase, user, membership, memberships } = await requireUser();
   const owner = membership?.role === "owner";
-  const [admin, { data: license }] = await Promise.all([
+  const [admin, { data: license }, { count: unread }] = await Promise.all([
     isPlatformAdmin(),
     owner
       ? supabase
@@ -22,6 +24,10 @@ export default async function PainelLayout({ children }: { children: React.React
           .eq("salon_id", membership!.salon.id)
           .maybeSingle<{ status: string; next_due: string | null }>()
       : Promise.resolve({ data: null }),
+    // avisos ainda não vistos (novo agendamento, desmarcou...)
+    membership
+      ? supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
+      : Promise.resolve({ count: 0 }),
   ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
@@ -55,6 +61,7 @@ export default async function PainelLayout({ children }: { children: React.React
           </Link>
           {membership && <TopNav access={access} />}
           <div className="flex shrink-0 items-center gap-3">
+            {membership && <LiveAlerts userId={user.id} initialUnread={unread ?? 0} />}
             {membership && memberships.length > 1 && (
               <SalonSwitcher
                 current={membership.salon.id}
@@ -85,6 +92,7 @@ export default async function PainelLayout({ children }: { children: React.React
             {alert.text}
           </div>
         )}
+        {membership && <PushPrompt publicKey={vapidPublicKey()} />}
         {salon && (
           <div className="print:hidden">
             <SalonBanner salon={salon} />
