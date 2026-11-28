@@ -48,7 +48,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
     { data: pkgMine },
     { data: reqData },
     { data: services },
-    { data: pros },
+    { data: prosData },
     { data: pkgData },
     { data: reviewData },
     { data: scoreData },
@@ -72,13 +72,8 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
       .order("name")
       .returns<Service[]>(),
     supabase
-      .from("professionals")
-      .select("*")
-      .eq("salon_id", salon.id)
-      .eq("active", true)
-      .order("sort_order")
-      .order("name")
-      .returns<Professional[]>(),
+      .rpc("public_professionals", { p_salon: salon.id })
+      .returns<Professional>(),
     supabase
       .from("packages")
       .select("*, items:package_items(service_id, quantity, service:services(name, price_cents, active))")
@@ -96,6 +91,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
       .limit(1)
       .returns<{ name: string | null; phone: string }[]>(),
   ]);
+  const pros = prosData as unknown as Professional[] | null;
 
   const appts = ((apptData ?? []) as unknown as MyAppointment[]).filter((a) => a.salon_slug === slug);
   const now = Date.now();

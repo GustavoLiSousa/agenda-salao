@@ -15,6 +15,7 @@ const I = {
   box: "M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8",
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  clock: "M12 7.5V12l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   shield: "M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Zm-3 9 2 2 4-4",
   help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
@@ -31,7 +32,7 @@ export const NAV = [
   { href: "/painel/pacotes", label: "Pacotes", icon: I.box, desktopOnly: true, perm: "pacotes" },
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
   { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
-  { href: "/painel/auditoria", label: "Auditoria", icon: I.settings, desktopOnly: true, ownerOnly: true },
+  { href: "/painel/auditoria", label: "Auditoria", icon: I.clock, desktopOnly: true, ownerOnly: true },
   { href: "/suporte", label: "Suporte", icon: I.help, desktopOnly: true },
   { href: "/admin", label: "Admin", icon: I.shield, desktopOnly: true, adminOnly: true },
 ];
@@ -67,23 +68,48 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-/** Abas no topo (computador) */
-export function TopNav({ access }: { access: NavAccess }) {
+const GROUPS: { title: string; hrefs: string[] }[] = [
+  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes"] },
+  {
+    title: "Negócio",
+    hrefs: ["/painel/relatorios", "/painel/servicos", "/painel/pacotes", "/painel/profissionais", "/painel/avaliacoes"],
+  },
+];
+
+/** Menu lateral (computador), em grupos. O que não está num grupo vai para "Conta". */
+export function SideNav({ access }: { access: NavAccess }) {
   const active = useActive();
+  const items = visible(access);
+  const grouped = new Set(GROUPS.flatMap((g) => g.hrefs));
+  const groups = [
+    ...GROUPS.map((g) => ({ title: g.title, items: items.filter((n) => g.hrefs.includes(n.href)) })),
+    { title: "Conta", items: items.filter((n) => !grouped.has(n.href)) },
+  ].filter((g) => g.items.length);
   return (
-    <nav className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
-      {visible(access).map((n) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-            active(n.href)
-              ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
-              : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"
-          }`}
-        >
-          {n.label}
-        </Link>
+    <nav className="flex flex-col gap-5">
+      {groups.map((g) => (
+        <div key={g.title} className="flex flex-col gap-0.5">
+          <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-stone-400">{g.title}</p>
+          {g.items.map((n) => {
+            const on = active(n.href);
+            return (
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                  on
+                    ? "bg-gradient-to-r from-fuchsia-600 to-rose-500 text-white shadow-md shadow-fuchsia-500/20"
+                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800/70 dark:hover:text-stone-100"
+                }`}
+              >
+                <span className={on ? "text-white" : "text-stone-400"}>
+                  <Icon d={n.icon} />
+                </span>
+                {n.label}
+              </Link>
+            );
+          })}
+        </div>
       ))}
     </nav>
   );

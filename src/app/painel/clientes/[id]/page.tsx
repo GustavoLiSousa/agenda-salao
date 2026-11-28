@@ -235,7 +235,8 @@ export default async function ClientePage({
         <PackagesCard
           clientId={c.client_id}
           owned={owned ?? []}
-          offers={(offers ?? []).filter((p) => p.items.length > 0)}
+          offers={can(membership, "pacotes") ? (offers ?? []).filter((p) => p.items.length > 0) : []}
+          canSell={can(membership, "pacotes")}
           tz={tz}
           isOwner={membership.role === "owner"}
         />

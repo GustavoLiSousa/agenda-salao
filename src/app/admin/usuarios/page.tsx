@@ -60,7 +60,7 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
               <li key={u.id} className="flex flex-col gap-1.5 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{u.name || "Sem nome"}</span>
-                  <span className="text-sm text-stone-500">{u.email}</span>
+                  <span className="min-w-0 break-all text-sm text-stone-500">{u.email}</span>
                   {roles.map((r) => (
                     <Badge key={r} className={ROLES[r].cls}>
                       {ROLES[r].label}
@@ -68,7 +68,7 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
                   ))}
                   {!u.confirmed && <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">E-mail não confirmado</Badge>}
                 </div>
-                <ul className="text-xs text-stone-600 dark:text-stone-400">
+                <ul className="break-words text-xs text-stone-600 dark:text-stone-400">
                   {u.memberships.map((m) => (
                     <li key={m.slug}>
                       {m.role === "owner" ? "Dono do" : "Trabalha no"} <b>{m.salon}</b>

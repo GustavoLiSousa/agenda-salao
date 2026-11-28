@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-stone-900 focus:ring-4 focus:ring-stone-900/5 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:focus:border-stone-300";
+  "w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-stone-900 focus:ring-4 focus:ring-stone-900/5 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:focus:border-stone-300";
 
 export function Field({
   label,
@@ -103,10 +103,10 @@ export function PageHeader({
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-stone-200/80 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
-      <p className="text-xs font-medium uppercase tracking-wider text-stone-500">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold text-stone-900 dark:text-stone-50">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-stone-500">{hint}</p>}
+    <div className="min-w-0 rounded-2xl border border-stone-200/80 bg-white p-4 dark:border-stone-800 dark:bg-stone-900">
+      <p className="break-words text-xs font-medium uppercase tracking-wider text-stone-500">{label}</p>
+      <p className="mt-1 break-words font-display text-2xl font-semibold text-stone-900 dark:text-stone-50">{value}</p>
+      {hint && <p className="mt-0.5 break-words text-xs text-stone-500">{hint}</p>}
     </div>
   );
 }

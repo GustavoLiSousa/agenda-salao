@@ -38,7 +38,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const { data: salon } = await supabase.from("salons").select("*").eq("slug", slug).maybeSingle<Salon>();
   if (!salon) notFound();
 
-  const [{ data: services }, { data: professionals }] = await Promise.all([
+  const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
       .from("services")
       .select("*")
@@ -48,14 +48,10 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
       .order("name")
       .returns<Service[]>(),
     supabase
-      .from("professionals")
-      .select("*")
-      .eq("salon_id", salon.id)
-      .eq("active", true)
-      .order("sort_order")
-      .order("name")
-      .returns<Professional[]>(),
+      .rpc("public_professionals", { p_salon: salon.id })
+      .returns<Professional>(),
   ]);
+  const professionals = professionalsData as unknown as Professional[] | null;
 
   const { data: pkgData } = await supabase
     .from("packages")

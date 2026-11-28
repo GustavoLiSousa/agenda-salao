@@ -10,12 +10,14 @@ export function PackagesCard({
   offers,
   tz,
   isOwner,
+  canSell = true,
 }: {
   clientId: string;
   owned: ClientPackage[];
   offers: SalonPackage[];
   tz: string;
   isOwner: boolean;
+  canSell?: boolean;
 }) {
   const names = new Map(owned.flatMap((cp) => cp.items.map((i) => [i.service_id, i.service?.name ?? "serviço"])));
   return (
@@ -128,7 +130,7 @@ export function PackagesCard({
             <Button className="sm:self-start">Registrar venda</Button>
           </form>
         </details>
-      ) : (
+      ) : !canSell ? null : (
         <p className="text-xs text-stone-400">Crie pacotes em Painel › Pacotes para vender aqui.</p>
       )}
     </Card>
