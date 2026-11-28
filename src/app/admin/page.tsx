@@ -36,13 +36,13 @@ export default async function AdminHome() {
       <PageHeader title="Resumo da plataforma" subtitle="Licenças, cadastros e falhas de todos os salões." />
       {failed && <Notice kind="error">Não consegui carregar os dados: {failed.message}</Notice>}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
         <Stat label="Salões" value={list.length} hint={`${list.filter((s) => s.status === "ativa").length} com licença ativa`} />
         <Stat label="Recebe por mês" value={formatPrice(monthly)} hint="Licenças ativas" />
         <Stat label="Atrasados" value={late.length} hint={soon.length ? `${soon.length} vencem em até 7 dias` : "Nenhum vencendo"} />
         <Stat label="Falhas abertas" value={openErrors.length >= 5 ? "5+" : openErrors.length} hint="Para o suporte" />
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Proprietários" value={count.owner} />
         <Stat label="Profissionais" value={count.professional} />
         <Stat label="Clientes" value={count.client} />
@@ -64,7 +64,7 @@ export default async function AdminHome() {
                 <Link href={`/admin/saloes/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50 dark:hover:bg-stone-800/50">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{s.name}</p>
-                    <p className="text-xs text-stone-500">
+                    <p className="break-words text-xs text-stone-500">
                       Vencimento {fmtDate(s.next_due)} · {s.price_cents ? formatPrice(s.price_cents) : "valor não definido"}
                     </p>
                   </div>
@@ -90,7 +90,7 @@ export default async function AdminHome() {
             {openErrors.map((e) => (
               <li key={e.id} className="px-4 py-3">
                 <p className="line-clamp-2 text-sm font-medium">{e.message}</p>
-                <p className="text-xs text-stone-500">
+                <p className="break-all text-xs text-stone-500">
                   {e.path ?? "—"} · {e.occurrences}× · última {fmtDateTime(e.last_seen)}
                 </p>
               </li>

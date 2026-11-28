@@ -3,7 +3,7 @@ import { signOut } from "@/app/entrar/actions";
 import { BrandMark } from "@/components/brand-mark";
 import { SalonBanner, SalonLogo } from "@/components/salon-brand";
 import { SalonSwitcher } from "@/components/salon-switcher";
-import { BottomNav, TopNav } from "@/components/painel-nav";
+import { BottomNav, SideNav } from "@/components/painel-nav";
 import { LiveAlerts, PushPrompt } from "@/components/avisos";
 import { licenseAlert } from "@/lib/license";
 import { vapidPublicKey } from "@/lib/push";
@@ -36,12 +36,12 @@ export default async function PainelLayout({ children }: { children: React.React
   return (
     <div className="min-h-screen pb-24 md:pb-10">
       <header className="print:hidden sticky top-0 z-20 border-b border-stone-200/80 bg-[var(--background)]/90 backdrop-blur dark:border-stone-800">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/painel" className="flex shrink-0 items-center gap-2">
             {salon ? (
               <>
                 <SalonLogo salon={salon} />
-                <span className="min-w-0 md:hidden xl:block">
+                <span className="min-w-0">
                   <span className="block max-w-[11rem] truncate font-display text-lg font-semibold leading-tight sm:max-w-xs">
                     {salon.name}
                   </span>
@@ -59,7 +59,6 @@ export default async function PainelLayout({ children }: { children: React.React
               </>
             )}
           </Link>
-          {membership && <TopNav access={access} />}
           <div className="flex shrink-0 items-center gap-3">
             {membership && <LiveAlerts userId={user.id} initialUnread={unread ?? 0} />}
             {membership && memberships.length > 1 && (
@@ -80,7 +79,13 @@ export default async function PainelLayout({ children }: { children: React.React
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-5xl px-4 py-5">
+      <div className="mx-auto flex max-w-7xl gap-6 px-4">
+        {membership && (
+          <aside className="print:hidden sticky top-[65px] hidden h-[calc(100vh-65px)] w-56 shrink-0 overflow-y-auto border-r border-stone-200/80 py-5 pr-4 md:block dark:border-stone-800">
+            <SideNav access={access} />
+          </aside>
+        )}
+      <div className="min-w-0 flex-1 py-5">
         {alert && (
           <div
             className={`print:hidden mb-4 rounded-xl border px-4 py-3 text-sm ${
@@ -99,6 +104,7 @@ export default async function PainelLayout({ children }: { children: React.React
           </div>
         )}
         {children}
+      </div>
       </div>
       <div className="print:hidden">
         {membership && <BottomNav access={access} />}
