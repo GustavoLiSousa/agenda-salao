@@ -127,31 +127,35 @@ export default async function MinhaContaPage({
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 px-5 py-6 pb-16">
       <section className="relative isolate -mx-5 -mt-6 overflow-hidden px-5 pb-5 pt-6 text-white">
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(90%_140%_at_100%_0%,#c026d3_0%,transparent_55%),radial-gradient(80%_120%_at_0%_100%,#f97316_0%,transparent_60%),linear-gradient(135deg,#1e1033,#3b0d3f)]" />
-        <div className="flex items-center justify-between gap-3">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           {salon ? (
-            <Link href={`/${salon.slug}`} className="text-sm text-white/75 hover:text-white">
+            <Link href={`/${salon.slug}`} className="truncate text-sm text-white/75 hover:text-white">
               ‹ {salon.name}
             </Link>
           ) : (
-            <span className="text-[11px] font-semibold uppercase tracking-[0.25em] text-white/70">Agenda Salão</span>
+            <span />
           )}
-          <form action={clientSignOut}>
-            <input type="hidden" name="back" value={slug ? `/${slug}` : "/minha-conta/entrar"} />
+          <span className="text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/75">
+            Central do cliente
+          </span>
+          <form action={clientSignOut} className="text-right">
             <button className="text-sm text-white/75 underline-offset-4 hover:underline">Sair</button>
           </form>
         </div>
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-5 flex items-center gap-3">
           {meta.avatar_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={meta.avatar_url} alt="" className="h-14 w-14 rounded-full object-cover ring-2 ring-white/50" />
+            <img src={meta.avatar_url} alt="" className="h-16 w-16 rounded-full object-cover ring-2 ring-white/50" />
           ) : (
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40">
-              <Icon name="user" size={26} />
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40">
+              <Icon name="user" size={28} />
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-semibold leading-tight">Central do cliente</h1>
-            <p className="truncate text-sm text-white/75">{meta.full_name ?? meta.name ?? user.email}</p>
+            <p className="text-sm text-white/75">Olá,</p>
+            <h1 className="truncate font-display text-3xl font-semibold leading-tight">
+              {meta.full_name ?? meta.name ?? user.email}
+            </h1>
           </div>
           <Link
             href="/minha-conta/perfil"
