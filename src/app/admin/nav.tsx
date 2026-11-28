@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const TABS = [
+  { href: "/admin", label: "Resumo" },
+  { href: "/admin/saloes", label: "Salões e licenças" },
+  { href: "/admin/usuarios", label: "Usuários" },
+  { href: "/admin/falhas", label: "Falhas" },
+  { href: "/admin/convites", label: "Convites" },
+];
+
+export function AdminNav() {
+  const path = usePathname();
+  const on = (href: string) => (href === "/admin" ? path === "/admin" : path.startsWith(href));
+  return (
+    <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3">
+      {TABS.map((t) => (
+        <Link
+          key={t.href}
+          href={t.href}
+          className={`shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium transition ${
+            on(t.href)
+              ? "border-fuchsia-600 text-stone-900 dark:text-stone-50"
+              : "border-transparent text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
+          }`}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

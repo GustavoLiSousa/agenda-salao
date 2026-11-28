@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
     // fotos dos serviços/salão (já chegam reduzidas pelo navegador)
     serverActions: { bodySizeLimit: "8mb" },
   },
+  // a tela de convites passou para a área do administrador
+  async redirects() {
+    return [{ source: "/painel/convites", destination: "/admin/convites", permanent: false }];
+  },
   // cabeçalhos de segurança básicos em todas as páginas
   async headers() {
     return [

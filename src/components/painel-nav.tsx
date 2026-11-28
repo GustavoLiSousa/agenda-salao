@@ -16,6 +16,7 @@ const I = {
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  shield: "M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Zm-3 9 2 2 4-4",
   settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
 };
 
@@ -30,7 +31,7 @@ export const NAV = [
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
   { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
   { href: "/painel/auditoria", label: "Auditoria", icon: I.settings, desktopOnly: true, ownerOnly: true },
-  { href: "/painel/convites", label: "Convites", icon: I.star, desktopOnly: true, adminOnly: true },
+  { href: "/admin", label: "Admin", icon: I.shield, desktopOnly: true, adminOnly: true },
 ];
 
 export type NavAccess = { owner: boolean; perms: string[]; admin?: boolean };
@@ -68,12 +69,12 @@ function Icon({ d }: { d: string }) {
 export function TopNav({ access }: { access: NavAccess }) {
   const active = useActive();
   return (
-    <nav className="hidden gap-1 md:flex">
+    <nav className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
       {visible(access).map((n) => (
         <Link
           key={n.href}
           href={n.href}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
             active(n.href)
               ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
               : "text-stone-600 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100"

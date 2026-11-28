@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/supabase/env";
 
-// Renova a sessão de login a cada acesso e protege o /painel.
+// Renova a sessão de login a cada acesso e protege o /painel e o /admin.
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && request.nextUrl.pathname.startsWith("/painel")) {
+  if (!user && /^\/(painel|admin)(\/|$)/.test(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = "/entrar";
     login.search = "";

@@ -3,14 +3,14 @@
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 
 // Sem letras e números que se confundem (O/0, I/1)
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** Gera um novo código de convite para alguém criar um salão. */
 export async function createInvite(formData: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireAdmin();
   const note =
     String(formData.get("note") ?? "")
       .trim()
@@ -22,19 +22,19 @@ export async function createInvite(formData: FormData) {
     note,
     expires_at: days > 0 ? new Date(Date.now() + days * 86_400_000).toISOString() : null,
   });
-  if (error) redirect(`/painel/convites?erro=${encodeURIComponent(error.message)}`);
-  revalidatePath("/painel/convites");
-  redirect(`/painel/convites?novo=${code}`);
+  if (error) redirect(`/admin/convites?erro=${encodeURIComponent(error.message)}`);
+  revalidatePath("/admin/convites");
+  redirect(`/admin/convites?novo=${code}`);
 }
 
 /** Cancela um código que ainda não foi usado. */
 export async function revokeInvite(formData: FormData) {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireAdmin();
   await supabase
     .from("salon_invite_codes")
     .update({ revoked_at: new Date().toISOString() })
     .eq("code", String(formData.get("code") ?? ""))
     .is("used_at", null);
-  revalidatePath("/painel/convites");
-  redirect("/painel/convites");
+  revalidatePath("/admin/convites");
+  redirect("/admin/convites");
 }
