@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 const I = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -14,6 +15,7 @@ const I = {
   box: "M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8",
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z",
   chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
 };
 
@@ -26,7 +28,7 @@ export const NAV = [
   { href: "/painel/profissionais", label: "Equipe", icon: I.team, ownerOnly: true },
   { href: "/painel/pacotes", label: "Pacotes", icon: I.box, desktopOnly: true, perm: "pacotes" },
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
-  { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true },
+  { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
   { href: "/painel/auditoria", label: "Auditoria", icon: I.settings, desktopOnly: true, ownerOnly: true },
   { href: "/painel/convites", label: "Convites", icon: I.star, desktopOnly: true, adminOnly: true },
 ];
@@ -84,33 +86,77 @@ export function TopNav({ access }: { access: NavAccess }) {
   );
 }
 
-/** Barra de baixo (celular) */
+/** Barra de baixo (celular). O que não cabe vai para o botão "Mais". */
 export function BottomNav({ access }: { access: NavAccess }) {
   const active = useActive();
-  const items = visible(access).filter((n) => !("desktopOnly" in n));
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  const all = visible(access);
+  const items = all.filter((n) => !("desktopOnly" in n) && !("mobileMore" in n));
+  const more = all.filter((n) => "desktopOnly" in n || "mobileMore" in n);
+  const moreOn = more.some((n) => active(n.href));
+  const cols = items.length + (more.length ? 1 : 0);
+  const tab = (on: boolean) =>
+    `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
+      on ? "text-stone-900 dark:text-stone-50" : "text-stone-400"
+    }`;
+  const pill = (on: boolean) =>
+    `rounded-full px-3 py-0.5 ${on ? "bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : ""}`;
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-950/95">
-      <div className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-        {items.map((n) => {
-          const on = active(n.href);
-          return (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
-                on ? "text-stone-900 dark:text-stone-50" : "text-stone-400"
-              }`}
-            >
-              <span
-                className={`rounded-full px-3 py-0.5 ${on ? "bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200" : ""}`}
-              >
-                <Icon d={n.icon} />
+    <>
+      {open && (
+        <button
+          type="button"
+          aria-label="Fechar menu"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-20 bg-black/30 md:hidden"
+        />
+      )}
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-stone-800 dark:bg-stone-950/95">
+        {open && (
+          <div className="grid grid-cols-3 gap-2 border-b border-stone-200 p-3 dark:border-stone-800">
+            {more.map((n) => {
+              const on = active(n.href);
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-xs font-semibold ${
+                    on
+                      ? "bg-gradient-to-br from-fuchsia-600 to-rose-500 text-white"
+                      : "bg-stone-100 text-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                  }`}
+                >
+                  <Icon d={n.icon} />
+                  {n.label}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          {items.map((n) => {
+            const on = active(n.href);
+            return (
+              <Link key={n.href} href={n.href} className={tab(on)}>
+                <span className={pill(on)}>
+                  <Icon d={n.icon} />
+                </span>
+                {n.label}
+              </Link>
+            );
+          })}
+          {more.length > 0 && (
+            <button type="button" onClick={() => setOpen((o) => !o)} className={tab(open || moreOn)} aria-expanded={open}>
+              <span className={pill(open || moreOn)}>
+                <Icon d={I.more} />
               </span>
-              {n.label}
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+              Mais
+            </button>
+          )}
+        </div>
+      </nav>
+    </>
   );
 }
