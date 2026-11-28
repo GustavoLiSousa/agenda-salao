@@ -75,7 +75,7 @@ export default async function AdminSaloes({ searchParams }: { searchParams: Prom
                       {s.appts_30d} agendamentos em 30 dias
                     </p>
                   </div>
-                  <div className="text-right text-xs text-stone-500">
+                  <div className="shrink-0 text-right text-xs text-stone-500">
                     <p className="font-medium text-stone-800 dark:text-stone-200">
                       {s.price_cents ? `${formatPrice(s.price_cents)} ${CYCLES[s.cycle as keyof typeof CYCLES]?.toLowerCase() ?? ""}` : "Valor a definir"}
                     </p>
