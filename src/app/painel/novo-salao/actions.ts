@@ -1,6 +1,8 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { SALON_COOKIE } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { isValidSlug, slugify } from "@/lib/slug";
 
@@ -21,7 +23,7 @@ export async function createSalon(_: NewSalonState, formData: FormData): Promise
   const code = String(formData.get("code") ?? "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");
-  const { error } = await supabase.rpc("create_salon", {
+  const { data, error } = await supabase.rpc("create_salon", {
     p_slug: slug,
     p_name: name,
     p_whatsapp: whatsapp || null,
@@ -32,6 +34,9 @@ export async function createSalon(_: NewSalonState, formData: FormData): Promise
     if (error.code === "23505") return { error: `O link /${slug} já está em uso. Escolha outro.` };
     return { error: error.message };
   }
+  // Quem já tem outro salão passa a ver o novo.
+  const id = (data as { id?: string } | null)?.id;
+  if (id) (await cookies()).set(SALON_COOKIE, id, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true });
   redirect("/painel");
 }
 

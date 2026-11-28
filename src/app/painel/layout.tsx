@@ -2,22 +2,36 @@ import Link from "next/link";
 import { signOut } from "@/app/entrar/actions";
 import { BrandMark } from "@/components/brand-mark";
 import { SalonBanner, SalonLogo } from "@/components/salon-brand";
+import { SalonSwitcher } from "@/components/salon-switcher";
 import { BottomNav, TopNav } from "@/components/painel-nav";
-import { requireUser } from "@/lib/session";
+import { licenseAlert } from "@/lib/license";
+import { isPlatformAdmin, requireUser } from "@/lib/session";
+import { switchSalon } from "./trocar-salao";
 
 export const dynamic = "force-dynamic";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, membership } = await requireUser();
-  const { data: admin } = await supabase.rpc("is_platform_admin");
+  const { supabase, membership, memberships } = await requireUser();
+  const owner = membership?.role === "owner";
+  const [admin, { data: license }] = await Promise.all([
+    isPlatformAdmin(),
+    owner
+      ? supabase
+          .from("salon_licenses")
+          .select("status, next_due")
+          .eq("salon_id", membership!.salon.id)
+          .maybeSingle<{ status: string; next_due: string | null }>()
+      : Promise.resolve({ data: null }),
+  ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
-  const access = { owner: membership?.role !== "professional", perms: membership?.permissions ?? [], admin: !!admin };
+  const access = { owner: !!membership && owner, perms: membership?.permissions ?? [], admin };
+  const alert = owner ? licenseAlert(license) : null;
   return (
     <div className="min-h-screen pb-24 md:pb-10">
       <header className="print:hidden sticky top-0 z-20 border-b border-stone-200/80 bg-[var(--background)]/90 backdrop-blur dark:border-stone-800">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-          <Link href="/painel" className="flex items-center gap-2">
+          <Link href="/painel" className="flex min-w-0 items-center gap-2">
             {salon ? (
               <>
                 <SalonLogo salon={salon} />
@@ -39,13 +53,38 @@ export default async function PainelLayout({ children }: { children: React.React
               </>
             )}
           </Link>
-          <TopNav access={access} />
-          <form action={signOut}>
-            <button className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">Sair</button>
-          </form>
+          {membership && <TopNav access={access} />}
+          <div className="flex shrink-0 items-center gap-3">
+            {membership && memberships.length > 1 && (
+              <SalonSwitcher
+                current={membership.salon.id}
+                salons={memberships.map((m) => ({ id: m.salon.id, name: m.salon.name, role: m.role }))}
+                action={switchSalon}
+              />
+            )}
+            {admin && !membership && (
+              <Link href="/admin" className="text-sm font-medium text-fuchsia-700 dark:text-fuchsia-300">
+                Admin
+              </Link>
+            )}
+            <form action={signOut}>
+              <button className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">Sair</button>
+            </form>
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-5xl px-4 py-5">
+        {alert && (
+          <div
+            className={`print:hidden mb-4 rounded-xl border px-4 py-3 text-sm ${
+              alert.kind === "error"
+                ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+                : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            }`}
+          >
+            {alert.text}
+          </div>
+        )}
         {salon && (
           <div className="print:hidden">
             <SalonBanner salon={salon} />
@@ -54,7 +93,7 @@ export default async function PainelLayout({ children }: { children: React.React
         {children}
       </div>
       <div className="print:hidden">
-        <BottomNav access={access} />
+        {membership && <BottomNav access={access} />}
       </div>
     </div>
   );

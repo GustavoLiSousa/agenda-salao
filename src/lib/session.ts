@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { can, type Permission } from "@/lib/permissions";
@@ -11,7 +12,10 @@ export type Membership = {
   salon: Salon;
 };
 
-/** Usuário logado + salão dele. Sem login vai para /entrar. (Uma vez por requisição.) */
+/** Cookie com o salão escolhido por quem trabalha (ou é dono) em mais de um. */
+export const SALON_COOKIE = "salao_atual";
+
+/** Usuário logado + salão em uso + todos os salões dele. Sem login vai para /entrar. (Uma vez por requisição.) */
 export const requireUser = cache(async () => {
   if (!isSupabaseConfigured()) redirect("/entrar");
   const supabase = await createClient();
@@ -20,21 +24,33 @@ export const requireUser = cache(async () => {
   } = await supabase.auth.getUser();
   if (!user) redirect("/entrar");
 
-  const { data } = await supabase
-    .from("salon_members")
-    .select("role, professional_id, permissions, salon:salons(*)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle<Membership>();
+  const [{ data }, store] = await Promise.all([
+    supabase
+      .from("salon_members")
+      .select("role, professional_id, permissions, salon:salons(*)")
+      .eq("user_id", user.id)
+      .order("created_at")
+      .returns<Membership[]>(),
+    cookies(),
+  ]);
+  const memberships = (data ?? []).filter((m) => m.salon);
+  const chosen = store.get(SALON_COOKIE)?.value;
+  const membership = memberships.find((m) => m.salon.id === chosen) ?? memberships[0] ?? null;
 
-  return { supabase, user, membership: data };
+  return { supabase, user, membership, memberships };
 });
 
-/** Igual ao requireUser, mas exige já ter um salão. */
+/** O usuário é o administrador da plataforma? (Uma vez por requisição.) */
+export const isPlatformAdmin = cache(async () => {
+  const { supabase } = await requireUser();
+  const { data } = await supabase.rpc("is_platform_admin");
+  return !!data;
+});
+
+/** Igual ao requireUser, mas exige já ter um salão. O administrador sem salão vai para a área dele. */
 export async function requireSalon() {
   const ctx = await requireUser();
-  if (!ctx.membership) redirect("/painel/novo-salao");
+  if (!ctx.membership) redirect((await isPlatformAdmin()) ? "/admin" : "/painel/novo-salao");
   return { ...ctx, membership: ctx.membership };
 }
 
@@ -49,5 +65,12 @@ export async function requireOwner() {
 export async function requirePermission(p: Permission) {
   const ctx = await requireSalon();
   if (!can(ctx.membership, p)) redirect("/painel");
+  return ctx;
+}
+
+/** Área do administrador da plataforma. Quem não é volta para o painel. */
+export async function requireAdmin() {
+  const ctx = await requireUser();
+  if (!(await isPlatformAdmin())) redirect("/painel");
   return ctx;
 }

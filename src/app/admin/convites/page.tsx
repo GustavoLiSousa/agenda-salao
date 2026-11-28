@@ -1,9 +1,8 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { CopyButton } from "@/components/copy-button";
 import { Badge, Button, Card, Field, Notice, PageHeader, Select } from "@/components/ui";
 import { whatsappLink } from "@/lib/format";
-import { requireUser } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 import { createInvite, revokeInvite } from "./actions";
 
 export const metadata = { title: "Convites | Agenda Salão" };
@@ -32,9 +31,7 @@ export default async function ConvitesPage({
   searchParams: Promise<{ novo?: string; erro?: string }>;
 }) {
   const q = await searchParams;
-  const { supabase } = await requireUser();
-  const { data: admin } = await supabase.rpc("is_platform_admin");
-  if (!admin) redirect("/painel");
+  const { supabase } = await requireAdmin();
 
   const { data } = await supabase
     .from("salon_invite_codes")

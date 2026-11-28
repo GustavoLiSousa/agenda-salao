@@ -21,7 +21,8 @@ export default async function NovoSalaoPage({
 }) {
   const q = await searchParams;
   const { supabase, user, membership } = await requireUser();
-  if (membership) redirect("/painel");
+  // Quem já tem salão só vê esta tela se pediu (ex.: dono abrindo outro salão, profissional entrando em outro).
+  if (membership && !q.modo) redirect("/painel");
 
   const { data: requests } = await supabase
     .from("salon_join_requests")
@@ -49,8 +50,13 @@ export default async function NovoSalaoPage({
 
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 py-6">
+      {membership && (
+        <Link href="/painel" className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
+          ‹ Voltar ao painel do {membership.salon.name}
+        </Link>
+      )}
       <div>
-        <h1 className="font-display text-3xl font-semibold">Vamos começar</h1>
+        <h1 className="font-display text-3xl font-semibold">{membership ? "Outro salão" : "Vamos começar"}</h1>
         <p className="text-sm text-stone-500">
           Procure o salão onde você trabalha e peça para entrar. Donos de salão entram com o código de convite.
         </p>
@@ -58,7 +64,7 @@ export default async function NovoSalaoPage({
 
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200 p-1 text-center text-sm font-medium dark:bg-stone-800">
         <Link
-          href="/painel/novo-salao"
+          href="/painel/novo-salao?modo=equipe"
           className={`rounded-lg py-2 ${equipe ? "bg-white shadow dark:bg-stone-950" : ""}`}
         >
           Trabalho em um salão
