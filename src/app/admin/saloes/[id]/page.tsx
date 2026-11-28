@@ -60,7 +60,7 @@ export default async function AdminSalao({
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
           <h2 className="mb-3 font-display text-lg font-semibold">Licença</h2>
-          <form action={saveLicense} className="grid gap-3 sm:grid-cols-2">
+          <form action={saveLicense} className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
             <input type="hidden" name="salon_id" value={s.id} />
             <Field label="Valor (R$)" name="price" inputMode="decimal" defaultValue={price} placeholder="89,90" />
             <Select label="Cobrança" name="cycle" defaultValue={s.cycle ?? "mensal"}>
@@ -78,10 +78,10 @@ export default async function AdminSalao({
                 </option>
               ))}
             </Select>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 md:col-span-1 xl:col-span-2">
               <Field label="Observações" name="notes" defaultValue={s.notes ?? ""} placeholder="Ex.: paga por Pix todo dia 10" />
             </div>
-            <Button className="sm:col-span-2 sm:justify-self-start">Salvar licença</Button>
+            <Button className="sm:col-span-2 md:col-span-1 xl:col-span-2 sm:justify-self-start">Salvar licença</Button>
           </form>
           {s.whatsapp && (
             <a
@@ -97,13 +97,13 @@ export default async function AdminSalao({
 
         <Card>
           <h2 className="mb-3 font-display text-lg font-semibold">Registrar pagamento</h2>
-          <form action={registerPayment} className="grid gap-3 sm:grid-cols-2">
+          <form action={registerPayment} className="grid gap-3 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
             <input type="hidden" name="salon_id" value={s.id} />
             <Field label="Valor recebido (R$)" name="amount" inputMode="decimal" defaultValue={price} required />
             <Field label="Data" name="paid_on" type="date" defaultValue={todayBR()} required />
             <Field label="Forma (opcional)" name="method" placeholder="Pix, cartão..." />
             <Field label="Obs. (opcional)" name="notes" />
-            <Button className="sm:col-span-2 sm:justify-self-start">Registrar</Button>
+            <Button className="sm:col-span-2 md:col-span-1 xl:col-span-2 sm:justify-self-start">Registrar</Button>
           </form>
           <p className="mt-2 text-xs text-stone-500">Ao registrar, a licença fica ativa e o vencimento anda um ciclo.</p>
         </Card>
@@ -135,7 +135,7 @@ export default async function AdminSalao({
 
       <Card>
         <h2 className="mb-3 font-display text-lg font-semibold">Cadastros e vínculos</h2>
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs uppercase tracking-wider text-stone-500">Clientes</dt>
             <dd className="font-medium">{s.clients_count}</dd>
@@ -153,7 +153,7 @@ export default async function AdminSalao({
         {s.owners.length === 0 ? (
           <p className="text-sm text-amber-700 dark:text-amber-300">Nenhum dono com conta. Este salão está sem responsável.</p>
         ) : (
-          <ul className="text-sm">
+          <ul className="break-all text-sm">
             {s.owners.map((o) => (
               <li key={o.email}>
                 {o.name} <span className="text-stone-500">· {o.email}</span>
@@ -166,12 +166,12 @@ export default async function AdminSalao({
         {s.team.length === 0 ? (
           <p className="text-sm text-stone-500">Nenhum profissional.</p>
         ) : (
-          <ul className="divide-y divide-stone-100 text-sm dark:divide-stone-800">
+          <ul className="divide-y divide-stone-100 break-words text-sm dark:divide-stone-800">
             {s.team.map((t, i) => (
               <li key={i} className="py-2">
                 <span className="font-medium">{t.name}</span>
                 {!t.active && <span className="text-stone-500"> (inativo)</span>}
-                <span className="text-stone-500"> · {t.email ?? "sem conta no app"}</span>
+                <span className="break-all text-stone-500"> · {t.email ?? "sem conta no app"}</span>
                 {t.email && s.owners.some((o) => o.email === t.email) ? (
                   <p className="text-xs text-stone-500">É o dono: pode tudo.</p>
                 ) : t.email && (
