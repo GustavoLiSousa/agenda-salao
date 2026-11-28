@@ -1,8 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/supabase/env";
+import { PHONE_PAGE, accountPhone } from "@/lib/phone";
+
+// Telas da área do cliente que abrem mesmo sem WhatsApp na conta.
+const NO_PHONE_OK = /^\/minha-conta\/(whatsapp|entrar|criar-senha)(\/|$)/;
 
 // Renova a sessão de login a cada acesso e protege o /painel e o /admin.
+// Na área do cliente, conta sem WhatsApp vai primeiro para a tela que pede o número.
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -35,6 +40,24 @@ export async function middleware(request: NextRequest) {
     login.pathname = "/entrar";
     login.search = "";
     return NextResponse.redirect(login);
+  }
+
+  const path = request.nextUrl.pathname;
+  if (
+    user &&
+    request.method === "GET" &&
+    /^\/minha-conta(\/|$)/.test(path) &&
+    !NO_PHONE_OK.test(path) &&
+    !accountPhone(user.user_metadata)
+  ) {
+    const gate = request.nextUrl.clone();
+    gate.pathname = PHONE_PAGE;
+    gate.search = "";
+    gate.searchParams.set("next", path + request.nextUrl.search);
+    const redirect = NextResponse.redirect(gate);
+    // mantém a sessão renovada nesta resposta
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
   }
 
   return response;

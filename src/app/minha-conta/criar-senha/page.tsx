@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/client-area";
+import { afterLoginStep } from "@/lib/phone";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { CreatePasswordForm } from "./form";
 
@@ -25,7 +26,7 @@ export default async function CriarSenhaPage({ searchParams }: { searchParams: P
         </p>
       </div>
       <CreatePasswordForm next={next} />
-      <Link href={next} className="text-center text-sm text-stone-500 underline-offset-4 hover:underline">
+      <Link href={afterLoginStep(data.user.user_metadata, next)} className="text-center text-sm text-stone-500 underline-offset-4 hover:underline">
         Agora não
       </Link>
     </main>

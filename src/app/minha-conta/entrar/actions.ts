@@ -4,8 +4,14 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
+import { afterLoginStep } from "@/lib/phone";
 
 export type ClientAuthState = { error?: string; sentTo?: string };
+
+/** Conta sem WhatsApp passa antes pela tela que pede o número. */
+function withPhone(user: { user_metadata?: Record<string, unknown> } | null, next: string) {
+  return user ? afterLoginStep(user.user_metadata, next) : next;
+}
 
 /** Depois de entrar com código: o cliente cria (ou troca, se esqueceu) a senha. */
 export async function afterCodeLogin(next: string) {
@@ -19,7 +25,7 @@ export async function afterCodeLogin(next: string) {
       .from("salon_members")
       .select("salon_id", { count: "exact", head: true })
       .eq("user_id", data.user.id);
-    if (count) return next;
+    if (count) return withPhone(data.user, next);
     return `/minha-conta/criar-senha?next=${encodeURIComponent(next)}`;
   }
   return next;
@@ -95,9 +101,9 @@ export async function passwordSignIn(_: ClientAuthState, formData: FormData): Pr
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Digite um e-mail válido." };
   if (!password) return { error: "Digite sua senha." };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: translate(error.message) };
-  redirect(next);
+  redirect(withPhone(data.user, next));
 }
 
 export async function createPassword(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
@@ -112,5 +118,5 @@ export async function createPassword(_: ClientAuthState, formData: FormData): Pr
   const { error } = await supabase.auth.updateUser({ password, data: { has_password: true } });
   if (error && !/should be different/i.test(error.message)) return { error: translate(error.message) };
   if (error) await supabase.auth.updateUser({ data: { has_password: true } });
-  redirect(next);
+  redirect(withPhone(data.user, next));
 }

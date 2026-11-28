@@ -49,6 +49,8 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
             inputMode="tel"
             placeholder="11 99999-9999"
             defaultValue={m.phone ?? ""}
+            required
+            hint="Obrigatório. É por ele que o salão te reconhece."
           />
           <Field label="Aniversário" name="birthday" type="date" defaultValue={m.birthday ?? ""} />
           <div className="flex flex-col gap-1 text-sm">

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { claimTokens, rememberBookingToken } from "@/lib/client-area";
 import { captchaOk } from "@/lib/captcha";
+import { accountPhone, cleanPhone, isValidPhone } from "@/lib/phone";
 
 export type BookState = { error?: string };
 
@@ -47,6 +48,13 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) await claimTokens(supabase, [String(data)]);
+  if (user) {
+    await claimTokens(supabase, [String(data)]);
+    // conta ainda sem WhatsApp: fica com o número usado neste agendamento
+    const phone = cleanPhone(formData.get("phone"));
+    if (!accountPhone(user.user_metadata) && isValidPhone(phone)) {
+      await supabase.auth.updateUser({ data: { phone } });
+    }
+  }
   redirect(`/${slug}/agendamento/${data}?novo=1`);
 }
