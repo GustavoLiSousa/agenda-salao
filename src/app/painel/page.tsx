@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { BrandMark } from "@/components/brand-mark";
+import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { ShareLink } from "@/components/share-link";
 import { SalonCover, SalonLogo } from "@/components/salon-brand";
@@ -58,7 +59,9 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const myPro = membership.professional_id;
   const showMoney = can(membership, "faturamento");
   const today = todayIn(tz);
-  const day = isValidDay(dia) && dia >= today ? dia : today;
+  const day = isValidDay(dia) ? dia : today;
+  // Faixa de dias: começa hoje, ou no dia escolhido se ele estiver fora das próximas 2 semanas
+  const stripStart = day >= today && day < addDays(today, 14) ? today : day;
   const monthStart = `${today.slice(0, 7)}-01`;
   const iso = (d: string) => zonedToDate(d, "00:00", tz).toISOString();
   const nowIso = new Date().toISOString();
@@ -83,8 +86,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
       .select("starts_at, professional_id")
       .eq("salon_id", salon.id)
       .neq("status", "cancelled")
-      .gte("starts_at", iso(today))
-      .lt("starts_at", iso(addDays(today, 14)))
+      .gte("starts_at", iso(stripStart))
+      .lt("starts_at", iso(addDays(stripStart, 14)))
       .match(mine)
       .returns<{ starts_at: string }[]>(),
     supabase
@@ -291,8 +294,9 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* Escolha do dia */}
+          <DayNav day={day} today={today} pattern="/painel?dia=__DIA__" />
           <DayStrip
-            start={today}
+            start={stripStart}
             selected={day}
             today={today}
             counts={counts}
