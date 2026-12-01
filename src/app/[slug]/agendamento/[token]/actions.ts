@@ -1,7 +1,9 @@
 "use server";
 
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { deliverPushes } from "@/lib/push";
 
 export async function cancelAction(formData: FormData) {
   const slug = String(formData.get("slug"));
@@ -11,6 +13,7 @@ export async function cancelAction(formData: FormData) {
   if (error) {
     redirect(`/${slug}/agendamento/${token}?erro=${encodeURIComponent(error.message)}`);
   }
+  after(deliverPushes); // o profissional fica sabendo na hora que o horário vagou
   redirect(`/${slug}/agendamento/${token}?desmarcado=1`);
 }
 
