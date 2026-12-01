@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ImageInput } from "@/components/image-input";
 import { Button, Card, Field, Notice, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/session";
+import { isValidPoint } from "@/lib/geo";
 import { saveSettings } from "./actions";
+import { LocationPicker } from "./location-picker";
 
 export const metadata = { title: "Ajustes | Agenda Salão" };
 
@@ -27,6 +29,8 @@ export default async function ConfiguracoesPage({
   const { membership } = await requireOwner();
   const s = membership.salon;
   const wa = s.whatsapp?.replace(/^55/, "") ?? "";
+  const point = { lat: Number(s.latitude), lng: Number(s.longitude) };
+  const hasPoint = s.latitude != null && s.longitude != null && isValidPoint(point);
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -69,8 +73,21 @@ export default async function ConfiguracoesPage({
         <Section title="Dados do salão">
           <Field label="Nome do salão" name="name" defaultValue={s.name} required />
           <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={wa} placeholder="11 99999-9999" />
-          <Field label="Endereço" name="address" defaultValue={s.address ?? ""} />
+          <Field
+            label="Endereço"
+            name="address"
+            defaultValue={s.address ?? ""}
+            placeholder="Rua, número, bairro, cidade"
+            hint="Com bairro e cidade fica mais fácil o cliente achar."
+          />
           <Field label="Instagram" name="instagram" defaultValue={s.instagram ?? ""} placeholder="@seusalao" />
+        </Section>
+
+        <Section
+          title="Localização no mapa"
+          desc="Com o salão marcado no mapa, ele aparece para os clientes na lista de salões perto deles, com a distância."
+        >
+          <LocationPicker initial={hasPoint ? point : null} />
         </Section>
 
         <Section title="Regras">

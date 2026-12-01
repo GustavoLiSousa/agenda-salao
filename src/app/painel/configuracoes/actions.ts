@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isValidPoint, type Point } from "@/lib/geo";
 import { parseIntOrNull } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
 import { uploadImage } from "@/lib/upload";
@@ -49,6 +50,64 @@ export async function saveSettings(formData: FormData) {
     })
     .eq("id", membership.salon.id);
   if (error) fail(error.message);
+
+  // Ponto no mapa (só mexe se o dono mudou nesta tela)
+  if (formData.get("location_changed") === "1") {
+    const lat = Number(formData.get("latitude"));
+    const lng = Number(formData.get("longitude"));
+    const point = { lat, lng };
+    const clear = !String(formData.get("latitude") ?? "").trim();
+    if (!clear && !isValidPoint(point)) fail("Localização inválida. Marque de novo.");
+    const { error: locError } = await supabase
+      .from("salons")
+      .update(clear ? { latitude: null, longitude: null } : { latitude: lat, longitude: lng })
+      .eq("id", membership.salon.id);
+    if (locError) {
+      revalidatePath("/painel", "layout");
+      fail(
+        /latitude|longitude|column/i.test(locError.message)
+          ? "Os outros ajustes foram salvos, mas a localização ainda não: falta rodar a atualização do banco (localizacao_saloes.sql)."
+          : `Os outros ajustes foram salvos, mas a localização não: ${locError.message}`,
+      );
+    }
+  }
+
   revalidatePath("/painel", "layout");
   redirect("/painel/configuracoes?ok=1");
+}
+
+/** Acha o endereço no mapa (OpenStreetMap). O dono confere antes de salvar. */
+export async function findAddressOnMap(
+  address: string,
+): Promise<{ ok: true; point: Point; label: string } | { ok: false; error: string }> {
+  const { membership } = await requireSalon();
+  if (membership.role !== "owner") return { ok: false, error: "Só o dono pode mudar a localização." };
+  const q = address.trim().slice(0, 200);
+  if (q.length < 5) return { ok: false, error: "Escreva o endereço com rua, número, bairro e cidade." };
+  const notFound = {
+    ok: false as const,
+    error: "Não achamos esse endereço no mapa. Coloque bairro e cidade, ou use o botão do GPS estando no salão.",
+  };
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/search");
+    url.search = new URLSearchParams({
+      q,
+      format: "jsonv2",
+      countrycodes: "br",
+      limit: "1",
+      "accept-language": "pt-BR",
+    }).toString();
+    const res = await fetch(url, {
+      headers: { "User-Agent": "AgendaSalao/1.0 (agenda de saloes)", Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if (!res.ok) return notFound;
+    const [hit] = (await res.json()) as { lat: string; lon: string; display_name: string }[];
+    const point = { lat: Number(hit?.lat), lng: Number(hit?.lon) };
+    if (!hit || !isValidPoint(point)) return notFound;
+    return { ok: true, point, label: hit.display_name };
+  } catch {
+    return { ok: false, error: "O mapa não respondeu agora. Tente de novo em instantes ou use o botão do GPS." };
+  }
 }

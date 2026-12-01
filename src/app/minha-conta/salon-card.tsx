@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui";
 import { Icon, ICON_TONE } from "@/components/icons";
 import { whatsappLink } from "@/lib/format";
+import { formatDistance } from "@/lib/geo";
 import { toggleFavoriteSalon } from "./actions";
 
 export type SalonSummary = {
@@ -12,7 +13,20 @@ export type SalonSummary = {
   address: string | null;
   whatsapp: string | null;
   rating?: { average: number; total: number } | null;
+  /** distância até o cliente, em metros (quando sabemos onde os dois estão) */
+  distance_m?: number | null;
 };
+
+/** Selo "📍 2,4 km". */
+export function DistanceBadge({ meters }: { meters: number | null | undefined }) {
+  if (meters == null) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+      <Icon name="route" size={12} />
+      {formatDistance(meters)}
+    </span>
+  );
+}
 
 /** Atalho do salão com ícone colorido (sem link fica apagado). */
 function SalonAction({
@@ -65,7 +79,10 @@ export function SalonCard({ s, saved, back = "/minha-conta" }: { s: SalonSummary
             </span>
           )}
           <div className="min-w-0">
-            <p className="truncate font-semibold">{s.name}</p>
+            <p className="flex items-center gap-2">
+              <span className="truncate font-semibold">{s.name}</span>
+              <DistanceBadge meters={s.distance_m} />
+            </p>
             {s.rating && s.rating.total > 0 && (
               <p className="text-xs text-stone-500">
                 <span className="text-amber-500">★</span> {s.rating.average.toFixed(1).replace(".", ",")} ·{" "}
