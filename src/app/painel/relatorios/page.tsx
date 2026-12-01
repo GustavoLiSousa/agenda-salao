@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { Avatar, Card } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
@@ -64,6 +65,8 @@ function Bar({ value, max, tone = "bg-fuchsia-500" }: { value: number; max: numb
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
+  const locked = await lockedFeature(membership.salon.id, "relatorios", "Relatórios");
+  if (locked) return locked;
   const r = await loadReport(supabase, membership, q);
   const { period, summary: s, showMoney, onlyMine } = r;
   const money = (c: number) => (showMoney ? formatPrice(c) : "—");

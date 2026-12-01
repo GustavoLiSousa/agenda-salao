@@ -1,5 +1,6 @@
 import { loadReport } from "@/lib/reports";
-import { requireSalon } from "@/lib/session";
+import { getSalonPlan, requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
 import { dayKey, formatTime } from "@/lib/time";
 
 const STATUS: Record<string, string> = {
@@ -20,6 +21,8 @@ const br = (d: string) => d.split("-").reverse().join("/");
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const { supabase, membership } = await requireSalon();
+  if (!hasFeature(await getSalonPlan(membership.salon.id), "relatorios"))
+    return new Response("Relatórios completos não fazem parte do plano deste salão.", { status: 403 });
   const r = await loadReport(supabase, membership, {
     p: url.searchParams.get("p") ?? undefined,
     de: url.searchParams.get("de") ?? undefined,

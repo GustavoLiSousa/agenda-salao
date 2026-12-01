@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/session";
@@ -131,6 +132,8 @@ export default async function AuditoriaPage({
 }) {
   const q = await searchParams;
   const { supabase, membership } = await requireOwner();
+  const locked = await lockedFeature(membership.salon.id, "auditoria", "Auditoria");
+  if (locked) return locked;
   const tz = membership.salon.timezone;
   const period = q.periodo && q.periodo in PERIODS ? q.periodo : "7";
   const page = Math.max(0, Number(q.pagina ?? 0) || 0);
