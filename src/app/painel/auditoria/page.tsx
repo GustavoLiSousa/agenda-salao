@@ -35,6 +35,10 @@ const ENTITY: Record<string, string> = {
   deposit_rules: "Regra de sinal",
   payments: "Pagamento",
   professional_commissions: "Comissão",
+  service_commissions: "Comissão por serviço",
+  commission_payouts: "Pagamento de comissão",
+  products: "Produto",
+  stock_movements: "Movimentação de estoque",
 };
 
 const FIELD: Record<string, string> = {

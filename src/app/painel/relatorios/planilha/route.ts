@@ -41,13 +41,13 @@ export async function GET(req: Request) {
   rows.push([]);
 
   rows.push(["Por profissional"]);
-  rows.push(["Profissional", "Atendimentos", "De pacote", ...(m ? ["Valor (R$)", "Comissão %", "Comissão (R$)"] : [])]);
+  rows.push(["Profissional", "Atendimentos", "De pacote", ...(m ? ["Valor (R$)", "Regra de comissão", "Comissão (R$)"] : [])]);
   for (const p of r.byPro)
     rows.push([
       p.name,
       p.count,
       p.byPackage,
-      ...(m ? [reais(p.cents), p.pct ?? "", p.commissionCents != null ? reais(p.commissionCents) : ""] : []),
+      ...(m ? [reais(p.cents), p.rule ?? "", p.commissionCents != null ? reais(p.commissionCents) : ""] : []),
     ]);
   rows.push([]);
 

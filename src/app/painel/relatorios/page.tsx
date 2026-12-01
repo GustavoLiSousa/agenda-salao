@@ -74,7 +74,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const topSold = [...r.byService].sort((a, b) => b.count - a.count).slice(0, 8);
   const topRevenue = [...r.byService].sort((a, b) => b.cents - a.cents).slice(0, 8);
   const commissionTotal = r.byPro.reduce((t, p) => t + (p.commissionCents ?? 0), 0);
-  const anyCommission = r.byPro.some((p) => p.pct != null);
+  const anyCommission = r.byPro.some((p) => p.commissionCents != null);
 
   return (
     <main className="flex flex-col gap-5">
@@ -256,11 +256,13 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
                         {p.commissionCents != null ? (
                           <>
                             <b>{formatPrice(p.commissionCents)}</b>
-                            <span className="block text-[11px] text-stone-500">{p.pct}% de {formatPrice(p.baseCents)}</span>
+                            <span className="block text-[11px] text-stone-500">
+                              {p.rule} · <Link href={`/painel/comissoes/${p.id}?${qs}`} className="underline">extrato</Link>
+                            </span>
                           </>
                         ) : r.owner ? (
                           <Link href={`/painel/profissionais/${p.id}`} className="text-xs text-brand-700 underline dark:text-brand-300">
-                            definir %
+                            definir comissão
                           </Link>
                         ) : (
                           "—"
@@ -274,7 +276,11 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
             {showMoney && anyCommission && (
               <p className="px-4 pb-4 pt-2 text-xs text-stone-500 sm:px-5">
                 A comissão é calculada sobre todos os serviços feitos, inclusive as sessões de pacote (pelo preço do
-                serviço).
+                serviço). Veja o extrato completo, com produtos vendidos e pagamentos, em{" "}
+                <Link href={`/painel/comissoes?${qs}`} className="underline">
+                  Comissões
+                </Link>
+                .
               </p>
             )}
           </div>
