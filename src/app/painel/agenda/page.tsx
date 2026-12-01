@@ -143,6 +143,19 @@ export default async function AgendaPage({
       .returns<Row[]>(),
   ]);
 
+  // quem confirmou presença pelo lembrete (coluna nova: se o SQL não rodou, só não mostra)
+  const confirmedIds = new Set<string>();
+  const ids = (rows ?? []).filter((r) => r.status === "confirmed").map((r) => r.id);
+  if (ids.length) {
+    const { data: conf } = await supabase
+      .from("appointments")
+      .select("id")
+      .in("id", ids)
+      .not("client_confirmed_at", "is", null)
+      .returns<{ id: string }[]>();
+    for (const c of conf ?? []) confirmedIds.add(c.id);
+  }
+
   const counts: Record<string, number> = {};
   for (const r of countRows ?? []) {
     const k = dayKey(r.starts_at, tz);
@@ -205,7 +218,7 @@ export default async function AgendaPage({
     d.setUTCMonth(d.getUTCMonth() + dir);
     return d.toISOString().slice(0, 10);
   };
-  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney };
+  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds };
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -556,7 +569,9 @@ function AppointmentRow({
   salonUrl,
   showMoney,
   showPro = false,
+  confirmedIds,
 }: {
+  confirmedIds?: Set<string>;
   r: Row;
   tz: string;
   returnTo: string;
@@ -606,6 +621,11 @@ function AppointmentRow({
               </span>
             )}
           </span>
+          {r.status === "confirmed" && confirmedIds?.has(r.id) && (
+            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              ✓ confirmou
+            </span>
+          )}
           {r.status !== "confirmed" && (
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${st.pill}`}>{st.label}</span>
           )}

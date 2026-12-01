@@ -20,6 +20,8 @@ import { MyPackages } from "./my-packages";
 import { NearbyLocator } from "./nearby-locator";
 import { NearbyList } from "./nearby-list";
 import { supportCounts } from "@/lib/support";
+import { ClientPushCard } from "@/components/avisos";
+import { vapidPublicKey } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central do cliente", robots: { index: false } };
@@ -228,6 +230,8 @@ export default async function MinhaContaPage({
           </form>
         </div>
       </section>
+
+      {vapidPublicKey() && <ClientPushCard publicKey={vapidPublicKey()} />}
 
       {foundSalons && (
         <section className="flex flex-col gap-3" id="busca">
