@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { parseIntOrNull } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
 import { uploadImage } from "@/lib/upload";
+import { parseHex } from "@/lib/brand";
 
 export async function saveSettings(formData: FormData) {
   const { supabase, membership } = await requireSalon();
@@ -34,9 +35,30 @@ export async function saveSettings(formData: FormData) {
     fail((e as Error).message);
   }
 
+  // Marca própria (só vem no formulário quando o plano libera)
+  const brand: Record<string, unknown> = {};
+  if (formData.get("brand_section")) {
+    const use = formData.get("use_brand_color") === "on";
+    brand.brand_color = use ? parseHex(formData.get("brand_color")) : null;
+    brand.brand_color_2 = use ? parseHex(formData.get("brand_color_2")) : null;
+    brand.hide_platform_brand = formData.get("hide_platform_brand") === "on";
+    brand.welcome_text = String(formData.get("welcome_text") ?? "").trim().slice(0, 200) || null;
+    if (formData.has("custom_domain")) {
+      const domain = String(formData.get("custom_domain") ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//, "")
+        .replace(/\/.*$/, "");
+      if (domain && !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain))
+        fail("Endereço inválido. Ex.: agendar.seusalao.com.br");
+      brand.custom_domain = domain || null;
+    }
+  }
+
   const { error } = await supabase
     .from("salons")
     .update({
+      ...brand,
       ...images,
       name,
       whatsapp: whatsapp || null,

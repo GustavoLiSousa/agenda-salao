@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { Button, Card, Field, GhostButton, Notice, PageHeader } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { fullPrice, itemsLabel, validityLabel, type SalonPackage } from "@/lib/packages";
@@ -72,6 +73,8 @@ function PackageForm({ pkg, services }: { pkg?: SalonPackage; services: Svc[] })
 export default async function PacotesPage({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const { erro, ok } = await searchParams;
   const { supabase, membership } = await requirePermission("pacotes");
+  const locked = await lockedFeature(membership.salon.id, "pacotes", "Pacotes");
+  if (locked) return locked;
   const salonId = membership.salon.id;
   const isOwner = membership.role === "owner";
 

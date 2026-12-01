@@ -30,6 +30,23 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Endereço próprio do salão (ex.: agendar.seusalao.com.br): a página inicial
+  // e o /agendar abrem o salão; o resto (login, área do cliente) segue igual.
+  const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (isCustomDomain(host)) {
+    const path = request.nextUrl.pathname;
+    if (path === "/" || path === "/agendar") {
+      const { data: slug } = await supabase.rpc("salon_slug_by_domain", { p_host: host });
+      if (typeof slug === "string" && slug) {
+        const url = request.nextUrl.clone();
+        url.pathname = `/${slug}${path === "/" ? "" : path}`;
+        const rewritten = NextResponse.rewrite(url, { request });
+        response.cookies.getAll().forEach((c) => rewritten.cookies.set(c));
+        return rewritten;
+      }
+    }
+  }
+
   if (!user && /^\/(painel|admin)(\/|$)/.test(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = "/entrar";
@@ -38,6 +55,13 @@ export async function middleware(request: NextRequest) {
   }
 
   return response;
+}
+
+/** Endereços do próprio sistema (não são de salão). PLATFORM_HOSTS = lista separada por vírgula. */
+function isCustomDomain(host: string) {
+  if (!host || host === "localhost" || host.endsWith(".vercel.app") || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+  const platform = (process.env.PLATFORM_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  return !platform.includes(host);
 }
 
 export const config = {

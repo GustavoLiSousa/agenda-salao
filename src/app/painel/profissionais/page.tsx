@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar, Button, Card, Field, Notice } from "@/components/ui";
-import { requireOwner } from "@/lib/session";
+import { getSalonPlan, requireOwner } from "@/lib/session";
 import type { Professional } from "@/lib/types";
 import { createProfessional } from "./actions";
 import { JoinRequestCard, type JoinRequest } from "./team-access";
@@ -37,12 +37,24 @@ export default async function ProfissionaisPage({
       .eq("salon_id", membership.salon.id)
       .eq("role", "professional"),
   ]);
+  const plan = await getSalonPlan(membership.salon.id);
+  const activeCount = (pros ?? []).filter((p) => p.active).length;
   const withAccess = new Set((members ?? []).map((m) => m.professional_id as string));
   const withoutAccess = (pros ?? []).filter((p) => !withAccess.has(p.id));
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <h1 className="font-display text-3xl font-semibold">Equipe</h1>
+      {plan?.max_professionals != null && (
+        <p className="-mt-3 text-sm text-stone-500">
+          {activeCount} de {plan.max_professionals} profissionais ativos no plano {plan.plan_name}.{" "}
+          {activeCount >= plan.max_professionals && (
+            <Link href="/planos" className="font-medium text-fuchsia-700 hover:underline dark:text-fuchsia-300">
+              Precisa de mais? Veja os planos
+            </Link>
+          )}
+        </p>
+      )}
       {erro && <Notice kind="error">{erro}</Notice>}
       {ok === "excluido" && <Notice kind="success">Profissional excluído.</Notice>}
       {ok === "recusado" && <Notice>Pedido recusado.</Notice>}

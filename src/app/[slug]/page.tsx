@@ -12,6 +12,7 @@ import type { MyAppointment } from "@/lib/client-area";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
+import { getSalonBrand } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const supabase = await createClient();
   const { data: salon } = await supabase.from("salons").select("*").eq("slug", slug).maybeSingle<Salon>();
   if (!salon) notFound();
+  const brand = await getSalonBrand(salon.slug);
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
@@ -151,7 +153,16 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             // eslint-disable-next-line @next/next/no-img-element
             <img src={salon.cover_url} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,#4d3922_0%,#1c1917_60%)]" />
+            <div
+              className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,#4d3922_0%,#1c1917_60%)]"
+              style={
+                brand?.brand_color
+                  ? {
+                      backgroundImage: `radial-gradient(ellipse at top right, ${brand.brand_color} 0%, transparent 60%), radial-gradient(ellipse at bottom left, ${brand.brand_color_2 ?? brand.brand_color} 0%, #1c1917 70%)`,
+                    }
+                  : undefined
+              }
+            />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent" />
           <Link
@@ -186,6 +197,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </div>
         <div className="mx-auto max-w-2xl px-5 pt-3">
           <h1 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">{salon.name}</h1>
+          {brand?.welcome_text && <p className="mt-1 text-base text-stone-600 dark:text-stone-300">{brand?.welcome_text}</p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-500">
             {salon.address && (
               <a
@@ -597,7 +609,12 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200/80 bg-[#f7f5f2]/90 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
         <Link
           href={`/${salon.slug}/agendar`}
-          className="mx-auto flex max-w-2xl items-center justify-center rounded-2xl bg-stone-900 py-4 text-base font-semibold text-white shadow-lg transition hover:bg-stone-800 active:scale-[0.99] dark:bg-stone-100 dark:text-stone-900"
+          className={`mx-auto flex max-w-2xl items-center justify-center rounded-2xl py-4 text-base font-semibold shadow-lg transition active:scale-[0.99] ${
+            brand?.brand_color
+              ? "text-white hover:brightness-110"
+              : "bg-stone-900 text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900"
+          }`}
+          style={brand?.brand_color ? { backgroundColor: brand?.brand_color } : undefined}
         >
           Agendar horário
         </Link>
