@@ -26,7 +26,7 @@ export default async function AgendamentoPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ novo?: string; remarcado?: string; desmarcado?: string; erro?: string; desmarcar?: string; avaliado?: string }>;
+  searchParams: Promise<{ novo?: string; remarcado?: string; desmarcado?: string; erro?: string; desmarcar?: string; avaliado?: string; sinal?: string }>;
 }) {
   const { slug, token } = await params;
   const q = await searchParams;
@@ -46,6 +46,18 @@ export default async function AgendamentoPage({
           .rpc("review_by_token", { p_token: token })
           .maybeSingle<{ salon_rating: number; professional_rating: number; comment: string | null; reply: string | null }>()
       : { data: null };
+  const { data: deposit } = await supabase
+    .rpc("deposit_checkout_by_token", { p_token: token })
+    .maybeSingle<{
+      checkout_id: string;
+      amount_cents: number;
+      status: string;
+      payment_status: string | null;
+      hold_expires_at: string | null;
+      refund_hours: number;
+    }>();
+  const depositDue =
+    deposit && a.status === "confirmed" && deposit.payment_status === "pending" && ["open", "awaiting_payment"].includes(deposit.status);
   const canReview = a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
   const loginHref = `/minha-conta/entrar?next=${encodeURIComponent(`${myArea}&vincular=${token}`)}`;
 
@@ -74,6 +86,32 @@ export default async function AgendamentoPage({
       )}
       {q.remarcado && <Notice>Horário remarcado com sucesso!</Notice>}
       {q.desmarcado && <Notice>Horário desmarcado. Esperamos você em outra hora!</Notice>}
+      {q.sinal === "refunded" && <Notice kind="success">O sinal foi devolvido. O dinheiro volta pelo mesmo meio de pagamento.</Notice>}
+      {q.sinal === "kept" && (
+        <Notice>Como faltavam menos de {deposit?.refund_hours ?? 48}h para o horário, o sinal fica com o salão.</Notice>
+      )}
+
+      {depositDue && (
+        <Card className="flex flex-col gap-3 border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950">
+          <p className="text-sm">
+            <b>Falta pagar o sinal de {formatPrice(deposit.amount_cents)}</b> para garantir este horário
+            {deposit.hold_expires_at ? ` (reservado até ${formatTime(deposit.hold_expires_at, tz)})` : ""}. O valor é
+            descontado do serviço.
+          </p>
+          <Link
+            href={`/${slug}/pagar/${deposit.checkout_id}`}
+            className="rounded-2xl bg-stone-900 p-4 text-center font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
+          >
+            Pagar sinal com PIX
+          </Link>
+        </Card>
+      )}
+      {deposit && deposit.payment_status === "paid" && a.status === "confirmed" && (
+        <Notice kind="success">
+          Sinal de {formatPrice(deposit.amount_cents)} pago. Desmarcando com {deposit.refund_hours}h ou mais de
+          antecedência, ele é devolvido.
+        </Notice>
+      )}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
 
       <Card className="flex flex-col gap-1">

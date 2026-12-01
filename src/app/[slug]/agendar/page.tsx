@@ -95,7 +95,13 @@ export default async function AgendarPage({
         </h1>
       </div>
       <BookingFlow
-        salon={{ id: salon.id, slug: salon.slug, name: salon.name, timezone: salon.timezone }}
+        salon={{
+          id: salon.id,
+          slug: salon.slug,
+          name: salon.name,
+          timezone: salon.timezone,
+          payments_enabled: !!salon.payments_enabled,
+        }}
         services={services ?? []}
         professionals={professionals ?? []}
         links={links ?? []}

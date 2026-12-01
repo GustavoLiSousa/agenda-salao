@@ -35,7 +35,11 @@ export async function savePackage(formData: FormData) {
   }
   if (!items.length) fail("Coloque pelo menos um serviço no pacote (quantidade maior que zero).");
 
+  const mode = String(formData.get("sale_mode") ?? "salon");
+  if (mode !== "salon" && price_cents < 500) fail("Para vender pelo app, o valor mínimo é R$ 5,00.");
   const row = {
+    sell_online: mode === "online",
+    recurring: mode === "club",
     salon_id: membership.salon.id,
     name,
     description: String(formData.get("description") ?? "").trim() || null,

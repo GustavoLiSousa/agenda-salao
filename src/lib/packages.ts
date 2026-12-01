@@ -9,6 +9,8 @@ export type SalonPackage = {
   validity_days: number | null;
   active: boolean;
   sort_order: number;
+  sell_online?: boolean;
+  recurring?: boolean;
   items: PackageItem[];
 };
 

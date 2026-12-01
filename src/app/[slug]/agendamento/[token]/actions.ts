@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { refundDepositIfEligible, serverDb } from "@/lib/payments/server";
 
 export async function cancelAction(formData: FormData) {
   const slug = String(formData.get("slug"));
@@ -11,7 +12,12 @@ export async function cancelAction(formData: FormData) {
   if (error) {
     redirect(`/${slug}/agendamento/${token}?erro=${encodeURIComponent(error.message)}`);
   }
-  redirect(`/${slug}/agendamento/${token}?desmarcado=1`);
+  // sinal pago: devolve se desmarcou dentro do prazo combinado
+  let refund: string | null = null;
+  try {
+    refund = await refundDepositIfEligible(serverDb(), token);
+  } catch {}
+  redirect(`/${slug}/agendamento/${token}?desmarcado=1${refund ? `&sinal=${refund}` : ""}`);
 }
 
 export type ReviewState = { error?: string };

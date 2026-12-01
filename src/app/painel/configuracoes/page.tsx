@@ -33,6 +33,13 @@ export default async function ConfiguracoesPage({
       <PageHeader title="Ajustes" subtitle={`Seu link: /${s.slug}`} />
       <div className="grid grid-cols-2 gap-2">
         <Link
+          href="/painel/pagamentos"
+          className="col-span-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm font-medium dark:border-stone-800 dark:bg-stone-900"
+        >
+          💳 Pagamentos {s.payments_enabled ? "· ligado" : ""}
+          <span className="block text-xs font-normal text-stone-500">Sinal por PIX, pacotes pelo app e clube de assinatura</span>
+        </Link>
+        <Link
           href="/painel/auditoria"
           className="rounded-2xl border border-stone-200 bg-white px-4 py-3 text-sm font-medium dark:border-stone-800 dark:bg-stone-900"
         >

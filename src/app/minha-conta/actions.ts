@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
 import { uploadImage } from "@/lib/upload";
+import { cancelMembership, overdueUrl, paymentErrorMessage, paymentsSecret, serverDb } from "@/lib/payments/server";
 
 /** Sair da conta: sempre volta para a tela de login do cliente. */
 export async function clientSignOut() {
@@ -98,4 +99,60 @@ export async function saveClientProfile(formData: FormData) {
   await supabase.rpc("sync_my_client_profile", { p_name: name, p_birthday: birthday || null });
   revalidatePath("/minha-conta");
   redirect("/minha-conta/perfil?ok=1");
+}
+
+/** Comprar pacote pelo app / assinar o clube: abre o carrinho e vai para o pagamento. */
+export async function startCheckout(formData: FormData) {
+  const slug = String(formData.get("slug") ?? "");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("start_package_checkout", {
+    p_package: String(formData.get("package_id") ?? ""),
+  });
+  if (error) redirect(`/minha-conta/salao/${slug}?erro=${encodeURIComponent(error.message)}#pacotes`);
+  redirect(`/${slug}/pagar/${data}`);
+}
+
+type MembershipRow = { salon_id: string; user_id: string | null; client_user: string | null; status: string; gateway_subscription_id: string | null };
+
+async function myMembership(id: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/minha-conta/entrar");
+  const db = serverDb();
+  const { data } = await db
+    .rpc("server_membership", { p_secret: paymentsSecret(), p_id: id })
+    .maybeSingle<MembershipRow>();
+  if (!data || (data.user_id !== user.id && data.client_user !== user.id)) return null;
+  return { db, m: data };
+}
+
+/** Cliente cancela o clube (para as próximas cobranças). */
+export async function cancelClub(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const b = back(formData);
+  const found = await myMembership(id);
+  if (!found) redirect(b);
+  try {
+    await cancelMembership(found.db, id, found.m.salon_id, found.m.gateway_subscription_id);
+  } catch (e) {
+    redirect(`${b}${b.includes("?") ? "&" : "?"}erro=${encodeURIComponent(paymentErrorMessage(e))}`);
+  }
+  revalidatePath("/minha-conta");
+  redirect(b);
+}
+
+/** Mensalidade em atraso: abre a assinatura no Mercado Pago para trocar o cartão. */
+export async function payOverdue(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const b = back(formData);
+  const found = await myMembership(id);
+  if (!found?.m.gateway_subscription_id) redirect(b);
+  let url: string | null = null;
+  try {
+    url = await overdueUrl(found.db, found.m.salon_id, found.m.gateway_subscription_id!);
+  } catch {}
+  if (!url) redirect(`${b}${b.includes("?") ? "&" : "?"}erro=${encodeURIComponent("Não achamos a assinatura agora. Fale com o salão.")}`);
+  redirect(url);
 }

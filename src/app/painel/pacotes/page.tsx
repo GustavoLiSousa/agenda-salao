@@ -11,7 +11,7 @@ export const metadata = { title: "Pacotes | Agenda Salão" };
 
 type Svc = { id: string; name: string; price_cents: number };
 
-function PackageForm({ pkg, services }: { pkg?: SalonPackage; services: Svc[] }) {
+function PackageForm({ pkg, services, paymentsOn }: { pkg?: SalonPackage; services: Svc[]; paymentsOn: boolean }) {
   const qty = new Map(pkg?.items.map((i) => [i.service_id, i.quantity]));
   return (
     <form action={savePackage} className="flex flex-col gap-4">
@@ -40,6 +40,29 @@ function PackageForm({ pkg, services }: { pkg?: SalonPackage; services: Svc[] })
         <div className="sm:col-span-2">
           <Field label="Descrição (aparece para o cliente)" name="description" defaultValue={pkg?.description ?? ""} placeholder="Ideal para quem corta toda semana." />
         </div>
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-stone-200 p-3 text-sm sm:col-span-2 dark:border-stone-800">
+          <legend className="px-1 font-medium text-stone-700 dark:text-stone-300">Como o cliente compra</legend>
+          <label className="flex items-start gap-2">
+            <input type="radio" name="sale_mode" value="salon" defaultChecked={!pkg?.sell_online && !pkg?.recurring} className="mt-1" />
+            <span>Só no salão (o cliente pede pelo app e você confirma a venda)</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="radio" name="sale_mode" value="online" defaultChecked={!!pkg?.sell_online && !pkg?.recurring} className="mt-1" />
+            <span>Pagamento pelo app (PIX ou cartão, o saldo entra na hora)</span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="radio" name="sale_mode" value="club" defaultChecked={!!pkg?.recurring} className="mt-1" />
+            <span>
+              <b>Clube de assinatura</b>: cobrança mensal automática no cartão. O saldo renova todo mês e, se a mensalidade
+              atrasar, o cliente não consegue agendar pelo link até pagar. (Validade é ignorada: vale o mês.)
+            </span>
+          </label>
+          {!paymentsOn && (
+            <p className="text-xs text-amber-700 dark:text-amber-300">
+              Pagamento pelo app e clube só aparecem para o cliente depois de ligar os pagamentos em Ajustes › Pagamentos.
+            </p>
+          )}
+        </fieldset>
       </div>
       <div>
         <p className="mb-2 text-sm font-medium text-stone-700 dark:text-stone-300">Serviços e quantidade de sessões</p>
@@ -181,7 +204,7 @@ export default async function PacotesPage({ searchParams }: { searchParams: Prom
             <span className="text-stone-400 transition group-open:rotate-45">+</span>
           </summary>
           <div className="border-t border-stone-100 p-4 sm:p-5 dark:border-stone-800">
-            <PackageForm services={services} />
+            <PackageForm services={services} paymentsOn={!!membership.salon.payments_enabled} />
           </div>
         </details>
       )}
@@ -200,12 +223,25 @@ export default async function PacotesPage({ searchParams }: { searchParams: Prom
                     <div className="flex items-start justify-between gap-3">
                       <p className="font-semibold">
                         {p.name} {!p.active && <span className="text-xs font-normal text-stone-500">(pausado)</span>}
+                        {p.recurring && (
+                          <span className="ml-1 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+                            Clube
+                          </span>
+                        )}
+                        {p.sell_online && !p.recurring && (
+                          <span className="ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                            Venda online
+                          </span>
+                        )}
                       </p>
-                      <span className="font-display text-lg font-semibold">{formatPrice(p.price_cents)}</span>
+                      <span className="font-display text-lg font-semibold">
+                        {formatPrice(p.price_cents)}
+                        {p.recurring && <span className="text-xs font-normal text-stone-500">/mês</span>}
+                      </span>
                     </div>
                     <p className="text-sm text-stone-600 dark:text-stone-400">{itemsLabel(p.items)}</p>
                     <p className="text-xs text-stone-500">
-                      {validityLabel(p.validity_days)}
+                      {p.recurring ? "Renova todo mês" : validityLabel(p.validity_days)}
                       {save > 0 ? ` · economia de ${formatPrice(save)}` : ""}
                       {soldCount.get(p.id) ? ` · ${soldCount.get(p.id)} vendido(s) ativo(s)` : ""}
                     </p>
@@ -213,7 +249,7 @@ export default async function PacotesPage({ searchParams }: { searchParams: Prom
                   </summary>
                   {isOwner && (
                     <div className="flex flex-col gap-4 border-t border-stone-100 p-4 dark:border-stone-800">
-                      <PackageForm pkg={p} services={services} />
+                      <PackageForm pkg={p} services={services} paymentsOn={!!membership.salon.payments_enabled} />
                       <form action={togglePackage} className="border-t border-stone-100 pt-4 dark:border-stone-800">
                         <input type="hidden" name="id" value={p.id} />
                         <input type="hidden" name="active" value={String(p.active)} />

@@ -25,6 +25,19 @@ export async function saveService(formData: FormData) {
   if (return_every_days !== null && return_every_days < 1)
     fail("O retorno precisa ser um número de dias maior que zero.");
 
+  const depositKind = String(formData.get("deposit_kind") ?? "");
+  let deposit_kind: "fixed" | "percent" | null = null;
+  let deposit_value: number | null = null;
+  if (depositKind === "percent") {
+    deposit_kind = "percent";
+    deposit_value = parseIntOrNull(formData.get("deposit_value"));
+    if (!deposit_value || deposit_value < 1 || deposit_value > 100) fail("Sinal em %: use um número de 1 a 100.");
+  } else if (depositKind === "fixed") {
+    deposit_kind = "fixed";
+    deposit_value = parsePriceToCents(formData.get("deposit_value"));
+    if (Number.isNaN(deposit_value) || deposit_value < 500) fail("Sinal em R$: o mínimo é 5,00.");
+  }
+
   let image_url: string | null | undefined = undefined;
   try {
     image_url = await uploadImage(supabase, membership.salon.id, formData.get("image"), "servicos");
@@ -42,6 +55,8 @@ export async function saveService(formData: FormData) {
     price_cents,
     duration_min,
     return_every_days,
+    deposit_kind,
+    deposit_value,
   };
 
   const { data, error } = id

@@ -18,6 +18,7 @@ const I = {
   clock: "M12 7.5V12l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   shield: "M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Zm-3 9 2 2 4-4",
+  card: "M3.5 6.5h17v11h-17zM3.5 10h17M7 14.5h3",
   settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
 };
 
@@ -30,6 +31,7 @@ export const NAV = [
   { href: "/painel/profissionais", label: "Equipe", icon: I.team, ownerOnly: true },
   { href: "/painel/pacotes", label: "Pacotes", icon: I.box, desktopOnly: true, perm: "pacotes" },
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
+  { href: "/painel/pagamentos", label: "Pagamentos", icon: I.card, desktopOnly: true, ownerOnly: true },
   { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
   { href: "/painel/auditoria", label: "Auditoria", icon: I.clock, desktopOnly: true, ownerOnly: true },
   { href: "/admin", label: "Admin", icon: I.shield, desktopOnly: true, adminOnly: true },
@@ -70,7 +72,7 @@ const GROUPS: { title: string; hrefs: string[] }[] = [
   { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes"] },
   {
     title: "Negócio",
-    hrefs: ["/painel/relatorios", "/painel/servicos", "/painel/pacotes", "/painel/profissionais", "/painel/avaliacoes"],
+    hrefs: ["/painel/relatorios", "/painel/servicos", "/painel/pacotes", "/painel/pagamentos", "/painel/profissionais", "/painel/avaliacoes"],
   },
 ];
 

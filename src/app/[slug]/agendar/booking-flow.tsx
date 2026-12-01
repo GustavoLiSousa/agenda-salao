@@ -6,7 +6,7 @@ import { Captcha } from "@/components/captcha";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { dayKey, formatTime, todayIn } from "@/lib/time";
-import type { Professional, Service } from "@/lib/types";
+import { depositFor, type Professional, type Service } from "@/lib/types";
 import { bookAction, type BookState } from "./actions";
 
 type Link = {
@@ -17,7 +17,7 @@ type Link = {
 };
 
 type Props = {
-  salon: { id: string; slug: string; name: string; timezone: string };
+  salon: { id: string; slug: string; name: string; timezone: string; payments_enabled?: boolean };
   services: Service[];
   professionals: Professional[];
   links: Link[];
@@ -72,6 +72,7 @@ export function BookingFlow(props: Props) {
   const link = links.find((l) => l.professional_id === professionalId && l.service_id === serviceId);
   const price = link?.price_cents ?? service?.price_cents ?? 0;
   const duration = link?.duration_min ?? service?.duration_min ?? 0;
+  const deposit = service && !rescheduleToken ? depositFor(service, price, salon.payments_enabled) : null;
 
   // Só um profissional faz o serviço: já escolhe
   useEffect(() => {
@@ -154,7 +155,10 @@ export function BookingFlow(props: Props) {
                 )}
                 <span className="flex-1">
                   <span className="font-medium">{s.name}</span>
-                  <span className="block text-xs opacity-70">{formatDuration(s.duration_min)}</span>
+                  <span className="block text-xs opacity-70">
+                    {formatDuration(s.duration_min)}
+                    {depositFor(s, s.price_cents, salon.payments_enabled) ? " · pede sinal via PIX" : ""}
+                  </span>
                 </span>
                 <span className="font-semibold">{formatPrice(s.price_cents)}</span>
               </button>
@@ -255,6 +259,12 @@ export function BookingFlow(props: Props) {
             <p className="text-stone-600 dark:text-stone-400">
               {formatDuration(duration)} · {formatPrice(price)}
             </p>
+            {deposit && (
+              <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-stone-700 dark:bg-stone-900/60 dark:text-stone-300">
+                Este serviço pede um <b>sinal de {formatPrice(deposit)}</b> via PIX para garantir o horário. O valor é
+                descontado no dia.
+              </p>
+            )}
           </div>
           <form
             action={action}
@@ -297,7 +307,13 @@ export function BookingFlow(props: Props) {
             )}
             {state.error && <Notice kind="error">{state.error}</Notice>}
             <Button disabled={pending} className="rounded-2xl py-4 text-base">
-              {pending ? "Confirmando..." : rescheduleToken ? "Confirmar novo horário" : "Confirmar agendamento"}
+              {pending
+                ? "Confirmando..."
+                : rescheduleToken
+                  ? "Confirmar novo horário"
+                  : deposit
+                    ? "Reservar e pagar sinal"
+                    : "Confirmar agendamento"}
             </Button>
           </form>
         </section>

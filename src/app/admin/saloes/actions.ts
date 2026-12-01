@@ -74,3 +74,15 @@ export async function deletePayment(formData: FormData) {
   revalidatePath("/admin", "layout");
   back(id, "ok=apagado");
 }
+
+/** Taxa da plataforma (% sobre cada pagamento feito pelo app neste salão). */
+export async function saveTakeRate(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(formData.get("salon_id") ?? "");
+  const pct = Number(String(formData.get("take_rate") ?? "").replace(",", "."));
+  if (!Number.isFinite(pct) || pct < 0 || pct > 10) back(id, "erro=" + encodeURIComponent("Use uma taxa entre 0 e 10%."));
+  const { error } = await supabase.rpc("admin_set_take_rate", { p_salon: id, p_pct: pct });
+  if (error) back(id, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/admin", "layout");
+  back(id, "ok=taxa");
+}
