@@ -12,10 +12,11 @@ export async function readBookingTokens() {
 }
 
 /** Guarda o link de um agendamento novo (só em Server Actions/Route Handlers). */
-export async function rememberBookingToken(token: string) {
-  if (!UUID.test(token)) return;
+export async function rememberBookingToken(token: string | string[]) {
+  const fresh = (Array.isArray(token) ? token : [token]).filter((t) => UUID.test(t));
+  if (!fresh.length) return;
   const store = await cookies();
-  const tokens = [token, ...(await readBookingTokens()).filter((t) => t !== token)].slice(0, 20);
+  const tokens = [...fresh, ...(await readBookingTokens()).filter((t) => !fresh.includes(t))].slice(0, 20);
   store.set(BOOKINGS_COOKIE, tokens.join("."), {
     httpOnly: true,
     sameSite: "lax",

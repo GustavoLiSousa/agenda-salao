@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { can, type Permission } from "@/lib/permissions";
 import type { Salon } from "@/lib/types";
+import type { SalonPlan } from "@/lib/plans";
 
 export type Membership = {
   role: "owner" | "professional";
@@ -74,3 +75,12 @@ export async function requireAdmin() {
   if (!(await isPlatformAdmin())) redirect("/painel");
   return ctx;
 }
+
+/** Plano do salão em uso (recursos liberados e limite de profissionais). Uma vez por requisição. */
+export const getSalonPlan = cache(async (salonId: string): Promise<SalonPlan | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("salon_plan", { p_salon: salonId }).maybeSingle<SalonPlan>();
+  // banco ainda sem a parte de planos: tudo liberado
+  if (error || !data) return null;
+  return { ...data, features: data.features ?? [] };
+});

@@ -10,6 +10,7 @@ import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
+import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { setStatus } from "./actions";
 
 export const metadata = { title: "Agenda | Agenda Salão" };
@@ -24,6 +25,9 @@ type Row = {
   notes: string | null;
   source: string;
   professional_id: string;
+  client_id: string | null;
+  /** Carteira de preferências do cliente (bebida, conversa, ar, alergias). */
+  prefs?: ClientPrefs | null;
   client: { name: string | null; phone: string } | null;
   service: { name: string } | null;
   professional: { name: string } | null;
@@ -53,7 +57,7 @@ const STATUS: Record<AppointmentStatus, { label: string; bar: string; pill: stri
 };
 
 const SELECT =
-  "id, manage_token, starts_at, ends_at, status, price_cents, notes, source, professional_id, client:clients(name, phone), service:services(name), professional:professionals(name)";
+  "id, manage_token, starts_at, ends_at, status, price_cents, notes, source, professional_id, client_id, client:clients(name, phone), service:services(name), professional:professionals(name)";
 const NONE = "00000000-0000-0000-0000-000000000000";
 
 export default async function AgendaPage({
@@ -139,6 +143,19 @@ export default async function AgendaPage({
       .returns<Row[]>(),
   ]);
 
+  // quem confirmou presença pelo lembrete (coluna nova: se o SQL não rodou, só não mostra)
+  const confirmedIds = new Set<string>();
+  const ids = (rows ?? []).filter((r) => r.status === "confirmed").map((r) => r.id);
+  if (ids.length) {
+    const { data: conf } = await supabase
+      .from("appointments")
+      .select("id")
+      .in("id", ids)
+      .not("client_confirmed_at", "is", null)
+      .returns<{ id: string }[]>();
+    for (const c of conf ?? []) confirmedIds.add(c.id);
+  }
+
   const counts: Record<string, number> = {};
   for (const r of countRows ?? []) {
     const k = dayKey(r.starts_at, tz);
@@ -169,6 +186,17 @@ export default async function AgendaPage({
       : [{ data: [] }, { data: [] }];
 
   const list = rows ?? [];
+  // Preferências dos clientes do dia (se a coluna ainda não existir no banco, só não mostra)
+  const clientIds = [...new Set(list.map((r) => r.client_id).filter((x): x is string => !!x))];
+  if (clientIds.length) {
+    const { data: prefRows } = await supabase
+      .from("clients")
+      .select(`id, ${PREFS_COLUMNS}`)
+      .in("id", clientIds)
+      .returns<(ClientPrefs & { id: string })[]>();
+    const byId = new Map((prefRows ?? []).map((p) => [p.id, p]));
+    for (const r of list) r.prefs = r.client_id ? byId.get(r.client_id) ?? null : null;
+  }
   const active = list.filter((r) => r.status !== "cancelled");
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -190,7 +218,7 @@ export default async function AgendaPage({
     d.setUTCMonth(d.getUTCMonth() + dir);
     return d.toISOString().slice(0, 10);
   };
-  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney };
+  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds };
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4">
@@ -541,7 +569,9 @@ function AppointmentRow({
   salonUrl,
   showMoney,
   showPro = false,
+  confirmedIds,
 }: {
+  confirmedIds?: Set<string>;
   r: Row;
   tz: string;
   returnTo: string;
@@ -585,7 +615,17 @@ function AppointmentRow({
               {r.service?.name} · até {formatTime(r.ends_at, tz)}
               {showPro ? ` · ${r.professional?.name}` : ""}
             </span>
+            {r.status === "confirmed" && (
+              <span className="mt-1 block">
+                <PrefsBadges p={r.prefs} compact />
+              </span>
+            )}
           </span>
+          {r.status === "confirmed" && confirmedIds?.has(r.id) && (
+            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              ✓ confirmou
+            </span>
+          )}
           {r.status !== "confirmed" && (
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${st.pill}`}>{st.label}</span>
           )}
@@ -600,6 +640,7 @@ function AppointmentRow({
             {r.source === "salon" ? " · marcado no salão" : " · marcado pelo cliente"}
             {r.notes ? ` · Obs.: ${r.notes}` : ""}
           </p>
+          <PrefsBadges p={r.prefs} />
           <div className="flex flex-wrap gap-2">
             {r.client?.phone && (
               <a

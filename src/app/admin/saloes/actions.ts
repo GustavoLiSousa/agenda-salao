@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CYCLES, LICENSE_STATUS } from "@/lib/license";
+import { FEATURE_KEYS } from "@/lib/plans";
 import { requireAdmin } from "@/lib/session";
 
 function back(id: string, q: string): never {
@@ -73,4 +74,58 @@ export async function deletePayment(formData: FormData) {
   if (error) back(id, "erro=" + encodeURIComponent(error.message));
   revalidatePath("/admin", "layout");
   back(id, "ok=apagado");
+}
+
+/** Plano do salão, implantação (valor, isenção, pagamento) e recursos extras. */
+export async function savePlanAssignment(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(formData.get("salon_id") ?? "");
+  const planKey = String(formData.get("plan_key") ?? "") || null;
+  const waived = formData.get("setup_waived") === "on";
+  const fee = toCents(formData.get("setup_fee"));
+  const paidOn = String(formData.get("setup_paid_on") ?? "");
+  if (fee === "invalido") back(id, "erro=" + encodeURIComponent("Valor da implantação inválido."));
+  if (paidOn && !isDate(paidOn)) back(id, "erro=" + encodeURIComponent("Data da implantação inválida."));
+  const extras = formData.getAll("extra_features").map(String).filter((k) => FEATURE_KEYS.includes(k));
+
+  const row: Record<string, unknown> = {
+    salon_id: id,
+    plan_key: planKey,
+    extra_features: extras,
+    setup_fee_cents: waived ? 0 : fee,
+    setup_waived: waived,
+    setup_paid_on: paidOn || null,
+    updated_at: new Date().toISOString(),
+  };
+  // Escolheu o plano e a licença está sem valor: usa o preço do plano no ciclo atual.
+  if (planKey && formData.get("use_plan_price") === "on") {
+    const [{ data: plan }, { data: lic }] = await Promise.all([
+      supabase.from("plans").select("price_month_cents, price_year_cents").eq("key", planKey).maybeSingle(),
+      supabase.from("salon_licenses").select("cycle").eq("salon_id", id).maybeSingle(),
+    ]);
+    if (plan) {
+      const cycle = lic?.cycle ?? "mensal";
+      const months = cycle === "anual" ? 12 : cycle === "semestral" ? 6 : cycle === "trimestral" ? 3 : 1;
+      row.price_cents =
+        cycle === "anual" && plan.price_year_cents ? plan.price_year_cents : plan.price_month_cents * months;
+    }
+  }
+  const { error } = await supabase.from("salon_licenses").upsert(row);
+  if (error) back(id, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/admin", "layout");
+  back(id, "ok=plano");
+}
+
+/** Ativa (ou volta para pendente) o endereço próprio do salão. */
+export async function setDomainStatus(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(formData.get("salon_id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const { error } = await supabase.rpc("admin_set_domain_status", {
+    p_salon: id,
+    p_status: status === "ativo" ? "ativo" : "pendente",
+  });
+  if (error) back(id, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/admin", "layout");
+  back(id, status === "ativo" ? "ok=dominio" : "ok=dominio-pendente");
 }

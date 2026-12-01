@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
 import { ClientLogin } from "@/app/minha-conta/entrar/client-login";
 import { BrandMark } from "@/components/brand-mark";
+import { getSalonBrand } from "@/lib/brand";
 import { AuthForm } from "./auth-form";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +23,20 @@ export default async function EntrarPage({
   const tab = (a: "cliente" | "gestao") =>
     a === "cliente" ? `/entrar?aba=cliente${rawNext ? `&next=${encodeURIComponent(next)}` : ""}` : "/entrar?aba=gestao";
 
+  // Marca própria: o cliente que veio de um salão Premium vê o logo e o nome do salão
+  let salonBrand: { name: string; logo_url: string | null } | null = null;
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (data.user) redirect(cliente ? next : "/painel");
+    if (salonSlug && /^[a-z0-9-]{3,60}$/.test(salonSlug)) {
+      const { data: s } = await supabase
+        .from("salons")
+        .select("name, logo_url")
+        .eq("slug", salonSlug)
+        .maybeSingle<{ name: string; logo_url: string | null }>();
+      if (s && (await getSalonBrand(salonSlug))?.hide_platform_brand) salonBrand = { name: s.name, logo_url: s.logo_url };
+    }
   }
 
   return (
@@ -52,13 +63,18 @@ export default async function EntrarPage({
           <span className="relative flex h-24 w-24 items-center justify-center">
             <span className="absolute inset-0 animate-[spin_12s_linear_infinite] rounded-[2rem] bg-[conic-gradient(from_0deg,#c026d3,#f43f5e,#fb923c,#a855f7,#c026d3)] opacity-90 blur-[2px]" />
             <span className="relative flex h-[5.5rem] w-[5.5rem] items-center justify-center rounded-[1.8rem] bg-[#140b26] shadow-[0_18px_60px_-10px_rgba(217,70,239,0.7)]">
-              <BrandMark className="h-16 w-16" title="Agenda Salão" tone="vivid" />
+              {salonBrand?.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={salonBrand.logo_url} alt={salonBrand.name} className="h-16 w-16 rounded-2xl object-cover" />
+              ) : (
+                <BrandMark className="h-16 w-16" title="Agenda Salão" tone="vivid" />
+              )}
             </span>
           </span>
           {cliente ? (
             <>
               <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.34em] text-fuchsia-200/80">
-                Agenda Salão
+                {salonBrand?.name ?? "Agenda Salão"}
               </p>
               <h1 className="text-shine mt-2 font-display text-5xl font-semibold tracking-tight">Meus horários</h1>
             </>

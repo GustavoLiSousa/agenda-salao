@@ -19,6 +19,11 @@ const I = {
   bell: "M6 8a6 6 0 1 1 12 0c0 7 3 8.5 3 8.5H3S6 15 6 8Zm4.3 12a1.94 1.94 0 0 0 3.4 0",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   shield: "M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Zm-3 9 2 2 4-4",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01",
+  zap: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
+  coins: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Zm-8 3v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+  wallet: "M3.5 7.5A2.5 2.5 0 0 1 6 5h12.5v3M3.5 7.5V18A1.5 1.5 0 0 0 5 19.5h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2.5 2.5 0 0 1-2.5-.5ZM16.5 14h.01",
+  stock: "M3 7h18M5 7v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7M9 11h6M4 4h16v3H4z",
   settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4",
 };
 
@@ -26,24 +31,54 @@ export const NAV = [
   { href: "/painel", label: "Início", icon: I.home },
   { href: "/painel/agenda", label: "Agenda", icon: I.agenda },
   { href: "/painel/clientes", label: "Clientes", icon: I.clients },
+  { href: "/painel/meus-numeros", label: "Meus números", icon: I.wallet, proOnly: true },
   { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, desktopOnly: true },
   { href: "/painel/servicos", label: "Serviços", icon: I.services, perm: "precos" },
   { href: "/painel/profissionais", label: "Equipe", icon: I.team, ownerOnly: true },
   { href: "/painel/pacotes", label: "Pacotes", icon: I.box, desktopOnly: true, perm: "pacotes" },
+  { href: "/painel/comissoes", label: "Comissões", icon: I.coins, desktopOnly: true, perm: "faturamento" },
+  { href: "/painel/estoque", label: "Estoque", icon: I.stock, desktopOnly: true, perm: "estoque" },
   { href: "/painel/avaliacoes", label: "Avaliações", icon: I.star, desktopOnly: true, ownerOnly: true },
+  { href: "/painel/automacoes", label: "Automações", icon: I.zap, desktopOnly: true, ownerOnly: true },
   { href: "/painel/configuracoes", label: "Ajustes", icon: I.settings, ownerOnly: true, mobileMore: true },
   { href: "/painel/auditoria", label: "Auditoria", icon: I.clock, desktopOnly: true, ownerOnly: true },
   { href: "/painel/avisos", label: "Avisos", icon: I.bell, desktopOnly: true },
+  { href: "/suporte", label: "Suporte", icon: I.help, desktopOnly: true },
   { href: "/admin", label: "Admin", icon: I.shield, desktopOnly: true, adminOnly: true },
 ];
 
-export type NavAccess = { owner: boolean; perms: string[]; admin?: boolean };
+export type NavAccess = {
+  owner: boolean;
+  perms: string[];
+  admin?: boolean;
+  /** Tem cadastro de profissional (vê "Meus números"). */
+  pro?: boolean;
+  /** Números em destaque ao lado do item (ex.: produtos acabando). */
+  badges?: Record<string, number>;
+};
 
 /** O funcionário vê Início, Agenda, Clientes e o que o dono liberou. */
-const visible = ({ owner, perms, admin }: NavAccess) =>
+const visible = ({ owner, perms, admin, pro }: NavAccess) =>
   NAV.filter((n) =>
-    "adminOnly" in n ? !!admin : owner || ("perm" in n ? perms.includes(n.perm ?? "") : !("ownerOnly" in n)),
+    "adminOnly" in n
+      ? !!admin
+      : "proOnly" in n
+        ? !!pro
+        : owner || ("perm" in n ? perms.includes(n.perm ?? "") : !("ownerOnly" in n)),
   );
+
+function Count({ n, on }: { n?: number; on?: boolean }) {
+  if (!n) return null;
+  return (
+    <span
+      className={`ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 ${
+        on ? "bg-white/25 text-white" : "bg-amber-500 text-white"
+      }`}
+    >
+      {n}
+    </span>
+  );
+}
 
 function useActive() {
   const path = usePathname();
@@ -69,10 +104,19 @@ function Icon({ d }: { d: string }) {
 }
 
 const GROUPS: { title: string; hrefs: string[] }[] = [
-  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes"] },
+  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/meus-numeros"] },
   {
     title: "Negócio",
-    hrefs: ["/painel/relatorios", "/painel/servicos", "/painel/pacotes", "/painel/profissionais", "/painel/avaliacoes"],
+    hrefs: [
+      "/painel/relatorios",
+      "/painel/comissoes",
+      "/painel/servicos",
+      "/painel/pacotes",
+      "/painel/estoque",
+      "/painel/profissionais",
+      "/painel/avaliacoes",
+      "/painel/automacoes",
+    ],
   },
 ];
 
@@ -106,6 +150,7 @@ export function SideNav({ access }: { access: NavAccess }) {
                   <Icon d={n.icon} />
                 </span>
                 {n.label}
+                <Count n={access.badges?.[n.href]} on={on} />
               </Link>
             );
           })}
@@ -122,8 +167,11 @@ export function BottomNav({ access }: { access: NavAccess }) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   const all = visible(access);
-  const items = all.filter((n) => !("desktopOnly" in n) && !("mobileMore" in n));
-  const more = all.filter((n) => "desktopOnly" in n || "mobileMore" in n);
+  const inMore = (n: (typeof NAV)[number]) =>
+    "desktopOnly" in n || "mobileMore" in n || ("proOnly" in n && access.owner);
+  const items = all.filter((n) => !inMore(n));
+  const more = all.filter(inMore);
+  const moreBadge = more.reduce((t, n) => t + (access.badges?.[n.href] ?? 0), 0);
   const moreOn = more.some((n) => active(n.href));
   const cols = items.length + (more.length ? 1 : 0);
   const tab = (on: boolean) =>
@@ -159,6 +207,11 @@ export function BottomNav({ access }: { access: NavAccess }) {
                 >
                   <Icon d={n.icon} />
                   {n.label}
+                  {!!access.badges?.[n.href] && (
+                    <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
+                      {access.badges[n.href]}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -178,8 +231,9 @@ export function BottomNav({ access }: { access: NavAccess }) {
           })}
           {more.length > 0 && (
             <button type="button" onClick={() => setOpen((o) => !o)} className={tab(open || moreOn)} aria-expanded={open}>
-              <span className={pill(open || moreOn)}>
+              <span className={`relative ${pill(open || moreOn)}`}>
                 <Icon d={I.more} />
+                {moreBadge > 0 && <span className="absolute right-1 top-0 h-2 w-2 rounded-full bg-amber-500" />}
               </span>
               Mais
             </button>

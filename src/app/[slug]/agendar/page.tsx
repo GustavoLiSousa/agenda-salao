@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { Professional, Salon, Service } from "@/lib/types";
@@ -13,10 +14,10 @@ export default async function AgendarPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string }>;
+  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string; combo?: string; dia?: string }>;
 }) {
   const { slug } = await params;
-  const { servico, profissional, remarcar } = await searchParams;
+  const { servico, profissional, remarcar, combo, dia } = await searchParams;
   if (!isSupabaseConfigured()) notFound();
 
   const supabase = await createClient();
@@ -73,12 +74,15 @@ export default async function AgendarPage({
       .eq("user_id", user.id)
       .limit(20)
       .returns<{ name: string | null; phone: string; salon_id: string }[]>();
-    const row = (rows ?? []).find((r) => r.salon_id === salon.id) ?? rows?.[0];
-    // o nome do perfil da conta vale mais que o nome antigo guardado no salão
+    const here = (rows ?? []).find((r) => r.salon_id === salon.id);
+    const other = rows?.[0];
+    // o nome do perfil da conta vale mais que o nome antigo guardado no salão;
+    // o telefone: o do cadastro neste salão, senão o WhatsApp da conta
     const metaName = user.user_metadata?.name ? String(user.user_metadata.name) : null;
-    const metaPhone = user.user_metadata?.phone ? String(user.user_metadata.phone) : "";
-    if (row) me = { name: metaName ?? row.name, phone: row.phone.replace(/^55/, "") };
-    else if (metaName || metaPhone) me = { name: metaName, phone: metaPhone };
+    const metaPhone = accountPhone(user.user_metadata) ?? "";
+    const phone = here ? cleanPhone(here.phone) : metaPhone || cleanPhone(other?.phone);
+    const name = metaName ?? (here ?? other)?.name ?? null;
+    if (name || phone) me = { name, phone };
   }
 
   return (
@@ -114,6 +118,9 @@ export default async function AgendarPage({
         rescheduleToken={reschedule ? remarcar! : null}
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
+        initialCombo={combo === "1"}
+        initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
+        waitlistEnabled={salon.auto_waitlist === true}
       />
     </main>
   );

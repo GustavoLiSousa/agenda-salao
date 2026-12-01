@@ -2,13 +2,15 @@ import Link from "next/link";
 import { signOut } from "@/app/entrar/actions";
 import { BrandMark } from "@/components/brand-mark";
 import { requireAdmin } from "@/lib/session";
+import { supportCounts } from "@/lib/support";
 import { AdminNav } from "./nav";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Administração | Agenda Salão" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { membership } = await requireAdmin();
+  const { supabase, membership } = await requireAdmin();
+  const { pendingAdmin } = await supportCounts(supabase);
   return (
     <div className="min-h-screen pb-16">
       <header className="sticky top-0 z-20 border-b border-stone-200/80 bg-[var(--background)]/90 backdrop-blur dark:border-stone-800">
@@ -35,7 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </form>
           </div>
         </div>
-        <AdminNav />
+        <AdminNav badge={pendingAdmin} />
       </header>
       <div className="mx-auto max-w-5xl px-4 py-5">{children}</div>
     </div>

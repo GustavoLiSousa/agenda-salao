@@ -17,6 +17,23 @@ export type Salon = {
   inactive_after_days: number;
   loyalty_visits: number | null;
   loyalty_reward: string | null;
+  // marca própria (plano Premium)
+  brand_color?: string | null;
+  brand_color_2?: string | null;
+  hide_platform_brand?: boolean;
+  welcome_text?: string | null;
+  custom_domain?: string | null;
+  custom_domain_status?: "pendente" | "ativo" | null;
+  // automações (tela Automações)
+  auto_reminders?: boolean;
+  auto_waitlist?: boolean;
+  auto_return?: boolean;
+  return_days_first?: number;
+  return_days_second?: number | null;
+  return_coupon?: string | null;
+  auto_nps?: boolean;
+  google_review_url?: string | null;
+  auto_recovery?: boolean;
 };
 
 export type Professional = {
@@ -45,6 +62,10 @@ export type Service = {
   return_every_days: number | null;
   active: boolean;
   image_url?: string | null;
+  /** Orientações de preparo / contraindicação mostradas ao cliente ao agendar. */
+  prep_notes?: string | null;
+  /** O cliente precisa marcar que leu as orientações para confirmar. */
+  prep_confirm?: boolean;
 };
 
 export type AppointmentStatus =

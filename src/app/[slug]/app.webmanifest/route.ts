@@ -1,3 +1,4 @@
+import { getSalonBrand } from "@/lib/brand";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 // Manifesto do app instalável de cada salão. O atalho abre a página do salão
@@ -22,7 +23,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
     scope: "/",
     display: "standalone",
     background_color: "#f7f5f2",
-    theme_color: "#1c1917",
+    theme_color: (await getSalonBrand(salon.slug))?.brand_color ?? "#1c1917",
     lang: "pt-BR",
     icons: [
       { src: `/${salon.slug}/pwa-icon?size=192`, sizes: "192x192", type: "image/png", purpose: "any" },

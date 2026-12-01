@@ -1,5 +1,6 @@
 import { loadReport } from "@/lib/reports";
-import { requireSalon } from "@/lib/session";
+import { getSalonPlan, requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
 import { dayKey, formatTime } from "@/lib/time";
 
 const STATUS: Record<string, string> = {
@@ -20,6 +21,8 @@ const br = (d: string) => d.split("-").reverse().join("/");
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const { supabase, membership } = await requireSalon();
+  if (!hasFeature(await getSalonPlan(membership.salon.id), "relatorios"))
+    return new Response("Relatórios completos não fazem parte do plano deste salão.", { status: 403 });
   const r = await loadReport(supabase, membership, {
     p: url.searchParams.get("p") ?? undefined,
     de: url.searchParams.get("de") ?? undefined,
@@ -41,13 +44,13 @@ export async function GET(req: Request) {
   rows.push([]);
 
   rows.push(["Por profissional"]);
-  rows.push(["Profissional", "Atendimentos", "De pacote", ...(m ? ["Valor (R$)", "Comissão %", "Comissão (R$)"] : [])]);
+  rows.push(["Profissional", "Atendimentos", "De pacote", ...(m ? ["Valor (R$)", "Regra de comissão", "Comissão (R$)"] : [])]);
   for (const p of r.byPro)
     rows.push([
       p.name,
       p.count,
       p.byPackage,
-      ...(m ? [reais(p.cents), p.pct ?? "", p.commissionCents != null ? reais(p.commissionCents) : ""] : []),
+      ...(m ? [reais(p.cents), p.rule ?? "", p.commissionCents != null ? reais(p.commissionCents) : ""] : []),
     ]);
   rows.push([]);
 
