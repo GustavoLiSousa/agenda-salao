@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { ImageInput } from "@/components/image-input";
-import { Button, Card, Field, Notice, PageHeader } from "@/components/ui";
-import { requireOwner } from "@/lib/session";
+import { Badge, Button, Card, Field, Notice, PageHeader } from "@/components/ui";
+import { fmtDate } from "@/lib/admin";
+import { LICENSE_STATUS } from "@/lib/license";
+import { FEATURES, hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireOwner } from "@/lib/session";
 import { isValidPoint } from "@/lib/geo";
 import { saveSettings } from "./actions";
 import { LocationPicker } from "./location-picker";
@@ -31,6 +34,10 @@ export default async function ConfiguracoesPage({
   const wa = s.whatsapp?.replace(/^55/, "") ?? "";
   const point = { lat: Number(s.latitude), lng: Number(s.longitude) };
   const hasPoint = s.latitude != null && s.longitude != null && isValidPoint(point);
+  const plan = await getSalonPlan(s.id);
+  const canBrand = hasFeature(plan, "marca_propria");
+  const canDomain = hasFeature(plan, "dominio_proprio");
+  const included = plan && !plan.all_access ? FEATURES.filter((f) => plan.features.includes(f.key)) : [];
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -54,6 +61,40 @@ export default async function ConfiguracoesPage({
       {q.ok && <Notice kind="success">Ajustes salvos.</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
 
+      <Card id="plano" className="scroll-mt-20">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Meu plano</p>
+            <h2 className="font-display text-xl font-semibold">
+              {plan?.plan_name ?? (plan?.status === "teste" ? "Teste com tudo liberado" : "Plano completo")}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {plan?.status && <Badge>{LICENSE_STATUS[plan.status as keyof typeof LICENSE_STATUS] ?? plan.status}</Badge>}
+            {plan?.next_due && <span className="text-sm text-stone-500">vence em {fmtDate(plan.next_due)}</span>}
+          </div>
+        </div>
+        {plan?.status === "teste" && (
+          <p className="mt-2 text-sm text-stone-500">
+            Durante o teste todos os recursos ficam liberados. Depois vale o plano contratado.
+          </p>
+        )}
+        {included.length > 0 && (
+          <ul className="mt-3 grid gap-1 text-sm sm:grid-cols-2">
+            {included.map((f) => (
+              <li key={f.key}>
+                ✓ {f.label}
+                {f.soon && <span className="text-xs text-stone-400"> (em breve)</span>}
+              </li>
+            ))}
+            {plan?.max_professionals != null && <li>✓ Até {plan.max_professionals} profissionais ativos</li>}
+          </ul>
+        )}
+        <Link href="/planos" className="mt-3 inline-block text-sm font-medium text-fuchsia-700 hover:underline dark:text-fuchsia-300">
+          Comparar os planos ›
+        </Link>
+      </Card>
+
       <form action={saveSettings} className="flex flex-col gap-4">
         <Section title="Aparência" desc="Capa e logo aparecem na página que o cliente abre.">
           <div className="sm:col-span-2">
@@ -68,6 +109,66 @@ export default async function ConfiguracoesPage({
           <div className="w-36">
             <ImageInput name="logo" label="Logo" current={s.logo_url} aspect="aspect-square" removeName="remove_logo" />
           </div>
+        </Section>
+
+        <Section
+          title="Marca própria"
+          desc={
+            canBrand
+              ? "Cores do salão na página, no agendamento e no app do cliente."
+              : "Disponível no plano Premium: cores do salão, sem a marca do sistema e endereço próprio."
+          }
+        >
+          {canBrand ? (
+            <>
+              <input type="hidden" name="brand_section" value="1" />
+              <label className="flex items-center gap-3 text-sm">
+                <input type="color" name="brand_color" defaultValue={s.brand_color ?? "#946b34"} className="h-10 w-14 rounded-lg" />
+                Cor principal
+              </label>
+              <label className="flex items-center gap-3 text-sm">
+                <input type="color" name="brand_color_2" defaultValue={s.brand_color_2 ?? s.brand_color ?? "#1c1917"} className="h-10 w-14 rounded-lg" />
+                Cor de apoio (fundo da capa)
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="use_brand_color" defaultChecked={!!s.brand_color} /> Usar as cores do salão
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="hide_platform_brand" defaultChecked={!!s.hide_platform_brand} /> Esconder a marca
+                Agenda Salão nas telas do cliente
+              </label>
+              <div className="sm:col-span-2">
+                <Field
+                  label="Frase de boas-vindas"
+                  name="welcome_text"
+                  defaultValue={s.welcome_text ?? ""}
+                  maxLength={200}
+                  placeholder="Ex.: Seu momento, do seu jeito. Café por nossa conta ☕"
+                />
+              </div>
+              {canDomain && (
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Endereço próprio"
+                    name="custom_domain"
+                    defaultValue={s.custom_domain ?? ""}
+                    placeholder="agendar.seusalao.com.br"
+                    hint={
+                      s.custom_domain_status === "ativo"
+                        ? "Ativo. Seus clientes já podem usar este endereço."
+                        : s.custom_domain
+                          ? "Pendente: no site onde comprou o domínio, crie um registro CNAME com o nome \"agendar\" apontando para cname.vercel-dns.com e avise o suporte."
+                          : "Opcional. Compre o domínio (ex.: no registro.br) e coloque aqui o endereço que quer usar."
+                    }
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <Link href="/planos" className="text-sm font-medium text-fuchsia-700 hover:underline dark:text-fuchsia-300 sm:col-span-2">
+              🔒 Ver o plano Premium ›
+            </Link>
+          )}
         </Section>
 
         <Section title="Dados do salão">

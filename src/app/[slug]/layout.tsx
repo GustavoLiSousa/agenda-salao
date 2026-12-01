@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { brandStyle, getSalonBrand } from "@/lib/brand";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 // Cada salão vira um "app" próprio na tela do celular: nome, ícone e
@@ -19,6 +20,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default function SalonLayout({ children }: { children: React.ReactNode }) {
-  return children;
+// Marca própria: a cor do salão vira a cor de destaque de todas as telas dele.
+export default async function SalonLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const brand = await getSalonBrand(slug);
+  const style = brandStyle(brand?.brand_color, brand?.brand_color_2);
+  return style ? <div style={style}>{children}</div> : children;
 }

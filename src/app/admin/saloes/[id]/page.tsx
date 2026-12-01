@@ -5,7 +5,8 @@ import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { CYCLES, LICENSE_STATUS, paymentSituation, todayBR } from "@/lib/license";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
-import { deletePayment, registerPayment, saveLicense } from "../actions";
+import { FEATURES, featureLabel, type Plan } from "@/lib/plans";
+import { deletePayment, registerPayment, saveLicense, savePlanAssignment, setDomainStatus } from "../actions";
 
 export const metadata = { title: "Salão | Administração" };
 
@@ -15,6 +16,9 @@ const OK: Record<string, string> = {
   licenca: "Licença salva.",
   pagamento: "Pagamento registrado. O vencimento foi para o próximo ciclo.",
   apagado: "Pagamento apagado. Se precisar, ajuste o vencimento na licença.",
+  plano: "Plano e implantação salvos.",
+  dominio: "Endereço próprio ativado.",
+  "dominio-pendente": "Endereço próprio voltou para pendente.",
 };
 
 const permLabel = (k: string) => PERMISSIONS.find((p) => p.key === k)?.label ?? k;
@@ -28,7 +32,7 @@ export default async function AdminSalao({
 }) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { supabase } = await requireAdmin();
-  const [{ data: salons }, { data: payments }] = await Promise.all([
+  const [{ data: salons }, { data: payments }, { data: plans }] = await Promise.all([
     listRpc<AdminSalon>(supabase, "admin_salons"),
     supabase
       .from("license_payments")
@@ -37,6 +41,7 @@ export default async function AdminSalao({
       .order("paid_on", { ascending: false })
       .limit(50)
       .returns<Payment[]>(),
+    supabase.from("plans").select("*").order("sort_order").returns<Plan[]>(),
   ]);
   const s = (salons ?? []).find((x) => x.id === id);
   if (!s) notFound();
@@ -106,6 +111,93 @@ export default async function AdminSalao({
             <Button className="sm:col-span-2 md:col-span-1 xl:col-span-2 sm:justify-self-start">Registrar</Button>
           </form>
           <p className="mt-2 text-xs text-stone-500">Ao registrar, a licença fica ativa e o vencimento anda um ciclo.</p>
+        </Card>
+      </div>
+
+      <div className="grid gap-5 md:grid-cols-2">
+        <Card>
+          <h2 className="mb-1 font-display text-lg font-semibold">Plano e implantação</h2>
+          <p className="mb-3 text-xs text-stone-500">
+            Em teste o salão usa tudo. Depois do teste vale só o que o plano libera (mais os extras marcados).
+          </p>
+          <form action={savePlanAssignment} className="grid gap-3">
+            <input type="hidden" name="salon_id" value={s.id} />
+            <Select label="Plano" name="plan_key" defaultValue={s.plan_key ?? ""}>
+              <option value="">Sem plano (tudo liberado)</option>
+              {(plans ?? []).map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.name} · {formatPrice(p.price_month_cents)}/mês{p.active ? "" : " (fora de venda)"}
+                </option>
+              ))}
+            </Select>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="use_plan_price" /> Trocar o valor da licença pelo preço do plano
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field
+                label="Implantação (R$)"
+                name="setup_fee"
+                inputMode="decimal"
+                defaultValue={s.setup_fee_cents != null ? (s.setup_fee_cents / 100).toFixed(2).replace(".", ",") : ""}
+                placeholder={(() => {
+                  const p = (plans ?? []).find((x) => x.key === s.plan_key);
+                  return p ? (p.setup_fee_cents / 100).toFixed(2).replace(".", ",") : "497,00";
+                })()}
+              />
+              <Field label="Implantação paga em" name="setup_paid_on" type="date" defaultValue={s.setup_paid_on ?? ""} />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="setup_waived" defaultChecked={!!s.setup_waived} /> Isentar a implantação (negociado)
+            </label>
+            <details className="rounded-xl border border-stone-200 p-3 text-sm dark:border-stone-800">
+              <summary className="cursor-pointer font-medium">
+                Recursos extras liberados à parte{s.extra_features?.length ? ` (${s.extra_features.length})` : ""}
+              </summary>
+              <div className="mt-2 grid gap-1 sm:grid-cols-2">
+                {FEATURES.map((f) => (
+                  <label key={f.key} className="flex items-center gap-2">
+                    <input type="checkbox" name="extra_features" value={f.key} defaultChecked={s.extra_features?.includes(f.key)} />
+                    {f.label}
+                  </label>
+                ))}
+              </div>
+            </details>
+            <Button className="justify-self-start">Salvar plano</Button>
+          </form>
+          {s.extra_features && s.extra_features.length > 0 && (
+            <p className="mt-2 text-xs text-stone-500">Extras: {s.extra_features.map(featureLabel).join(", ")}</p>
+          )}
+        </Card>
+
+        <Card>
+          <h2 className="mb-1 font-display text-lg font-semibold">Endereço próprio</h2>
+          {s.custom_domain ? (
+            <>
+              <p className="break-all text-sm">
+                <a href={`https://${s.custom_domain}`} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                  {s.custom_domain}
+                </a>{" "}
+                <Badge className={s.custom_domain_status === "ativo" ? TONE.green : TONE.amber}>
+                  {s.custom_domain_status === "ativo" ? "Ativo" : "Pendente"}
+                </Badge>
+              </p>
+              <ol className="mt-3 list-decimal space-y-1 pl-5 text-xs text-stone-500">
+                <li>Na Vercel, abra o projeto, vá em Settings › Domains e adicione {s.custom_domain}.</li>
+                <li>O dono cria no provedor do domínio um CNAME apontando para cname.vercel-dns.com (a Vercel mostra o valor exato).</li>
+                <li>No Supabase, em Authentication › URL Configuration, adicione {`https://${s.custom_domain}/**`} em Redirect URLs.</li>
+                <li>Quando a Vercel mostrar &quot;Valid Configuration&quot;, clique em Ativar.</li>
+              </ol>
+              <form action={setDomainStatus} className="mt-3">
+                <input type="hidden" name="salon_id" value={s.id} />
+                <input type="hidden" name="status" value={s.custom_domain_status === "ativo" ? "pendente" : "ativo"} />
+                <Button>{s.custom_domain_status === "ativo" ? "Voltar para pendente" : "Ativar endereço"}</Button>
+              </form>
+            </>
+          ) : (
+            <p className="text-sm text-stone-500">
+              O dono ainda não pediu. Quem tem o recurso &quot;Endereço próprio&quot; preenche em Ajustes › Marca própria.
+            </p>
+          )}
         </Card>
       </div>
 

@@ -17,6 +17,13 @@ export type Salon = {
   inactive_after_days: number;
   loyalty_visits: number | null;
   loyalty_reward: string | null;
+  // marca própria (plano Premium)
+  brand_color?: string | null;
+  brand_color_2?: string | null;
+  hide_platform_brand?: boolean;
+  welcome_text?: string | null;
+  custom_domain?: string | null;
+  custom_domain_status?: "pendente" | "ativo" | null;
 };
 
 export type Professional = {

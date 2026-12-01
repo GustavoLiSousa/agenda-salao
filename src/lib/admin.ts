@@ -17,6 +17,13 @@ export type AdminSalon = {
   status: string | null;
   notes: string | null;
   last_payment: string | null;
+  plan_key?: string | null;
+  extra_features?: string[];
+  setup_fee_cents?: number | null;
+  setup_waived?: boolean;
+  setup_paid_on?: string | null;
+  custom_domain?: string | null;
+  custom_domain_status?: string | null;
 };
 
 export type AppError = {
