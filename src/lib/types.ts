@@ -24,6 +24,16 @@ export type Salon = {
   welcome_text?: string | null;
   custom_domain?: string | null;
   custom_domain_status?: "pendente" | "ativo" | null;
+  // automações (tela Automações)
+  auto_reminders?: boolean;
+  auto_waitlist?: boolean;
+  auto_return?: boolean;
+  return_days_first?: number;
+  return_days_second?: number | null;
+  return_coupon?: string | null;
+  auto_nps?: boolean;
+  google_review_url?: string | null;
+  auto_recovery?: boolean;
 };
 
 export type Professional = {

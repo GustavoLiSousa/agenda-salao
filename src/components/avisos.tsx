@@ -402,3 +402,64 @@ export function LiveAlerts({ userId, initialUnread }: { userId: string; initialU
     </>
   );
 }
+
+const CLIENT_KEY = "agenda_cliente_avisos_depois";
+
+/** Central do cliente: liga as notificações de lembrete, vaga na lista de espera e cupons. */
+export function ClientPushCard({ publicKey }: { publicKey: string }) {
+  const { state, enable } = usePush(publicKey);
+  const [hidden, setHidden] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHidden(Number(localStorage.getItem(CLIENT_KEY) ?? 0) > Date.now());
+    } catch {
+      setHidden(false);
+    }
+  }, []);
+
+  if (hidden || state === "loading" || state === "on" || state === "unsupported" || state === "denied") return null;
+  const later = () => {
+    try {
+      localStorage.setItem(CLIENT_KEY, String(Date.now() + 14 * 86_400_000));
+    } catch {}
+    setHidden(true);
+  };
+
+  if (state === "ios-install")
+    return (
+      <div className={brandBox}>
+        <p className="font-semibold">🔔 Receba o lembrete do seu horário</p>
+        <p>No iPhone, coloque a Central na tela de início para receber lembretes e avisos de vaga:</p>
+        <IosSteps />
+        <button type="button" onClick={later} className={`${linkBtn} self-start`}>
+          Agora não
+        </button>
+      </div>
+    );
+
+  return (
+    <div className={brandBox}>
+      <p className="font-semibold">🔔 Receba lembretes e vagas no celular</p>
+      <p>Lembrete antes do horário, aviso quando abrir vaga na lista de espera e presentes dos seus salões.</p>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await enable();
+            setBusy(false);
+          }}
+          className={btn}
+        >
+          {busy ? "Ligando…" : "Ativar notificações"}
+        </button>
+        <button type="button" onClick={later} className={linkBtn}>
+          Agora não
+        </button>
+      </div>
+    </div>
+  );
+}
