@@ -3,11 +3,13 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { Button, Field, Notice } from "@/components/ui";
 import { Captcha } from "@/components/captcha";
+import { PrepNotes } from "@/components/prep-notes";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { dayKey, formatTime, todayIn } from "@/lib/time";
 import type { Professional, Service } from "@/lib/types";
 import { bookAction, type BookState } from "./actions";
+import { ComboFlow } from "./combo-flow";
 
 type Link = {
   professional_id: string;
@@ -26,6 +28,7 @@ type Props = {
   rescheduleToken: string | null;
   initialName?: string;
   initialPhone?: string;
+  initialCombo?: boolean;
 };
 
 const DAYS_AHEAD = 45;
@@ -48,7 +51,42 @@ function chip(selected: boolean) {
   }`;
 }
 
+/** Escolha entre um serviço só ou vários no mesmo dia (combo). */
 export function BookingFlow(props: Props) {
+  const [combo, setCombo] = useState(!!props.initialCombo && !props.rescheduleToken);
+  const bookable = props.services.filter((s) => props.links.some((l) => l.service_id === s.id));
+  if (props.rescheduleToken || bookable.length < 2) return <SingleFlow {...props} />;
+  const tab = (on: boolean) =>
+    `flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
+      on ? "bg-white shadow-sm dark:bg-stone-800" : "text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"
+    }`;
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-900" role="tablist">
+        <button type="button" role="tab" aria-selected={!combo} className={tab(!combo)} onClick={() => setCombo(false)}>
+          Um serviço
+        </button>
+        <button type="button" role="tab" aria-selected={combo} className={tab(combo)} onClick={() => setCombo(true)}>
+          Vários no mesmo dia
+        </button>
+      </div>
+      {combo ? (
+        <ComboFlow
+          salon={props.salon}
+          services={props.services}
+          professionals={props.professionals}
+          links={props.links}
+          initialName={props.initialName}
+          initialPhone={props.initialPhone}
+        />
+      ) : (
+        <SingleFlow {...props} />
+      )}
+    </div>
+  );
+}
+
+function SingleFlow(props: Props) {
   const { salon, services, professionals, links, rescheduleToken } = props;
   const tz = salon.timezone;
 
@@ -154,7 +192,10 @@ export function BookingFlow(props: Props) {
                 )}
                 <span className="flex-1">
                   <span className="font-medium">{s.name}</span>
-                  <span className="block text-xs opacity-70">{formatDuration(s.duration_min)}</span>
+                  <span className="block text-xs opacity-70">
+                    {formatDuration(s.duration_min)}
+                    {s.prep_notes ? " · tem orientações de preparo" : ""}
+                  </span>
                 </span>
                 <span className="font-semibold">{formatPrice(s.price_cents)}</span>
               </button>
@@ -269,6 +310,7 @@ export function BookingFlow(props: Props) {
             <input type="hidden" name="service_id" value={service.id} />
             <input type="hidden" name="professional_id" value={professionalId ?? ""} />
             <input type="hidden" name="starts_at" value={slot} />
+            <PrepNotes items={[service]} confirmName={rescheduleToken ? undefined : "prep_ok"} />
             {rescheduleToken ? (
               <input type="hidden" name="remarcar" value={rescheduleToken} />
             ) : (

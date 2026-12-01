@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cancelAction } from "./actions";
 import { ReviewForm } from "./review-form";
 import { Stars } from "@/components/stars";
+import { PrepNotes } from "@/components/prep-notes";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Seu agendamento", robots: { index: false } };
@@ -47,6 +48,19 @@ export default async function AgendamentoPage({
           .maybeSingle<{ salon_rating: number; professional_rating: number; comment: string | null; reply: string | null }>()
       : { data: null };
   const canReview = a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
+  // outros serviços da mesma visita (combo) e orientações de preparo
+  const { data: visitData } = await supabase.rpc("visit_by_token", { p_token: token });
+  const visit = (visitData ?? []) as {
+    manage_token: string;
+    status: string;
+    starts_at: string;
+    ends_at: string;
+    service_name: string;
+    professional_name: string;
+    prep_notes: string | null;
+    prep_confirm: boolean;
+  }[];
+  const others = visit.filter((v) => v.manage_token !== token);
   const loginHref = `/minha-conta/entrar?next=${encodeURIComponent(`${myArea}&vincular=${token}`)}`;
 
   const tz = a.salon_timezone;
@@ -88,6 +102,36 @@ export default async function AgendamentoPage({
         </p>
         {a.salon_address && <p className="text-sm text-stone-500">{a.salon_address}</p>}
       </Card>
+
+      {others.length > 0 && (
+        <Card className="flex flex-col gap-2">
+          <h2 className="font-display text-lg font-semibold">Sua visita completa</h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {visit.map((v) => (
+              <li key={v.manage_token} className={v.status === "cancelled" ? "text-stone-400 line-through" : ""}>
+                {v.manage_token === token ? (
+                  <span className="font-medium">
+                    {formatTime(v.starts_at, tz)} {v.service_name} com {v.professional_name} (este)
+                  </span>
+                ) : (
+                  <Link href={`/${slug}/agendamento/${v.manage_token}`} className="hover:underline">
+                    {formatTime(v.starts_at, tz)} {v.service_name} com {v.professional_name} ›
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-stone-500">Cada serviço pode ser remarcado ou desmarcado pelo seu próprio link.</p>
+        </Card>
+      )}
+
+      {active && (
+        <PrepNotes
+          items={visit
+            .filter((v) => v.status === "confirmed")
+            .map((v) => ({ name: v.service_name, prep_notes: v.prep_notes }))}
+        />
+      )}
 
       {active && (
         <div className="flex flex-col gap-2">

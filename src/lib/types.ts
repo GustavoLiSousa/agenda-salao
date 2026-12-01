@@ -42,6 +42,10 @@ export type Service = {
   return_every_days: number | null;
   active: boolean;
   image_url?: string | null;
+  /** Orientações de preparo / contraindicação mostradas ao cliente ao agendar. */
+  prep_notes?: string | null;
+  /** O cliente precisa marcar que leu as orientações para confirmar. */
+  prep_confirm?: boolean;
 };
 
 export type AppointmentStatus =
