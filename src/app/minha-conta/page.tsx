@@ -19,6 +19,7 @@ import { SalonCard, type SalonSummary } from "./salon-card";
 import { MyPackages } from "./my-packages";
 import { NearbyLocator } from "./nearby-locator";
 import { NearbyList } from "./nearby-list";
+import { supportCounts } from "@/lib/support";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central do cliente", robots: { index: false } };
@@ -57,6 +58,7 @@ export default async function MinhaContaPage({
   // horários marcados neste aparelho antes de entrar passam a ser da conta
   // (e o do link aberto, quando veio da página de um agendamento)
   await claimTokens(supabase, [...(await readBookingTokens()), ...(vincular ? [vincular] : [])]);
+  const supportP = supportCounts(supabase); // avisos do suporte (corre junto com o resto)
 
   const [{ data }, { data: salon }, { data: pkgData }, { data: reqData }] = await Promise.all([
     supabase.rpc("my_appointments_v2").returns<MyAppointment>(),
@@ -343,6 +345,8 @@ export default async function MinhaContaPage({
       )}
 
       {all.length > 0 && upcoming.length === 0 && past.length === 0 && <Notice>Nada por aqui ainda.</Notice>}
+
+      <SupportLink unread={(await supportP).unread} />
     </main>
   );
 }
@@ -400,5 +404,28 @@ function AppointmentCard({ a, showSalon }: { a: MyAppointment; showSalon: boolea
         </Link>
       </div>
     </Card>
+  );
+}
+
+/** Atalho para o suporte e ideias (com aviso quando o suporte respondeu). */
+function SupportLink({ unread }: { unread: number }) {
+  return (
+    <Link
+      href="/suporte"
+      className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm ${
+        unread
+          ? "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900 dark:border-fuchsia-900 dark:bg-fuchsia-950 dark:text-fuchsia-200"
+          : "border-stone-200 text-stone-600 dark:border-stone-800 dark:text-stone-300"
+      }`}
+    >
+      <span className="text-xl" aria-hidden>
+        💬
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{unread ? "O suporte respondeu você" : "Precisa de ajuda ou tem uma ideia?"}</span>
+        <span className="block text-xs opacity-80">Fale com o suporte do Agenda Salão</span>
+      </span>
+      <span aria-hidden>›</span>
+    </Link>
   );
 }

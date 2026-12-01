@@ -1,0 +1,28 @@
+import { Card, PageHeader } from "@/components/ui";
+import { NewTicketForm } from "@/components/support-forms";
+import { openTicket } from "../actions";
+import { requireSupportUser } from "../session";
+
+export default async function NovoChamado({ searchParams }: { searchParams: Promise<{ tipo?: string; pagina?: string }> }) {
+  const { tipo, pagina } = await searchParams;
+  const kind = tipo === "ideia" ? "ideia" : "problema";
+  await requireSupportUser(`/suporte/novo?tipo=${kind}`);
+  // só caminhos do próprio site (vem do botão "Relatar o problema" da tela de erro)
+  const page = pagina && pagina.startsWith("/") && !pagina.startsWith("//") ? pagina.slice(0, 300) : null;
+  return (
+    <main className="flex flex-col gap-4">
+      <PageHeader
+        back={{ href: "/suporte", label: "Suporte e ideias" }}
+        title={kind === "problema" ? "Relatar um problema" : "Enviar uma ideia"}
+        subtitle={
+          kind === "problema"
+            ? "Quanto mais detalhe, mais rápido o suporte resolve."
+            : "Ideias para o sistema, inclusive necessidades específicas do seu salão."
+        }
+      />
+      <Card>
+        <NewTicketForm action={openTicket} kind={kind} page={page} />
+      </Card>
+    </main>
+  );
+}
