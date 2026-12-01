@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CopyButton } from "@/components/copy-button";
+import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { Avatar, Notice } from "@/components/ui";
 import { formatPrice, whatsappLink } from "@/lib/format";
@@ -297,7 +298,8 @@ export default async function AgendaPage({
         </section>
       ) : (
         <>
-          {/* Quando: faixa de dias */}
+          {/* Quando: setas, calendário e faixa de dias */}
+          <DayNav day={day} today={today} pattern={href({ data: "__DIA__" })} />
           <div className="flex items-center gap-1">
             <Link
               href={href({ data: addDays(stripStart, -7) })}
