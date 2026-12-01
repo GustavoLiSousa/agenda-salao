@@ -13,10 +13,10 @@ export default async function AgendarPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string }>;
+  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string; combo?: string }>;
 }) {
   const { slug } = await params;
-  const { servico, profissional, remarcar } = await searchParams;
+  const { servico, profissional, remarcar, combo } = await searchParams;
   if (!isSupabaseConfigured()) notFound();
 
   const supabase = await createClient();
@@ -114,6 +114,7 @@ export default async function AgendarPage({
         rescheduleToken={reschedule ? remarcar! : null}
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
+        initialCombo={combo === "1"}
       />
     </main>
   );

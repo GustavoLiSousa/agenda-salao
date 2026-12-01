@@ -42,6 +42,8 @@ export async function saveService(formData: FormData) {
     price_cents,
     duration_min,
     return_every_days,
+    prep_notes: String(formData.get("prep_notes") ?? "").trim().slice(0, 600) || null,
+    prep_confirm: formData.get("prep_confirm") === "on",
   };
 
   const { data, error } = id

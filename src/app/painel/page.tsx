@@ -9,6 +9,7 @@ import { Avatar, Card } from "@/components/ui";
 import { birthdayMessage, comeBackMessage, daysSince, leadStatus, type ClientStats } from "@/lib/clients";
 import { formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
+import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
@@ -22,6 +23,7 @@ type Appt = {
   status: AppointmentStatus;
   price_cents: number;
   professional_id: string;
+  client_id: string | null;
   client: { name: string | null; phone: string } | null;
   service: { name: string } | null;
   professional: { name: string } | null;
@@ -73,7 +75,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
     supabase
       .from("appointments")
       .select(
-        "id, starts_at, ends_at, status, price_cents, professional_id, client:clients(name, phone), service:services(name), professional:professionals(name)",
+        "id, starts_at, ends_at, status, price_cents, professional_id, client_id, client:clients(name, phone), service:services(name), professional:professionals(name)",
       )
       .eq("salon_id", salon.id)
       .gte("starts_at", iso(day))
@@ -146,6 +148,10 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const active = list.filter((r) => r.status !== "cancelled");
   const expected = active.filter((r) => r.status !== "no_show").reduce((s, r) => s + r.price_cents, 0);
   const next = day === today ? list.find((r) => r.status === "confirmed" && r.starts_at > nowIso) : undefined;
+  // Preferências do próximo cliente (café, conversa, alergias...) para receber bem
+  const { data: nextPrefs } = next?.client_id
+    ? await supabase.from("clients").select(PREFS_COLUMNS).eq("id", next.client_id).maybeSingle<ClientPrefs>()
+    : { data: null };
   const counts: Record<string, number> = {};
   for (const r of nextDays ?? []) {
     const k = dayKey(r.starts_at, tz);
@@ -315,6 +321,9 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                   {next.service?.name}
                   {onlyMine ? "" : ` com ${next.professional?.name}`}
                 </p>
+                <div className="mt-1">
+                  <PrefsBadges p={nextPrefs} />
+                </div>
               </div>
               {next.client?.phone && (
                 <a

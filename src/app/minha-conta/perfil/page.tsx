@@ -3,12 +3,13 @@ import { redirect } from "next/navigation";
 import { ImageInput } from "@/components/image-input";
 import { Button, Card, Field, Notice } from "@/components/ui";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
-import { saveClientProfile } from "../actions";
+import { PREFS_COLUMNS, PrefsFields, type ClientPrefs } from "@/lib/preferences";
+import { saveClientProfile, saveMyPreferences } from "../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Meu perfil", robots: { index: false } };
 
-export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
+export default async function PerfilPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string; prefs?: string }> }) {
   const q = await searchParams;
   if (!isSupabaseConfigured()) redirect("/");
   const supabase = await createClient();
@@ -17,6 +18,27 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
   } = await supabase.auth.getUser();
   if (!user) redirect("/minha-conta/entrar?next=/minha-conta/perfil");
   const m = (user.user_metadata ?? {}) as Record<string, string | null | undefined>;
+  const prefs = (user.user_metadata?.prefs ?? null) as Partial<ClientPrefs> | null;
+  // ainda não salvou pelo app: mostra o que o salão já anotou
+  const { data: fromSalon } = prefs
+    ? { data: null }
+    : await supabase
+        .from("clients")
+        .select(PREFS_COLUMNS)
+        .eq("user_id", user.id)
+        .not("prefs_updated_at", "is", null)
+        .order("prefs_updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle<ClientPrefs>();
+  const myPrefs: Partial<ClientPrefs> | null = prefs
+    ? {
+        pref_drink: (prefs as Record<string, string>).drink ?? null,
+        pref_talk: (prefs as Record<string, string>).talk ?? null,
+        pref_ac: (prefs as Record<string, string>).ac ?? null,
+        allergies: (prefs as Record<string, string>).allergies ?? null,
+        sensitivities: (prefs as Record<string, string>).sensitivities ?? null,
+      }
+    : fromSalon;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-5 px-5 py-6 pb-16">
@@ -28,6 +50,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
         <p className="mt-1 text-sm text-stone-500">Seus dados ajudam o salão a te reconhecer na hora de agendar.</p>
       </div>
       {q.ok && <Notice kind="success">Perfil salvo.</Notice>}
+      {q.prefs && <Notice kind="success">Preferências salvas. O salão já vê na próxima visita.</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
 
       <Card>
@@ -56,6 +79,19 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
             <span className="truncate text-stone-500">{user.email}</span>
           </div>
           <Button>Salvar perfil</Button>
+        </form>
+      </Card>
+
+      <Card id="preferencias" className="flex scroll-mt-4 flex-col gap-4">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Minhas preferências</h2>
+          <p className="text-sm text-stone-500">
+            Conte como gosta de ser atendido. O profissional vê isso quando você tiver horário marcado.
+          </p>
+        </div>
+        <form action={saveMyPreferences} className="flex flex-col gap-4">
+          <PrefsFields p={myPrefs} />
+          <Button>Salvar preferências</Button>
         </form>
       </Card>
 

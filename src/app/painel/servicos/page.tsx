@@ -1,5 +1,5 @@
 import { ImageInput } from "@/components/image-input";
-import { Button, Card, Field, GhostButton, Notice, PageHeader } from "@/components/ui";
+import { Button, Card, Field, GhostButton, inputClass, Notice, PageHeader } from "@/components/ui";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { centsToInput } from "@/lib/parse";
 import { requirePermission } from "@/lib/session";
@@ -38,6 +38,23 @@ function ServiceForm({ service }: { service?: Service }) {
         <div className="sm:col-span-2">
           <Field label="Descrição (aparece para o cliente)" name="description" defaultValue={service?.description ?? ""} />
         </div>
+        <label className="flex flex-col gap-1.5 sm:col-span-2">
+          <span className="text-sm font-medium text-stone-700 dark:text-stone-300">
+            Preparo e cuidados (o cliente vê ao agendar)
+          </span>
+          <textarea
+            name="prep_notes"
+            rows={3}
+            maxLength={600}
+            defaultValue={service?.prep_notes ?? ""}
+            placeholder={"Uma orientação por linha. Ex.:\nVenha sem maquiagem nos olhos\nNão lave o cabelo 24h antes\nNecessário teste de mecha antes"}
+            className={inputClass}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" name="prep_confirm" defaultChecked={!!service?.prep_confirm} className="h-4 w-4 accent-stone-900" />
+          O cliente precisa marcar que leu antes de confirmar
+        </label>
         <div className="sm:col-span-2">
           <Button className="w-full sm:w-auto">{service ? "Salvar alterações" : "Adicionar serviço"}</Button>
         </div>
@@ -105,6 +122,7 @@ export default async function ServicosPage({
                       {s.category ? ` · ${s.category}` : ""}
                     </p>
                     {s.return_every_days && <p className="text-xs text-stone-400">volta a cada {s.return_every_days} dias</p>}
+                    {s.prep_notes && <p className="text-xs text-amber-700 dark:text-amber-400">⚠️ com orientações de preparo</p>}
                   </div>
                   <div className="flex flex-col items-end justify-between">
                     <span className="font-display text-lg font-semibold">{formatPrice(s.price_cents)}</span>
