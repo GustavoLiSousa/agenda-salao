@@ -30,6 +30,14 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
     redirect(`/${slug}/agendamento/${data}?remarcado=1`);
   }
 
+  // novo agendamento só com a conta aberta
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/agendar`)}`);
+  }
+
   if (!(await captchaOk(formData))) {
     return { error: "Não conseguimos confirmar que você não é um robô. Tente de novo." };
   }
@@ -43,10 +51,7 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
   });
   if (error) return { error: cleanError(error.message) };
   await rememberBookingToken(String(data));
-  // cliente com a conta aberta: o horário já aparece em "Meus agendamentos"
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) await claimTokens(supabase, [String(data)]);
+  // o horário já aparece em "Meus agendamentos"
+  await claimTokens(supabase, [String(data)]);
   redirect(`/${slug}/agendamento/${data}?novo=1`);
 }

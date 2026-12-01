@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallApp } from "@/components/install-app";
 import { notFound, redirect } from "next/navigation";
 import { Avatar, Card } from "@/components/ui";
 import type { MyAppointment, MyPackage, MyPackageRequest } from "@/lib/client-area";
@@ -12,7 +14,25 @@ import { PackageRequestButton } from "../../package-request";
 import { FavoriteButton } from "../../salon-card";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Meu salão", robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const base: Metadata = { title: "Meu salão", robots: { index: false } };
+  if (!isSupabaseConfigured() || !/^[a-z0-9-]{3,60}$/.test(slug)) return base;
+  const supabase = await createClient();
+  const { data } = await supabase.from("salons").select("name").eq("slug", slug).maybeSingle<{ name: string }>();
+  if (!data) return base;
+  // o atalho criado daqui é o do salão preferido (nome, ícone e login do salão)
+  return {
+    ...base,
+    title: data.name,
+    manifest: `/${slug}/app.webmanifest`,
+    appleWebApp: { capable: true, title: data.name, statusBarStyle: "black-translucent" },
+    icons: {
+      icon: [{ url: `/${slug}/pwa-icon?size=192`, sizes: "192x192", type: "image/png" }],
+      apple: [{ url: `/${slug}/pwa-icon?size=180`, sizes: "180x180", type: "image/png" }],
+    },
+  };
+}
 
 type Review = {
   id: string;
@@ -140,6 +160,8 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
         </div>
         <FavoriteButton salonId={salon.id} saved={!!fav} back={here} />
       </div>
+
+      <InstallApp salonName={salon.name} salonSlug={salon.slug} />
 
       <div className="flex flex-col gap-2">
         <Link

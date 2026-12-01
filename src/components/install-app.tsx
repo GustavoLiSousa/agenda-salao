@@ -5,8 +5,13 @@ import { useEffect, useState } from "react";
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 const KEY = "agenda_instalar_fechado";
 
-/** Convite para colocar o salão na tela inicial do celular. */
-export function InstallApp({ salonName }: { salonName: string }) {
+/**
+ * Convite para colocar o salão na tela inicial do celular. Só aparece quando
+ * o atalho ainda não está instalado (aberto pelo atalho, o convite some).
+ * Fechar o convite vale só para este salão, por 14 dias.
+ */
+export function InstallApp({ salonName, salonSlug }: { salonName: string; salonSlug?: string }) {
+  const key = salonSlug ? `${KEY}:${salonSlug}` : KEY;
   const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
   const [event, setEvent] = useState<InstallEvent | null>(null);
   const [help, setHelp] = useState(false);
@@ -17,7 +22,7 @@ export function InstallApp({ salonName }: { salonName: string }) {
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     let closed = false;
     try {
-      closed = Number(localStorage.getItem(KEY) ?? 0) > Date.now();
+      closed = Number(localStorage.getItem(key) ?? 0) > Date.now();
     } catch {}
     if (standalone || closed) return;
 
@@ -30,14 +35,20 @@ export function InstallApp({ salonName }: { salonName: string }) {
       setMode("android");
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
-  }, []);
+    const onInstalled = () => setMode("hidden");
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, [key]);
 
   if (mode === "hidden") return null;
 
   const close = () => {
     try {
-      localStorage.setItem(KEY, String(Date.now() + 14 * 86_400_000));
+      localStorage.setItem(key, String(Date.now() + 14 * 86_400_000));
     } catch {}
     setMode("hidden");
   };
@@ -47,7 +58,9 @@ export function InstallApp({ salonName }: { salonName: string }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">Tenha o {salonName} no seu celular</p>
-          <p className="text-stone-600 dark:text-stone-400">Agende e veja seus horários com um toque, como um app.</p>
+          <p className="text-stone-600 dark:text-stone-400">
+            Crie o atalho do salão na tela do celular e agende com um toque, como um app.
+          </p>
         </div>
         <button onClick={close} aria-label="Fechar" className="-m-1 p-1 text-lg leading-none text-stone-400">
           ×
@@ -62,7 +75,7 @@ export function InstallApp({ salonName }: { salonName: string }) {
           }}
           className="self-start rounded-xl bg-stone-900 px-4 py-2 font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
         >
-          Instalar app
+          Criar atalho no celular
         </button>
       ) : help ? (
         <ol className="list-decimal pl-5 text-stone-700 dark:text-stone-300">
