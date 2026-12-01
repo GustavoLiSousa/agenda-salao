@@ -1,6 +1,7 @@
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
-// Manifesto do app instalável de cada salão (abre direto na página do salão).
+// Manifesto do app instalável de cada salão. O atalho abre a página do salão
+// com ?origem=app, que leva para a tela de login quando a pessoa não entrou.
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!isSupabaseConfigured()) return new Response("Not found", { status: 404 });
@@ -17,7 +18,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ slug: stri
     name: salon.name,
     short_name: salon.name.length > 14 ? salon.name.slice(0, 14).trim() : salon.name,
     description: `Agende seu horário em ${salon.name}.`,
-    start_url: `/${salon.slug}`,
+    start_url: `/${salon.slug}?origem=app`,
     scope: "/",
     display: "standalone",
     background_color: "#f7f5f2",

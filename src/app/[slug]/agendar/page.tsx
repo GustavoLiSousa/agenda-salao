@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import type { Professional, Salon, Service } from "@/lib/types";
 import { BookingFlow } from "./booking-flow";
@@ -22,6 +22,25 @@ export default async function AgendarPage({
   const supabase = await createClient();
   const { data: salon } = await supabase.from("salons").select("*").eq("slug", slug).maybeSingle<Salon>();
   if (!salon) notFound();
+
+  // Para agendar é preciso entrar na conta (inclusive quando a pessoa abre
+  // pelo atalho do salão no celular). Só remarcar pelo link do agendamento
+  // continua sem login, porque o link já identifica o horário.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let reschedule: Reschedule | null = null;
+  if (remarcar) {
+    const { data } = await supabase.rpc("appointment_by_token", { p_token: remarcar }).maybeSingle<Reschedule>();
+    if (data?.status === "confirmed") reschedule = data;
+  }
+  if (!user && !reschedule) {
+    const back = new URLSearchParams();
+    if (servico) back.set("servico", servico);
+    if (profissional) back.set("profissional", profissional);
+    const here = `/${salon.slug}/agendar${back.size ? `?${back}` : ""}`;
+    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(here)}`);
+  }
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
@@ -46,9 +65,6 @@ export default async function AgendarPage({
     : { data: [] };
 
   // cliente com a conta aberta: nome e telefone já preenchidos
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   let me: { name: string | null; phone: string } | null = null;
   if (user) {
     const { data: rows } = await supabase
@@ -63,12 +79,6 @@ export default async function AgendarPage({
     const metaPhone = user.user_metadata?.phone ? String(user.user_metadata.phone) : "";
     if (row) me = { name: metaName ?? row.name, phone: row.phone.replace(/^55/, "") };
     else if (metaName || metaPhone) me = { name: metaName, phone: metaPhone };
-  }
-
-  let reschedule: Reschedule | null = null;
-  if (remarcar) {
-    const { data } = await supabase.rpc("appointment_by_token", { p_token: remarcar }).maybeSingle<Reschedule>();
-    if (data?.status === "confirmed") reschedule = data;
   }
 
   return (

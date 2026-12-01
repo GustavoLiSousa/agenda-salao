@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
 import type { Professional, Salon, Service } from "@/lib/types";
 import { InstallApp } from "@/components/install-app";
+import { AppLoginGate } from "@/components/app-login-gate";
 import { SectionNav } from "@/components/section-nav";
 import { Stars, formatRating } from "@/components/stars";
 import { fullPrice, itemsLabel, validityLabel, type SalonPackage } from "@/lib/packages";
@@ -23,8 +24,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return data ? { title: `${data.name} · Agende online`, description: data.address ?? undefined } : {};
 }
 
-export default async function SalonPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function SalonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ origem?: string }>;
+}) {
   const { slug } = await params;
+  const { origem } = await searchParams;
 
   if (!isSupabaseConfigured()) {
     return (
@@ -37,6 +45,13 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const supabase = await createClient();
   const { data: salon } = await supabase.from("salons").select("*").eq("slug", slug).maybeSingle<Salon>();
   if (!salon) notFound();
+  const loginHref = `/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}`)}`;
+
+  // Aberto pelo atalho do celular: primeiro entra na conta, depois vê o salão
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (origem === "app" && !user) redirect(loginHref);
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
@@ -98,9 +113,6 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const proScore = new Map(summary.filter((r) => r.professional_id).map((r) => [r.professional_id!, r]));
 
   // Cliente logado: salvar como "Meu salão", ver os próprios horários e avaliar
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   const [{ data: fav }, { data: apptData }] = user
     ? await Promise.all([
         supabase
@@ -249,10 +261,11 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
 
+      <AppLoginGate loggedIn={!!user} loginHref={loginHref} />
       <SectionNav items={sections} />
 
       <div className="mx-auto flex max-w-2xl flex-col gap-10 px-5 pt-8">
-        <InstallApp salonName={salon.name} />
+        <InstallApp salonName={salon.name} salonSlug={salon.slug} />
 
         {user && (myUpcoming.length > 0 || reviewHref) && (
           <section className="flex flex-col gap-3">
@@ -300,7 +313,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         )}
 
         {/* Serviços */}
-        <div id="servicos" className="flex scroll-mt-16 flex-col gap-10">
+        <div id="servicos" className="flex scroll-mt-[calc(4rem+env(safe-area-inset-top))] flex-col gap-10">
           {groups.size === 0 && (
             <p className="text-sm text-stone-500">Os serviços aparecem aqui assim que o salão cadastrar.</p>
           )}
@@ -354,7 +367,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
 
         {/* Pacotes */}
         {packages.length > 0 && (
-          <section id="pacotes" className="scroll-mt-16">
+          <section id="pacotes" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
             <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
               Pacotes
               <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
@@ -407,7 +420,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
 
         {/* Equipe */}
         {(professionals ?? []).length > 0 && (
-          <section id="equipe" className="scroll-mt-16">
+          <section id="equipe" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
             <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
               Equipe
               <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
@@ -445,7 +458,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         )}
 
         {/* Avaliações */}
-        <section id="avaliacoes" className="scroll-mt-16">
+        <section id="avaliacoes" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
           <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
             Avaliações
             <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
@@ -514,7 +527,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
 
         {/* Local e horário */}
         {sections.some((x) => x.id === "local") && (
-          <section id="local" className="scroll-mt-16">
+          <section id="local" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
             <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
               Local e horário
               <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />

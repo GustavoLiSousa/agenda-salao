@@ -418,10 +418,11 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                 </Link>
               </div>
               <p className="text-xs text-stone-500">Concluídos do dia 1º até agora</p>
-              <div className={`mt-3 grid gap-2 ${showMoney ? "grid-cols-3" : "grid-cols-2"}`}>
+              {/* o valor em dinheiro ocupa a linha toda para aparecer inteiro (sem "R$ 2.89...") */}
+              <div className="mt-3 grid grid-cols-2 gap-2">
                 <Stat label="No mês" value={String(done.length)} />
                 <Stat label="Hoje" value={String(todayDone)} />
-                {showMoney && <Stat label="Faturado" value={formatPrice(monthRevenue)} />}
+                {showMoney && <Stat label="Faturado no mês" value={formatPrice(monthRevenue)} wide />}
               </div>
             </div>
             {!onlyMine && teamList.length > 0 && (
@@ -429,7 +430,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                 <li className="flex items-center gap-3 px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-stone-500">
                   <span className="flex-1">Por profissional</span>
                   <span>Atend.</span>
-                  {showMoney && <span className="w-24 text-right">Faturado</span>}
+                  {showMoney && <span className="min-w-24 text-right">Faturado</span>}
                 </li>
                 {teamList.map((t) => (
                   <li key={t.name} className="flex items-center gap-3 px-4 py-2.5">
@@ -437,7 +438,9 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.name}</span>
                     <span className="text-sm tabular-nums text-stone-600 dark:text-stone-300">{t.count}</span>
                     {showMoney && (
-                      <span className="w-24 text-right text-sm font-semibold tabular-nums">{formatPrice(t.cents)}</span>
+                      <span className="min-w-24 shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums">
+                        {formatPrice(t.cents)}
+                      </span>
                     )}
                   </li>
                 ))}
@@ -551,11 +554,13 @@ function Notify({ href, children }: { href: string; children: React.ReactNode })
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div className="rounded-xl bg-stone-50 px-2.5 py-2 dark:bg-stone-800/60">
+    <div className={`min-w-0 rounded-xl bg-stone-50 px-2.5 py-2 dark:bg-stone-800/60 ${wide ? "col-span-2" : ""}`}>
       <p className="text-[11px] text-stone-500">{label}</p>
-      <p className="truncate font-display text-lg font-semibold tabular-nums">{value}</p>
+      <p className={`whitespace-nowrap font-display font-semibold tabular-nums ${wide ? "text-2xl" : "text-lg"}`}>
+        {value}
+      </p>
     </div>
   );
 }
