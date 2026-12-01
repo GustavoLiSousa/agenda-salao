@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
 import { uploadImage } from "@/lib/upload";
+import { prefsFromForm } from "@/lib/preferences";
 
 /** Sair da conta: sempre volta para a tela de login do cliente. */
 export async function clientSignOut() {
@@ -98,4 +99,35 @@ export async function saveClientProfile(formData: FormData) {
   await supabase.rpc("sync_my_client_profile", { p_name: name, p_birthday: birthday || null });
   revalidatePath("/minha-conta");
   redirect("/minha-conta/perfil?ok=1");
+}
+
+/** Cliente salva a carteira de preferências; vale em todos os salões dele. */
+export async function saveMyPreferences(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/minha-conta/entrar?next=/minha-conta/perfil");
+  const p = prefsFromForm(formData);
+  const { error } = await supabase.auth.updateUser({
+    data: {
+      prefs: {
+        drink: p.pref_drink,
+        talk: p.pref_talk,
+        ac: p.pref_ac,
+        allergies: p.allergies,
+        sensitivities: p.sensitivities,
+      },
+    },
+  });
+  if (error) redirect(`/minha-conta/perfil?erro=${encodeURIComponent(error.message)}`);
+  await supabase.rpc("set_my_preferences", {
+    p_drink: p.pref_drink ?? "",
+    p_talk: p.pref_talk ?? "",
+    p_ac: p.pref_ac ?? "",
+    p_allergies: p.allergies ?? "",
+    p_sensitivities: p.sensitivities ?? "",
+  });
+  revalidatePath("/minha-conta/perfil");
+  redirect("/minha-conta/perfil?prefs=1#preferencias");
 }

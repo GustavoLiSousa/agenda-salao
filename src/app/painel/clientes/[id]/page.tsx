@@ -8,7 +8,8 @@ import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, shortDay, todayIn } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import type { ClientPackage, SalonPackage } from "@/lib/packages";
-import { saveClient, setReturnDays } from "../actions";
+import { PREFS_COLUMNS, PrefsBadges, PrefsFields, type ClientPrefs } from "@/lib/preferences";
+import { saveClient, saveClientPrefs, setReturnDays } from "../actions";
 import { PackagesCard } from "./packages-card";
 
 export const metadata = { title: "Cliente | Agenda Salão" };
@@ -22,6 +23,7 @@ const STATUS: Record<AppointmentStatus, { label: string; cls: string }> = {
 
 const OK: Record<string, string> = {
   "1": "Dados salvos.",
+  prefs: "Preferências salvas.",
   novo: "Cliente cadastrado.",
   retorno: "Retorno atualizado.",
   pacote: "Pacote vendido. O saldo já está abaixo.",
@@ -61,7 +63,7 @@ export default async function ClientePage({
   const salon = membership.salon;
   const tz = salon.timezone;
 
-  const [{ data: c }, { data: hist }, { data: owned }, { data: offers }] = await Promise.all([
+  const [{ data: c }, { data: hist }, { data: owned }, { data: offers }, { data: prefs }] = await Promise.all([
     supabase.from("client_stats").select("*").eq("client_id", id).eq("salon_id", salon.id).maybeSingle<ClientStats>(),
     supabase
       .from("appointments")
@@ -86,6 +88,7 @@ export default async function ClientePage({
       .eq("active", true)
       .order("sort_order")
       .returns<SalonPackage[]>(),
+    supabase.from("clients").select(PREFS_COLUMNS).eq("id", id).maybeSingle<ClientPrefs>(),
   ]);
   if (!c) notFound();
 
@@ -103,6 +106,7 @@ export default async function ClientePage({
   );
   const TABS = [
     { key: "retorno", label: "Retorno" },
+    { key: "preferencias", label: "Preferências" },
     { key: "pacotes", label: "Pacotes" },
     ...(loyalty ? [{ key: "fidelidade", label: "Fidelidade" }] : []),
     { key: "historico", label: "Histórico" },
@@ -110,6 +114,7 @@ export default async function ClientePage({
   ];
   const okTab: Record<string, string> = {
     "1": "dados",
+    prefs: "preferencias",
     retorno: "retorno",
     pacote: "pacotes",
     uso: "pacotes",
@@ -151,6 +156,8 @@ export default async function ClientePage({
           Agendar horário
         </LinkButton>
       </div>
+
+      <PrefsBadges p={prefs} />
 
       {q.ok && OK[q.ok] && <Notice kind="success">{OK[q.ok]}</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
@@ -228,6 +235,23 @@ export default async function ClientePage({
             <Button className="py-2 text-sm">Usar</Button>
           </form>
           <p className="text-xs text-stone-400">Automático = usa o retorno do último serviço ou a média das visitas.</p>
+        </Card>
+      )}
+
+      {tab === "preferencias" && (
+        <Card className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Carteira de preferências</h2>
+            <p className="text-sm text-stone-500">
+              Aparece para o profissional na agenda sempre que este cliente tiver horário. Se o cliente tiver conta, ele
+              também pode preencher pelo app.
+            </p>
+          </div>
+          <form action={saveClientPrefs} className="flex flex-col gap-4">
+            <input type="hidden" name="id" value={c.client_id} />
+            <PrefsFields p={prefs} />
+            <Button className="self-start">Salvar preferências</Button>
+          </form>
         </Card>
       )}
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIntOrNull, parsePriceToCents } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
+import { prefsFromForm } from "@/lib/preferences";
 
 export async function saveClient(formData: FormData) {
   const { supabase } = await requireSalon();
@@ -137,4 +138,17 @@ export async function cancelClientPackage(formData: FormData) {
   if (error) backToClient(clientId, "erro=" + encodeURIComponent(error.message));
   revalidatePath(`/painel/clientes/${clientId}`);
   backToClient(clientId, "ok=cancelado");
+}
+
+/** Carteira de preferências (bebida, conversa, ar, alergias, sensibilidade). */
+export async function saveClientPrefs(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const id = String(formData.get("id"));
+  const { error } = await supabase
+    .from("clients")
+    .update({ ...prefsFromForm(formData), prefs_updated_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) redirect(`/painel/clientes/${id}?aba=preferencias&erro=${encodeURIComponent(error.message)}`);
+  revalidatePath(`/painel/clientes/${id}`);
+  redirect(`/painel/clientes/${id}?ok=prefs`);
 }
