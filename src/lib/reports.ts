@@ -1,6 +1,7 @@
 import type { createClient } from "@/lib/supabase/server";
 import type { Membership } from "@/lib/session";
 import { can } from "@/lib/permissions";
+import { applyRule, loadRules, ruleFor, shortRule } from "@/lib/commissions";
 import { leadStatus, type ClientStats } from "@/lib/clients";
 import { addDays, dayKey, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
@@ -123,7 +124,7 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
     "id, starts_at, ends_at, status, price_cents, professional_id, client_id, service_id, service:services(name), professional:professionals(name), client:clients(name, phone)";
   const pkgSelect = "id, name, price_cents, purchased_at, client_id, client:clients(name, phone)";
 
-  const [{ data: cur }, { data: prev }, { data: pkgs }, { data: prevPkgs }, { data: commissions }, { data: stats }] =
+  const [{ data: cur }, { data: prev }, { data: pkgs }, { data: prevPkgs }, rules, { data: stats }] =
     await Promise.all([
       supabase
         .from("appointments")
@@ -165,11 +166,7 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
             .gte("purchased_at", iso(period.prevFrom))
             .lt("purchased_at", iso(addDays(period.prevTo, 1)))
             .returns<{ price_cents: number }[]>(),
-      supabase
-        .from("professional_commissions")
-        .select("professional_id, pct")
-        .eq("salon_id", salon.id)
-        .returns<{ professional_id: string; pct: number }[]>(),
+      loadRules(supabase, salon.id),
       onlyMine
         ? Promise.resolve({ data: [] as ClientStats[] })
         : supabase.from("client_stats").select("*").eq("salon_id", salon.id).returns<ClientStats[]>(),
@@ -240,10 +237,19 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
   const chart = [...buckets.entries()].map(([key, v]) => ({ key, ...v }));
 
   // Por profissional
-  const pct = new Map((commissions ?? []).map((c) => [c.professional_id, Number(c.pct)]));
   const proMap = new Map<
     string,
-    { id: string; name: string; count: number; byPackage: number; cents: number; baseCents: number; noShows: number }
+    {
+      id: string;
+      name: string;
+      count: number;
+      byPackage: number;
+      cents: number;
+      baseCents: number;
+      noShows: number;
+      commission: number;
+      hasRule: boolean;
+    }
   >();
   for (const r of appts) {
     const p = proMap.get(r.professional_id) ?? {
@@ -254,10 +260,17 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
       cents: 0,
       baseCents: 0,
       noShows: 0,
+      commission: 0,
+      hasRule: false,
     };
     if (r.done) {
       p.count += 1;
       p.baseCents += r.price_cents;
+      const c = applyRule(ruleFor(rules, r.professional_id, r.service_id), r.price_cents);
+      if (c != null) {
+        p.commission += c;
+        p.hasRule = true;
+      }
       if (r.byPackage) p.byPackage += 1;
       else p.cents += r.price_cents;
     }
@@ -267,8 +280,12 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
   const byPro = [...proMap.values()]
     .filter((p) => p.count || p.noShows)
     .map((p) => {
-      const c = pct.get(p.id);
-      return { ...p, pct: c ?? null, commissionCents: c != null ? Math.round((p.baseCents * c) / 100) : null };
+      const rule = rules.byPro.get(p.id);
+      return {
+        ...p,
+        rule: rule ? shortRule(rule) : p.hasRule ? "por serviço" : null,
+        commissionCents: p.hasRule ? p.commission : null,
+      };
     })
     .sort((a, b) => b.baseCents - a.baseCents || b.count - a.count);
 

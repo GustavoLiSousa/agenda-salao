@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { BrandMark } from "@/components/brand-mark";
+import { LowStockNotice } from "@/components/low-stock-notice";
 import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { ShareLink } from "@/components/share-link";
@@ -259,6 +260,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
           </Link>
         </div>
       </section>
+      <LowStockNotice membership={membership} />
 
       <ShareLink slug={salon.slug} salonName={salon.name} />
 

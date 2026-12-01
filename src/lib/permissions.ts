@@ -8,6 +8,11 @@ export const PERMISSIONS = [
   { key: "faturamento", label: "Ver valores em R$ do salão", hint: "Faturamento e quanto cada profissional fez." },
   { key: "precos", label: "Alterar serviços e tabela de preços", hint: "Criar, editar e mudar preços dos serviços." },
   { key: "pacotes", label: "Vender pacotes", hint: "Ver a página de pacotes e responder pedidos dos clientes." },
+  {
+    key: "estoque",
+    label: "Controlar estoque e vender produtos",
+    hint: "Cadastrar produtos, dar entrada e registrar vendas.",
+  },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];
