@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstallApp } from "@/components/install-app";
+import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { Avatar, Card } from "@/components/ui";
 import type { MyAppointment, MyPackage, MyPackageRequest } from "@/lib/client-area";
@@ -130,7 +131,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
   const proScore = new Map(scores.filter((s) => s.professional_id).map((s) => [s.professional_id!, s]));
   const me = meRows?.[0];
   const myName = me?.name ?? (user.user_metadata?.name as string | undefined) ?? "";
-  const myPhone = me?.phone.replace(/^55/, "") ?? "";
+  const myPhone = me ? cleanPhone(me.phone) : (accountPhone(user.user_metadata) ?? "");
   const tz = salon.timezone;
 
   return (
