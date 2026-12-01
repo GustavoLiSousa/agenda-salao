@@ -13,6 +13,7 @@ import type { MyAppointment } from "@/lib/client-area";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
+import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function SalonPage({
     data: { user },
   } = await supabase.auth.getUser();
   if (origem === "app" && !user) redirect(loginHref);
+  const hasAssistant = assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
@@ -608,12 +610,23 @@ export default async function SalonPage({
 
       {/* Botão fixo */}
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200/80 bg-[#f7f5f2]/90 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
-        <Link
-          href={`/${salon.slug}/agendar`}
-          className="mx-auto flex max-w-2xl items-center justify-center rounded-2xl bg-stone-900 py-4 text-base font-semibold text-white shadow-lg transition hover:bg-stone-800 active:scale-[0.99] dark:bg-stone-100 dark:text-stone-900"
-        >
-          Agendar horário
-        </Link>
+        <div className="mx-auto flex max-w-2xl gap-2">
+          <Link
+            href={`/${salon.slug}/agendar`}
+            className="flex flex-1 items-center justify-center rounded-2xl bg-stone-900 py-4 text-base font-semibold text-white shadow-lg transition hover:bg-stone-800 active:scale-[0.99] dark:bg-stone-100 dark:text-stone-900"
+          >
+            Agendar horário
+          </Link>
+          {hasAssistant && (
+            <Link
+              href={`/${salon.slug}/assistente`}
+              aria-label="Agendar com o assistente"
+              className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-4 text-sm font-semibold shadow-lg transition hover:border-stone-500 active:scale-[0.99] dark:border-stone-700 dark:bg-stone-900"
+            >
+              ✨ Assistente
+            </Link>
+          )}
+        </div>
       </div>
     </main>
   );
