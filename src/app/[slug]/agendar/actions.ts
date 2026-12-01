@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { claimTokens, rememberBookingToken } from "@/lib/client-area";
 import { captchaOk } from "@/lib/captcha";
 import { deliverPushes } from "@/lib/push";
+import { accountPhone, cleanPhone, isValidPhone } from "@/lib/phone";
 
 export type BookState = { error?: string };
 
@@ -57,6 +58,13 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
   await rememberBookingToken(String(data));
   // o horário já aparece em "Meus agendamentos"
   await claimTokens(supabase, [String(data)]);
+  if (user) {
+    // conta ainda sem WhatsApp: fica com o número usado neste agendamento
+    const phone = cleanPhone(formData.get("phone"));
+    if (!accountPhone(user.user_metadata) && isValidPhone(phone)) {
+      await supabase.auth.updateUser({ data: { phone } });
+    }
+  }
   redirect(`/${slug}/agendamento/${data}?novo=1`);
 }
 
@@ -90,6 +98,13 @@ export async function bookComboAction(_: BookState, formData: FormData): Promise
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) await claimTokens(supabase, tokens);
+  if (user) {
+    await claimTokens(supabase, tokens);
+    // conta ainda sem WhatsApp: fica com o número usado neste agendamento
+    const phone = cleanPhone(formData.get("phone"));
+    if (!accountPhone(user.user_metadata) && isValidPhone(phone)) {
+      await supabase.auth.updateUser({ data: { phone } });
+    }
+  }
   redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
 }
