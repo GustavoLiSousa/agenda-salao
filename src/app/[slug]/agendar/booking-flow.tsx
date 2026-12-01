@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Field, Notice } from "@/components/ui";
 import { Captcha } from "@/components/captcha";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { dayKey, formatTime, todayIn } from "@/lib/time";
 import type { Professional, Service } from "@/lib/types";
-import { bookAction, type BookState } from "./actions";
+import { bookAction, saveDraftAction, type BookState } from "./actions";
+import { WaitlistBox } from "./waitlist-box";
 
 type Link = {
   professional_id: string;
@@ -26,6 +27,9 @@ type Props = {
   rescheduleToken: string | null;
   initialName?: string;
   initialPhone?: string;
+  /** dia vindo do link "abriu vaga" (AAAA-MM-DD) */
+  initialDay?: string | null;
+  waitlistEnabled?: boolean;
 };
 
 const DAYS_AHEAD = 45;
@@ -63,6 +67,7 @@ export function BookingFlow(props: Props) {
   const [name, setName] = useState(props.initialName ?? "");
   const [phone, setPhone] = useState(props.initialPhone ?? "");
   const [state, action, pending] = useActionState<BookState, FormData>(bookAction, {});
+  const dayApplied = useRef(false);
 
   const service = services.find((s) => s.id === serviceId) ?? null;
   const prosForService = useMemo(
@@ -122,6 +127,22 @@ export function BookingFlow(props: Props) {
     }
     return map;
   }, [slots, tz]);
+
+  // veio do aviso de vaga: já abre no dia
+  useEffect(() => {
+    if (dayApplied.current || !props.initialDay || !slots) return;
+    dayApplied.current = true;
+    if (byDay.has(props.initialDay)) setDay(props.initialDay);
+  }, [slots, byDay, props.initialDay]);
+
+  // guarda o agendamento em andamento (para oferecer ajuda se a pessoa desistir no meio)
+  useEffect(() => {
+    if (rescheduleToken || !serviceId || phone.replace(/\D/g, "").length < 10) return;
+    const t = setTimeout(() => {
+      void saveDraftAction({ salonId: salon.id, serviceId, professionalId, startsAt: slot, name, phone });
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [rescheduleToken, salon.id, serviceId, professionalId, slot, name, phone]);
 
   const dayLabel = (k: string) => {
     const date = new Date(`${k}T12:00:00Z`);
@@ -234,6 +255,23 @@ export function BookingFlow(props: Props) {
                 </button>
               ))}
             </div>
+          )}
+          {slots && props.waitlistEnabled && !rescheduleToken && (
+            <WaitlistBox
+              salonId={salon.id}
+              timezone={tz}
+              serviceId={service.id}
+              serviceName={service.name}
+              professionalId={professionalId}
+              professionalName={professionals.find((p) => p.id === professionalId)?.name ?? ""}
+              manyProfessionals={prosForService.length > 1}
+              name={name}
+              phone={phone}
+              onName={setName}
+              onPhone={setPhone}
+              defaultDay={props.initialDay && !byDay.has(props.initialDay) ? props.initialDay : null}
+              startOpen={byDay.size === 0 || (!!props.initialDay && !byDay.has(props.initialDay))}
+            />
           )}
         </section>
       )}

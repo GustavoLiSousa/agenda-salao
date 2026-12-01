@@ -7,7 +7,7 @@ import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { claimTokens } from "@/lib/client-area";
 import { createClient } from "@/lib/supabase/server";
-import { cancelAction } from "./actions";
+import { cancelAction, confirmAction } from "./actions";
 import { ReviewForm } from "./review-form";
 import { Stars } from "@/components/stars";
 
@@ -26,7 +26,16 @@ export default async function AgendamentoPage({
   searchParams,
 }: {
   params: Promise<{ slug: string; token: string }>;
-  searchParams: Promise<{ novo?: string; remarcado?: string; desmarcado?: string; erro?: string; desmarcar?: string; avaliado?: string }>;
+  searchParams: Promise<{
+    novo?: string;
+    remarcado?: string;
+    desmarcado?: string;
+    erro?: string;
+    desmarcar?: string;
+    avaliado?: string;
+    lembrete?: string;
+    confirmado?: string;
+  }>;
 }) {
   const { slug, token } = await params;
   const q = await searchParams;
@@ -46,6 +55,12 @@ export default async function AgendamentoPage({
           .rpc("review_by_token", { p_token: token })
           .maybeSingle<{ salon_rating: number; professional_rating: number; comment: string | null; reply: string | null }>()
       : { data: null };
+  // presença confirmada pelo lembrete e link do Google do salão (só existem depois do SQL das automações)
+  const [{ data: confirmedAt }, { data: salonExtra }] = await Promise.all([
+    supabase.rpc("confirmation_by_token", { p_token: token }),
+    supabase.from("salons").select("google_review_url").eq("slug", slug).maybeSingle<{ google_review_url: string | null }>(),
+  ]);
+  const googleUrl = salonExtra?.google_review_url ?? null;
   const canReview = a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
   const loginHref = `/minha-conta/entrar?next=${encodeURIComponent(`${myArea}&vincular=${token}`)}`;
 
@@ -75,6 +90,7 @@ export default async function AgendamentoPage({
       {q.remarcado && <Notice>Horário remarcado com sucesso!</Notice>}
       {q.desmarcado && <Notice>Horário desmarcado. Esperamos você em outra hora!</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
+      {q.confirmado && <Notice kind="success">Presença confirmada! Te esperamos.</Notice>}
 
       <Card className="flex flex-col gap-1">
         <p className={`text-xs font-semibold uppercase tracking-[0.2em] ${a.status === "confirmed" ? "text-emerald-600" : "text-stone-500"}`}>
@@ -88,6 +104,37 @@ export default async function AgendamentoPage({
         </p>
         {a.salon_address && <p className="text-sm text-stone-500">{a.salon_address}</p>}
       </Card>
+
+      {active && !confirmedAt && (q.lembrete || new Date(a.starts_at).getTime() - Date.now() < 48 * 3_600_000) && (
+        <Card className="flex flex-col gap-3 border-brand-300 dark:border-brand-800">
+          <div>
+            <h2 className="font-display text-xl font-semibold">Você vem?</h2>
+            <p className="text-sm text-stone-500">
+              Confirme para o salão segurar o seu horário.{canChange ? " Se não puder, remarque aqui mesmo." : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <form action={confirmAction}>
+              <input type="hidden" name="slug" value={slug} />
+              <input type="hidden" name="token" value={token} />
+              <button className="rounded-xl bg-emerald-600 px-5 py-3 font-semibold text-white transition hover:bg-emerald-700">
+                ✓ Confirmar presença
+              </button>
+            </form>
+            {canChange && (
+              <Link
+                href={`/${slug}/agendar?remarcar=${token}`}
+                className="rounded-xl border border-stone-300 px-5 py-3 font-semibold dark:border-stone-700"
+              >
+                Reagendar
+              </Link>
+            )}
+          </div>
+        </Card>
+      )}
+      {active && !!confirmedAt && !q.confirmado && (
+        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">✓ Presença confirmada</p>
+      )}
 
       {active && (
         <div className="flex flex-col gap-2">
@@ -172,6 +219,19 @@ export default async function AgendamentoPage({
             {a.professional_name}: <Stars value={review.professional_rating} /> · Salão: <Stars value={review.salon_rating} />
           </p>
           {review.comment && <p className="text-sm text-stone-600 dark:text-stone-300">“{review.comment}”</p>}
+          {review.salon_rating === 5 && googleUrl && (
+            <a
+              href={googleUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-xl bg-stone-900 p-3 text-center text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
+            >
+              Que bom que gostou! Conte isso no Google ⭐
+            </a>
+          )}
+          {review.salon_rating <= 3 && q.avaliado && (
+            <p className="text-sm text-stone-500">Sentimos muito. O dono do salão já foi avisado e deve falar com você.</p>
+          )}
           {review.reply && (
             <p className="rounded-xl bg-stone-50 p-3 text-sm dark:bg-stone-800">
               <b>Resposta do salão:</b> {review.reply}

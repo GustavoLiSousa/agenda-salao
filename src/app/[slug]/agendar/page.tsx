@@ -13,10 +13,10 @@ export default async function AgendarPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string }>;
+  searchParams: Promise<{ servico?: string; profissional?: string; remarcar?: string; dia?: string }>;
 }) {
   const { slug } = await params;
-  const { servico, profissional, remarcar } = await searchParams;
+  const { servico, profissional, remarcar, dia } = await searchParams;
   if (!isSupabaseConfigured()) notFound();
 
   const supabase = await createClient();
@@ -104,6 +104,8 @@ export default async function AgendarPage({
         rescheduleToken={reschedule ? remarcar! : null}
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
+        initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
+        waitlistEnabled={salon.auto_waitlist === true}
       />
     </main>
   );

@@ -15,6 +15,8 @@ import { Icon } from "@/components/icons";
 import { clientSignOut } from "./actions";
 import { SalonCard, type SalonSummary } from "./salon-card";
 import { MyPackages } from "./my-packages";
+import { ClientPushCard } from "@/components/avisos";
+import { vapidPublicKey } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central do cliente", robots: { index: false } };
@@ -183,6 +185,8 @@ export default async function MinhaContaPage({
           </form>
         </div>
       </section>
+
+      {vapidPublicKey() && <ClientPushCard publicKey={vapidPublicKey()} />}
 
       {foundSalons && (
         <section className="flex flex-col gap-3" id="busca">

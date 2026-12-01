@@ -14,6 +14,16 @@ export type Salon = {
   inactive_after_days: number;
   loyalty_visits: number | null;
   loyalty_reward: string | null;
+  // automações (tela Automações)
+  auto_reminders?: boolean;
+  auto_waitlist?: boolean;
+  auto_return?: boolean;
+  return_days_first?: number;
+  return_days_second?: number | null;
+  return_coupon?: string | null;
+  auto_nps?: boolean;
+  google_review_url?: string | null;
+  auto_recovery?: boolean;
 };
 
 export type Professional = {
