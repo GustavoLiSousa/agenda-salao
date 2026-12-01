@@ -7,6 +7,7 @@ import { BottomNav, SideNav } from "@/components/painel-nav";
 import { LiveAlerts, PushPrompt } from "@/components/avisos";
 import { licenseAlert } from "@/lib/license";
 import { vapidPublicKey } from "@/lib/push";
+import { can } from "@/lib/permissions";
 import { isPlatformAdmin, requireUser } from "@/lib/session";
 import { supportCounts } from "@/lib/support";
 import { switchSalon } from "./trocar-salao";
@@ -16,7 +17,8 @@ export const dynamic = "force-dynamic";
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, membership, memberships } = await requireUser();
   const owner = membership?.role === "owner";
-  const [admin, { data: license }, { count: unread }, support] = await Promise.all([
+  const stock = !!membership && can(membership, "estoque");
+  const [admin, { data: license }, { count: unread }, support, { count: lowStock }] = await Promise.all([
     isPlatformAdmin(),
     owner
       ? supabase
@@ -30,10 +32,23 @@ export default async function PainelLayout({ children }: { children: React.React
       ? supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
       : Promise.resolve({ count: 0 }),
     supportCounts(supabase),
+    stock
+      ? supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("salon_id", membership!.salon.id)
+          .eq("low", true)
+      : Promise.resolve({ count: 0 }),
   ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
-  const access = { owner: !!membership && owner, perms: membership?.permissions ?? [], admin };
+  const access = {
+    owner: !!membership && owner,
+    perms: membership?.permissions ?? [],
+    admin,
+    pro: !!membership?.professional_id,
+    badges: { "/painel/estoque": lowStock ?? 0 },
+  };
   const alert = owner ? licenseAlert(license) : null;
   return (
     <div className="min-h-screen pb-24 md:pb-10">

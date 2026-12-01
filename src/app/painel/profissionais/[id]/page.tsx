@@ -8,6 +8,8 @@ import { requireOwner } from "@/lib/session";
 import { HOLIDAY_KIND, upcomingHolidays } from "@/lib/holidays";
 import { dayKey, formatDateTime, todayIn } from "@/lib/time";
 import type { Professional, Service } from "@/lib/types";
+import { loadRules } from "@/lib/commissions";
+import { CommissionRulesCard } from "../../comissoes/rules-card";
 import { AccessCard } from "../team-access";
 import { addTimeBlock, deleteProfessional, removeTimeBlock, saveProfessional, saveWorkingHours } from "../actions";
 
@@ -23,6 +25,7 @@ const OK: Record<string, string> = {
   acesso: "Entrada aprovada! Ele já pode entrar no app e ver a própria agenda.",
   permissoes: "Permissões salvas.",
   "sem-acesso": "Acesso ao app removido.",
+  comissao: "Comissão salva.",
 };
 
 const hhmm = (t: string) => t.slice(0, 5);
@@ -49,7 +52,7 @@ export default async function ProfissionalPage({
     .maybeSingle<Professional & { phone: string | null }>();
   if (!pro) notFound();
 
-  const [{ data: services }, { data: links }, { data: hours }, { data: blocks }, { data: commission }] = await Promise.all([
+  const [{ data: services }, { data: links }, { data: hours }, { data: blocks }, rules] = await Promise.all([
     supabase
       .from("services")
       .select("*")
@@ -71,11 +74,7 @@ export default async function ProfissionalPage({
       .gte("ends_at", new Date().toISOString())
       .order("starts_at")
       .returns<Block[]>(),
-    supabase
-      .from("professional_commissions")
-      .select("pct")
-      .eq("professional_id", id)
-      .maybeSingle<{ pct: number }>(),
+    loadRules(supabase, membership.salon.id, id),
   ]);
   const [{ data: member }, { data: emails }] = await Promise.all([
     supabase
@@ -128,18 +127,6 @@ export default async function ProfissionalPage({
             <div className="sm:col-span-2">
               <Field label="Apresentação (aparece para o cliente)" name="bio" defaultValue={pro.bio ?? ""} />
             </div>
-            <Field
-              label="Comissão (%)"
-              name="commission_pct"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              step="0.5"
-              placeholder="Ex.: 40"
-              defaultValue={commission?.pct != null ? String(Number(commission.pct)) : ""}
-              hint="Só você vê. Usada em Relatórios para calcular quanto pagar."
-            />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="active" defaultChecked={pro.active} /> Ativo (aparece no link do salão)
@@ -212,6 +199,22 @@ export default async function ProfissionalPage({
           <Button className="self-start">Salvar dados</Button>
         </form>
       </Card>
+
+      <CommissionRulesCard
+        professionalId={pro.id}
+        rule={rules.byPro.get(pro.id) ?? null}
+        services={(services ?? []).filter((s) => doing.has(s.id))}
+        exceptions={
+          new Map(
+            [...rules.byService.entries()].map(([k, v]) => [k.split(":")[1], v]),
+          )
+        }
+      />
+      <p className="-mt-3 text-right text-xs">
+        <Link href={`/painel/comissoes/${pro.id}`} className="text-brand-700 underline dark:text-brand-300">
+          Ver extrato de comissão deste mês ›
+        </Link>
+      </p>
 
       {/* Horário semanal */}
       <Card>
