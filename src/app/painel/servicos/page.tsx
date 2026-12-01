@@ -1,5 +1,5 @@
 import { ImageInput } from "@/components/image-input";
-import { Button, Card, Field, GhostButton, Notice, PageHeader } from "@/components/ui";
+import { Button, Card, Field, GhostButton, Notice, PageHeader, Select } from "@/components/ui";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { centsToInput } from "@/lib/parse";
 import { requirePermission } from "@/lib/session";
@@ -8,7 +8,13 @@ import { deleteService, saveService, toggleService } from "./actions";
 
 export const metadata = { title: "Serviços | Agenda Salão" };
 
-function ServiceForm({ service }: { service?: Service }) {
+function ServiceForm({ service, paymentsOn }: { service?: Service; paymentsOn: boolean }) {
+  const depValue =
+    service?.deposit_kind === "fixed" && service.deposit_value
+      ? centsToInput(service.deposit_value)
+      : service?.deposit_kind === "percent"
+        ? String(service.deposit_value ?? "")
+        : "";
   return (
     <form action={saveService} className="grid gap-4 sm:grid-cols-[220px_1fr]">
       {service && <input type="hidden" name="id" value={service.id} />}
@@ -38,6 +44,19 @@ function ServiceForm({ service }: { service?: Service }) {
         <div className="sm:col-span-2">
           <Field label="Descrição (aparece para o cliente)" name="description" defaultValue={service?.description ?? ""} />
         </div>
+        <Select label="Sinal para reservar (PIX)" name="deposit_kind" defaultValue={service?.deposit_kind ?? ""}>
+          <option value="">Não pede sinal</option>
+          <option value="percent">Porcentagem do preço (%)</option>
+          <option value="fixed">Valor fixo (R$)</option>
+        </Select>
+        <Field
+          label="Valor do sinal"
+          name="deposit_value"
+          inputMode="decimal"
+          defaultValue={depValue}
+          placeholder="Ex.: 30 (%) ou 50,00 (R$)"
+          hint={paymentsOn ? "Mínimo de R$ 5,00 por cobrança." : "Só vale depois de ligar os pagamentos em Ajustes › Pagamentos."}
+        />
         <div className="sm:col-span-2">
           <Button className="w-full sm:w-auto">{service ? "Salvar alterações" : "Adicionar serviço"}</Button>
         </div>
@@ -76,7 +95,7 @@ export default async function ServicosPage({
           <span className="text-stone-400 transition group-open:rotate-45">+</span>
         </summary>
         <div className="border-t border-stone-100 p-4 sm:p-5 dark:border-stone-800">
-          <ServiceForm />
+          <ServiceForm paymentsOn={!!membership.salon.payments_enabled} />
         </div>
       </details>
 
@@ -105,6 +124,11 @@ export default async function ServicosPage({
                       {s.category ? ` · ${s.category}` : ""}
                     </p>
                     {s.return_every_days && <p className="text-xs text-stone-400">volta a cada {s.return_every_days} dias</p>}
+                    {s.deposit_kind && s.deposit_value && (
+                      <p className="text-xs text-amber-700 dark:text-amber-300">
+                        sinal de {s.deposit_kind === "percent" ? `${s.deposit_value}%` : formatPrice(s.deposit_value)}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-col items-end justify-between">
                     <span className="font-display text-lg font-semibold">{formatPrice(s.price_cents)}</span>
@@ -112,7 +136,7 @@ export default async function ServicosPage({
                   </div>
                 </summary>
                 <div className="flex flex-col gap-4 border-t border-stone-100 p-4 dark:border-stone-800">
-                  <ServiceForm service={s} />
+                  <ServiceForm service={s} paymentsOn={!!membership.salon.payments_enabled} />
                   <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-stone-800">
                     <form action={toggleService}>
                       <input type="hidden" name="id" value={s.id} />

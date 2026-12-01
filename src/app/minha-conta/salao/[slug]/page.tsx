@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Avatar, Card } from "@/components/ui";
+import { Avatar, Card, Notice } from "@/components/ui";
 import type { MyAppointment, MyPackage, MyPackageRequest } from "@/lib/client-area";
 import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
 import { fullPrice, itemsLabel, validityLabel, type SalonPackage } from "@/lib/packages";
@@ -10,6 +10,7 @@ import type { Professional, Salon, Service } from "@/lib/types";
 import { MyPackages } from "../../my-packages";
 import { PackageRequestButton } from "../../package-request";
 import { FavoriteButton } from "../../salon-card";
+import { cancelClub, payOverdue, startCheckout } from "../../actions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Meu salão", robots: { index: false } };
@@ -29,8 +30,24 @@ const h2 = "text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark
 const pill =
   "inline-flex items-center justify-center rounded-xl border border-stone-200 px-3 py-2 text-xs font-medium text-stone-700 transition hover:border-stone-400 dark:border-stone-700 dark:text-stone-200";
 
-export default async function ClientSalonPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+type Club = {
+  id: string;
+  name: string;
+  status: "active" | "overdue" | "cancelled";
+  price_cents: number;
+  next_due: string | null;
+  salon_slug: string;
+};
+type Cart = { id: string; kind: string; status: string; description: string; amount_cents: number; salon_slug: string };
+
+export default async function ClientSalonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ erro?: string }>;
+}) {
+  const [{ slug }, q] = await Promise.all([params, searchParams]);
   if (!isSupabaseConfigured()) redirect("/");
   const here = `/minha-conta/salao/${slug}`;
   const supabase = await createClient();
@@ -53,6 +70,8 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
     { data: reviewData },
     { data: scoreData },
     { data: meRows },
+    { data: clubData },
+    { data: cartData },
   ] = await Promise.all([
     supabase
       .from("client_favorite_salons")
@@ -90,7 +109,14 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
       .eq("salon_id", salon.id)
       .limit(1)
       .returns<{ name: string | null; phone: string }[]>(),
+    salon.payments_enabled ? supabase.rpc("my_club_memberships").returns<Club>() : Promise.resolve({ data: [] }),
+    salon.payments_enabled ? supabase.rpc("my_checkouts").returns<Cart>() : Promise.resolve({ data: [] }),
   ]);
+  const clubs = ((clubData ?? []) as unknown as Club[]).filter((c) => c.salon_slug === slug && c.status !== "cancelled");
+  const carts = ((cartData ?? []) as unknown as Cart[]).filter(
+    (c) => c.salon_slug === slug && c.kind !== "deposit" && (c.status === "open" || c.status === "awaiting_payment"),
+  );
+  const clubPackages = new Set(clubs.map((c) => c.name));
   const pros = prosData as unknown as Professional[] | null;
 
   const appts = ((apptData ?? []) as unknown as MyAppointment[]).filter((a) => a.salon_slug === slug);
@@ -178,6 +204,68 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
           </Link>
         </div>
       </div>
+
+      {q.erro && <Notice kind="error">{q.erro}</Notice>}
+
+      {/* Clube de assinatura e pagamentos em aberto */}
+      {(clubs.length > 0 || carts.length > 0) && (
+        <section className="flex flex-col gap-3">
+          <h2 className={h2}>Assinatura e pagamentos</h2>
+          {clubs.map((c) => (
+            <Card key={c.id} className="flex flex-col gap-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold">Clube: {c.name}</p>
+                  <p className="text-sm text-stone-500">
+                    {formatPrice(c.price_cents)}/mês
+                    {c.next_due && c.status === "active"
+                      ? ` · próxima cobrança em ${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${c.next_due}T12:00:00Z`))}`
+                      : ""}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    c.status === "active"
+                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                      : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
+                  }`}
+                >
+                  {c.status === "active" ? "Ativo" : "Em atraso"}
+                </span>
+              </div>
+              {c.status === "overdue" && (
+                <form action={payOverdue}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <input type="hidden" name="back" value={here} />
+                  <button className="w-full rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900">
+                    Atualizar cartão e pagar a mensalidade
+                  </button>
+                </form>
+              )}
+              <details className="text-xs text-stone-500">
+                <summary className="cursor-pointer">Cancelar assinatura</summary>
+                <form action={cancelClub} className="mt-2 flex items-center gap-2">
+                  <input type="hidden" name="id" value={c.id} />
+                  <input type="hidden" name="back" value={here} />
+                  <span>As próximas mensalidades deixam de ser cobradas. O saldo do mês continua valendo.</span>
+                  <button className="shrink-0 rounded-lg border border-red-300 px-3 py-1.5 text-red-600">Confirmar</button>
+                </form>
+              </details>
+            </Card>
+          ))}
+          {carts.map((c) => (
+            <Link key={c.id} href={`/${slug}/pagar/${c.id}`}>
+              <Card className="flex items-center justify-between gap-3 border-amber-300 dark:border-amber-900">
+                <span className="min-w-0">
+                  <span className="block font-semibold">{c.description}</span>
+                  <span className="block text-sm text-stone-500">Pagamento não concluído · {formatPrice(c.amount_cents)}</span>
+                </span>
+                <span className="shrink-0 text-sm text-brand-700 dark:text-brand-300">Continuar ›</span>
+              </Card>
+            </Link>
+          ))}
+        </section>
+      )}
 
       {/* Atalhos para o que tem no salão */}
       <nav className="grid grid-cols-4 gap-2 text-center text-xs font-medium">
@@ -278,14 +366,33 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
                     <p className="font-semibold">{p.name}</p>
                     <p className="text-sm text-stone-600 dark:text-stone-400">{itemsLabel(p.items)}</p>
                     {p.description && <p className="text-xs text-stone-500">{p.description}</p>}
-                    <p className="text-xs text-stone-500">{validityLabel(p.validity_days)}</p>
+                    <p className="text-xs text-stone-500">
+                      {p.recurring ? "Clube de assinatura · saldo renova todo mês" : validityLabel(p.validity_days)}
+                    </p>
                   </div>
                   <div className="shrink-0 text-right">
                     {save > 0 && <p className="text-xs text-stone-400 line-through">{formatPrice(full)}</p>}
-                    <p className="font-display text-xl font-semibold">{formatPrice(p.price_cents)}</p>
+                    <p className="font-display text-xl font-semibold">
+                      {formatPrice(p.price_cents)}
+                      {p.recurring && <span className="text-xs font-normal text-stone-500">/mês</span>}
+                    </p>
                   </div>
                 </div>
-                {pendingIds.has(p.id) ? (
+                {salon.payments_enabled && (p.sell_online || p.recurring) ? (
+                  p.recurring && clubPackages.has(p.name) ? (
+                    <p className="text-sm text-emerald-700 dark:text-emerald-300">Você já assina este clube.</p>
+                  ) : (
+                    <form action={startCheckout}>
+                      <input type="hidden" name="slug" value={slug} />
+                      <input type="hidden" name="package_id" value={p.id} />
+                      <button className="w-full rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-900">
+                        {p.recurring ? "Assinar o clube" : "Comprar pelo app (PIX ou cartão)"}
+                      </button>
+                    </form>
+                  )
+                ) : p.recurring ? (
+                  <p className="text-sm text-stone-500">Assinatura disponível em breve. Fale com o salão.</p>
+                ) : pendingIds.has(p.id) ? (
                   <p className="text-sm text-amber-700 dark:text-amber-300">
                     Pedido enviado. Aguardando o salão confirmar.
                   </p>

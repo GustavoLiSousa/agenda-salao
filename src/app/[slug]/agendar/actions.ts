@@ -48,5 +48,10 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
     data: { user },
   } = await supabase.auth.getUser();
   if (user) await claimTokens(supabase, [String(data)]);
+  // serviço com sinal: vai direto para o pagamento
+  const { data: deposit } = await supabase
+    .rpc("deposit_checkout_by_token", { p_token: String(data) })
+    .maybeSingle<{ checkout_id: string; status: string }>();
+  if (deposit?.status === "open") redirect(`/${slug}/pagar/${deposit.checkout_id}`);
   redirect(`/${slug}/agendamento/${data}?novo=1`);
 }

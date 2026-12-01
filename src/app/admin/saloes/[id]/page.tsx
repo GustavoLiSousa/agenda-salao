@@ -5,7 +5,7 @@ import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { CYCLES, LICENSE_STATUS, paymentSituation, todayBR } from "@/lib/license";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
-import { deletePayment, registerPayment, saveLicense } from "../actions";
+import { deletePayment, registerPayment, saveLicense, saveTakeRate } from "../actions";
 
 export const metadata = { title: "Salão | Administração" };
 
@@ -15,6 +15,7 @@ const OK: Record<string, string> = {
   licenca: "Licença salva.",
   pagamento: "Pagamento registrado. O vencimento foi para o próximo ciclo.",
   apagado: "Pagamento apagado. Se precisar, ajuste o vencimento na licença.",
+  taxa: "Taxa da plataforma salva. Vale para os próximos pagamentos.",
 };
 
 const permLabel = (k: string) => PERMISSIONS.find((p) => p.key === k)?.label ?? k;
@@ -28,7 +29,16 @@ export default async function AdminSalao({
 }) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { supabase } = await requireAdmin();
-  const [{ data: salons }, { data: payments }] = await Promise.all([
+  type Volume = {
+    salon_id: string;
+    take_rate_pct: number;
+    account_status: string | null;
+    payments: number;
+    volume_cents: number;
+    platform_fee_cents: number;
+    fee_to_bill_cents: number;
+  };
+  const [{ data: salons }, { data: payments }, { data: volumes }] = await Promise.all([
     listRpc<AdminSalon>(supabase, "admin_salons"),
     supabase
       .from("license_payments")
@@ -37,7 +47,9 @@ export default async function AdminSalao({
       .order("paid_on", { ascending: false })
       .limit(50)
       .returns<Payment[]>(),
+    supabase.rpc("admin_payment_volume").returns<Volume>(),
   ]);
+  const vol = ((volumes ?? []) as unknown as Volume[]).find((v) => v.salon_id === id);
   const s = (salons ?? []).find((x) => x.id === id);
   if (!s) notFound();
   const sit = paymentSituation(s);
@@ -56,6 +68,44 @@ export default async function AdminSalao({
       />
       {q.ok && OK[q.ok] && <Notice kind="success">{OK[q.ok]}</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
+
+      <Card>
+        <h2 className="mb-1 font-display text-lg font-semibold">Pagamentos pelo app (Mercado Pago)</h2>
+        <p className="mb-3 text-sm text-stone-500">
+          Conta:{" "}
+          {vol?.account_status === "active"
+            ? "recebendo"
+            : vol?.account_status === "error"
+              ? "precisa reconectar"
+              : vol?.account_status === "disabled"
+                ? "pausada"
+                : "não conectada"}
+          {" · "}Este mês: {vol?.payments ?? 0} pagamento(s), {formatPrice(Number(vol?.volume_cents ?? 0))} transacionados,{" "}
+          <b>{formatPrice(Number(vol?.platform_fee_cents ?? 0))} de taxa para a plataforma</b>.
+          {Number(vol?.fee_to_bill_cents ?? 0) > 0 && (
+            <>
+              {" "}
+              Desse total, <b>{formatPrice(Number(vol?.fee_to_bill_cents))}</b> vieram de mensalidades do clube e precisam ser
+              cobrados junto com a licença (o Mercado Pago não separa a taxa nas assinaturas).
+            </>
+          )}
+        </p>
+        <form action={saveTakeRate} className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="salon_id" value={s.id} />
+          <div className="w-40">
+            <Field
+              label="Taxa da plataforma (%)"
+              name="take_rate"
+              inputMode="decimal"
+              defaultValue={String(vol?.take_rate_pct ?? 1.5).replace(".", ",")}
+            />
+          </div>
+          <Button>Salvar taxa</Button>
+        </form>
+        <p className="mt-2 text-xs text-stone-500">
+          Sinal e pacotes: o Mercado Pago separa sua parte sozinho. Clube: fica registrada aqui para cobrar com a licença. 0 = isento.
+        </p>
+      </Card>
 
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
