@@ -5,6 +5,8 @@ import { LowStockNotice } from "@/components/low-stock-notice";
 import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { ShareLink } from "@/components/share-link";
+import { AssistantLink } from "@/components/assistant-link";
+import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 import { SalonCover, SalonLogo } from "@/components/salon-brand";
 import { Avatar, Card } from "@/components/ui";
 import { birthdayMessage, comeBackMessage, daysSince, leadStatus, type ClientStats } from "@/lib/clients";
@@ -57,6 +59,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const salon = membership.salon;
   const tz = salon.timezone;
   const owner = membership.role === "owner";
+  // link do assistente de IA: só para o dono e só se o plano tiver
+  const showAssistant = owner && assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
   // Funcionário sem permissão vê só a própria agenda e não vê valores.
   const onlyMine = !can(membership, "agenda_equipe");
   const myPro = membership.professional_id;
@@ -263,6 +267,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
       <LowStockNotice membership={membership} />
 
       <ShareLink slug={salon.slug} salonName={salon.name} />
+      {showAssistant && <AssistantLink slug={salon.slug} salonName={salon.name} />}
 
       {/* Avisos que pedem ação */}
       {isAdmin && (
