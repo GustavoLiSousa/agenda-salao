@@ -57,6 +57,7 @@ export async function saveWhatsApp(formData: FormData) {
           phone_number_id: t("phone_number_id"),
           access_token: t("access_token"),
           template: t("template") || undefined,
+          template_marketing: t("template_marketing") || undefined,
           language: t("language") || "pt_BR",
         };
   const { error } = await supabase.rpc("save_salon_whatsapp", {

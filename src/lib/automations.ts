@@ -74,7 +74,7 @@ export async function deliverWhatsApp() {
         let text = r.body.replace("{{link}}", link).trim();
         // número da plataforma: deixa claro de qual salão é a mensagem
         if (!own) text = `*${r.salon_name}*\n${text}`;
-        const res = await sendWhatsApp(conn, r.phone, text);
+        const res = await sendWhatsApp(conn, r.phone, text, r.kind);
         if (!res.ok) {
           failed++;
           firstError ||= res.error;

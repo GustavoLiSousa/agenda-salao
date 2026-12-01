@@ -120,7 +120,7 @@ export default async function AutomacoesPage({
         {waStatus ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
             <span>
-              ✅ Conectado pela <b>{waStatus.provider === "zapi" ? "Z-API" : "API oficial da Meta"}</b> · {waStatus.label} · desde{" "}
+              ✅ Conectado pela <b>{waStatus.provider === "zapi" ? "Z-API (não oficial)" : "API oficial do WhatsApp"}</b> · {waStatus.label} · desde{" "}
               {fmtDateTime(waStatus.connected_at)}
             </span>
             <form action={removeWhatsApp}>
@@ -138,37 +138,56 @@ export default async function AutomacoesPage({
           </Notice>
         )}
 
-        <details className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-          <summary className="cursor-pointer font-medium">Conectar pela Z-API (recomendado para começar)</summary>
+        <details open={!waStatus} className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+          <summary className="cursor-pointer font-medium">Conectar pela API oficial do WhatsApp (Meta) · recomendado</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-stone-600 dark:text-stone-400">
-            <li>Crie a conta em z-api.io e uma instância.</li>
-            <li>Leia o QR Code com o WhatsApp do salão (como no WhatsApp Web).</li>
-            <li>Copie o ID da instância, o Token e o Client-Token (em Segurança) e cole aqui.</li>
+            <li>
+              No Meta Business (business.facebook.com), crie um app do tipo Empresa, adicione o produto WhatsApp e cadastre o
+              número do salão. Esse número sai do WhatsApp comum/Business do celular.
+            </li>
+            <li>Crie um usuário do sistema e gere um token de acesso permanente com a permissão whatsapp_business_messaging.</li>
+            <li>
+              Em Modelos de mensagem, crie e envie para aprovação os dois modelos abaixo, em Português (BR). O sistema preenche o{" "}
+              <code>{"{{1}}"}</code>. A Meta não aceita modelo que comece ou termine com o campo, por isso use um texto assim:
+              <span className="mt-1 block rounded-lg bg-stone-100 p-2 font-mono text-xs dark:bg-stone-800">
+                {"Mensagem da sua agenda: {{1}} Qualquer dúvida, é só responder aqui."}
+              </span>
+              <ul className="mt-1 list-disc space-y-1 pl-5">
+                <li>
+                  <b>aviso_agenda</b> (categoria Utilidade): lembretes, vaga aberta, pesquisa e agendamento abandonado.
+                </li>
+                <li>
+                  <b>convite_retorno</b> (categoria Marketing): campanha de retorno com cupom.
+                </li>
+              </ul>
+            </li>
+            <li>Cole aqui o ID do número, o token e o nome dos modelos aprovados.</li>
           </ol>
-          <form action={saveWhatsApp} className="mt-3 grid gap-3 sm:grid-cols-3">
-            <input type="hidden" name="provider" value="zapi" />
-            <Field label="ID da instância" name="instance" required autoComplete="off" />
-            <Field label="Token da instância" name="token" required autoComplete="off" />
-            <Field label="Client-Token" name="client_token" autoComplete="off" hint="Em Segurança, na Z-API" />
-            <div className="sm:col-span-3">
+          <form action={saveWhatsApp} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="provider" value="meta" />
+            <Field label="ID do número (Phone number ID)" name="phone_number_id" required autoComplete="off" />
+            <Field label="Token de acesso permanente" name="access_token" required autoComplete="off" />
+            <Field label="Modelo de utilidade" name="template" defaultValue="aviso_agenda" autoComplete="off" />
+            <Field label="Modelo de marketing (retorno)" name="template_marketing" defaultValue="convite_retorno" autoComplete="off" />
+            <Field label="Idioma dos modelos" name="language" defaultValue="pt_BR" />
+            <div className="sm:col-span-2">
               <Button>Salvar conexão</Button>
             </div>
           </form>
         </details>
 
         <details className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-          <summary className="cursor-pointer font-medium">Conectar pela API oficial da Meta</summary>
-          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-            Precisa de um número verificado no Meta Business e de um modelo de mensagem aprovado com um campo de texto ({"{{1}}"}).
-            Sem o modelo, a Meta só entrega para quem falou com o salão nas últimas 24 horas.
+          <summary className="cursor-pointer text-sm font-medium text-stone-500">Outra opção: Z-API (não oficial)</summary>
+          <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+            Atenção: a Z-API conecta como se fosse o WhatsApp Web e não é autorizada pelo WhatsApp. Mensagens automáticas por ela
+            podem fazer o número do salão ser bloqueado. Use só se aceitar esse risco.
           </p>
-          <form action={saveWhatsApp} className="mt-3 grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="provider" value="meta" />
-            <Field label="ID do número (Phone number ID)" name="phone_number_id" required autoComplete="off" />
-            <Field label="Token de acesso permanente" name="access_token" required autoComplete="off" />
-            <Field label="Nome do modelo aprovado" name="template" placeholder="ex.: aviso_agenda" autoComplete="off" />
-            <Field label="Idioma do modelo" name="language" defaultValue="pt_BR" />
-            <div className="sm:col-span-2">
+          <form action={saveWhatsApp} className="mt-3 grid gap-3 sm:grid-cols-3">
+            <input type="hidden" name="provider" value="zapi" />
+            <Field label="ID da instância" name="instance" required autoComplete="off" />
+            <Field label="Token da instância" name="token" required autoComplete="off" />
+            <Field label="Client-Token" name="client_token" autoComplete="off" hint="Em Segurança, na Z-API" />
+            <div className="sm:col-span-3">
               <Button>Salvar conexão</Button>
             </div>
           </form>

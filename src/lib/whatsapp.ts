@@ -6,17 +6,27 @@ import "server-only";
  * as variáveis WHATSAPP_* estiverem na Vercel; senão a mensagem fica como
  * "não enviada" no histórico.
  *
- * Provedores:
- *  - zapi: Z-API (https://z-api.io). Conecta o WhatsApp do salão lendo um
- *    QR Code, como o WhatsApp Web. Barato e manda texto livre.
- *  - meta: API oficial do WhatsApp (Meta Cloud API). Mais estável, mas
- *    mensagem que a empresa inicia precisa de um modelo aprovado pela Meta.
+ * Provedores (trocáveis; o resto do sistema não sabe qual é):
+ *  - meta (PADRÃO): API oficial do WhatsApp (Meta Cloud API). Sem risco de
+ *    banimento. Mensagem que a empresa inicia usa modelo aprovado pela Meta:
+ *    um modelo "utilidade" (lembretes, vaga, pesquisa, abandonado) e um
+ *    "marketing" (campanha de retorno), cada um com um campo de texto {{1}}.
+ *  - zapi: Z-API (https://z-api.io), opção alternativa. Conecta lendo um
+ *    QR Code, como o WhatsApp Web. Não é oficial: o número pode ser banido.
  */
 
 export type WhatsAppProvider = "zapi" | "meta";
 
 export type ZapiConfig = { instance: string; token: string; client_token?: string };
-export type MetaConfig = { phone_number_id: string; access_token: string; template?: string; language?: string };
+export type MetaConfig = {
+  phone_number_id: string;
+  access_token: string;
+  /** modelo de utilidade: lembretes, vaga aberta, pesquisa, agendamento abandonado */
+  template?: string;
+  /** modelo de marketing: campanha de retorno (cupom) */
+  template_marketing?: string;
+  language?: string;
+};
 export type WhatsAppConnection =
   | { provider: "zapi"; config: ZapiConfig }
   | { provider: "meta"; config: MetaConfig };
@@ -52,17 +62,19 @@ async function sendZapi(cfg: ZapiConfig, phone: string, message: string): Promis
   return { ok: false, error: `Z-API: ${error}`, retry: r.status >= 500 || r.status === 429 };
 }
 
-async function sendMeta(cfg: MetaConfig, phone: string, message: string): Promise<SendResult> {
+async function sendMeta(cfg: MetaConfig, phone: string, message: string, kind: string): Promise<SendResult> {
   const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.phone_number_id)}/messages`;
   // parâmetro de modelo não aceita quebra de linha
   const flat = message.replace(/\s*\n+\s*/g, " · ").replace(/\s{4,}/g, " ").slice(0, 1000);
-  const body = cfg.template
+  // a Meta separa mensagem de marketing (retorno) das de utilidade
+  const template = (kind === "retorno" ? cfg.template_marketing : undefined) || cfg.template;
+  const body = template
     ? {
         messaging_product: "whatsapp",
         to: phone,
         type: "template",
         template: {
-          name: cfg.template,
+          name: template,
           language: { code: cfg.language || "pt_BR" },
           components: [{ type: "body", parameters: [{ type: "text", text: flat }] }],
         },
@@ -75,10 +87,15 @@ async function sendMeta(cfg: MetaConfig, phone: string, message: string): Promis
   return { ok: false, error: `Meta: ${String(err).slice(0, 250)}`, retry: r.status >= 500 || r.status === 429 };
 }
 
-export async function sendWhatsApp(conn: WhatsAppConnection, phone: string, message: string): Promise<SendResult> {
+export async function sendWhatsApp(
+  conn: WhatsAppConnection,
+  phone: string,
+  message: string,
+  kind = "teste",
+): Promise<SendResult> {
   try {
     if (conn.provider === "zapi") return await sendZapi(conn.config, phone, message);
-    return await sendMeta(conn.config, phone, message);
+    return await sendMeta(conn.config, phone, message, kind);
   } catch (e) {
     return { ok: false, error: `Sem resposta do provedor: ${(e as Error).message}`.slice(0, 250), retry: true };
   }
@@ -86,7 +103,7 @@ export async function sendWhatsApp(conn: WhatsAppConnection, phone: string, mess
 
 /** Número da plataforma (opcional), para salões que ainda não conectaram o seu. */
 export function platformConnection(): WhatsAppConnection | null {
-  const provider = (process.env.WHATSAPP_PROVIDER ?? "").trim();
+  const provider = (process.env.WHATSAPP_PROVIDER ?? "meta").trim();
   if (provider === "zapi") {
     const instance = (process.env.ZAPI_INSTANCE ?? "").trim();
     const token = (process.env.ZAPI_TOKEN ?? "").trim();
@@ -99,7 +116,12 @@ export function platformConnection(): WhatsAppConnection | null {
     if (!phone_number_id || !access_token) return null;
     return {
       provider,
-      config: { phone_number_id, access_token, template: (process.env.META_WA_TEMPLATE ?? "").trim() || undefined },
+      config: {
+        phone_number_id,
+        access_token,
+        template: (process.env.META_WA_TEMPLATE ?? "").trim() || undefined,
+        template_marketing: (process.env.META_WA_TEMPLATE_MARKETING ?? "").trim() || undefined,
+      },
     };
   }
   return null;
