@@ -12,11 +12,32 @@ const siteUrl = () =>
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-async function sendEmail(rows: AlertRow[]) {
+/** E-mail para o administrador (Resend). Sem RESEND_API_KEY ou ADMIN_ALERT_EMAIL, não faz nada. */
+export async function sendAdminEmail(subject: string, html: string, attachment?: { filename: string; content: string }) {
   const key = (process.env.RESEND_API_KEY ?? "").trim();
   const to = (process.env.ADMIN_ALERT_EMAIL ?? "").trim();
-  if (!key || !to) return;
+  if (!key || !to) return false;
   const from = (process.env.ALERT_FROM_EMAIL ?? "").trim() || "Agenda Inteligente <onboarding@resend.dev>";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from,
+      to: to.split(",").map((x) => x.trim()).filter(Boolean),
+      subject,
+      html,
+      ...(attachment
+        ? { attachments: [{ filename: attachment.filename, content: Buffer.from(attachment.content).toString("base64") }] }
+        : {}),
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return res.ok;
+}
+
+export { escapeHtml, siteUrl };
+
+async function sendEmail(rows: AlertRow[]) {
   const base = siteUrl();
   const subject = rows.length === 1 ? rows[0].title : `${rows.length} alertas novos na Agenda Inteligente`;
   const html = rows
@@ -25,12 +46,7 @@ async function sendEmail(rows: AlertRow[]) {
         `<p><b>${escapeHtml(r.title)}</b><br>${escapeHtml(r.body)}<br><a href="${base}${r.url}">Abrir no painel do administrador</a></p>`,
     )
     .join("<hr>");
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: to.split(",").map((x) => x.trim()), subject, html }),
-    signal: AbortSignal.timeout(15_000),
-  });
+  await sendAdminEmail(subject, html);
 }
 
 async function sendAdminWhatsApp(rows: AlertRow[]) {
