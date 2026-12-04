@@ -4,6 +4,7 @@ import { Badge, Button, Card, Field, Notice, PageHeader } from "@/components/ui"
 import { fmtDate } from "@/lib/admin";
 import { LICENSE_STATUS } from "@/lib/license";
 import { FEATURES, hasFeature } from "@/lib/plans";
+import { FeatureHint } from "@/components/feature-hint";
 import { getSalonPlan, requireOwner } from "@/lib/session";
 import { isValidPoint } from "@/lib/geo";
 import { saveSettings } from "./actions";
@@ -85,6 +86,7 @@ export default async function ConfiguracoesPage({
               <li key={f.key}>
                 ✓ {f.label}
                 {f.soon && <span className="text-xs text-stone-400"> (em construção)</span>}
+                <FeatureHint desc={f.desc} example={f.example} />
               </li>
             ))}
             {plan?.max_professionals != null && <li>✓ Até {plan.max_professionals} profissionais ativos</li>}

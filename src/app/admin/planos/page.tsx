@@ -175,6 +175,9 @@ export default async function AdminPlanos({
                               </span>
                             )}
                             <span className="block text-xs text-stone-500">{f.desc}</span>
+                            {f.example && (
+                              <span className="block text-xs text-stone-400">Exemplo: {f.example}</span>
+                            )}
                           </span>
                         </label>
                       ))}
