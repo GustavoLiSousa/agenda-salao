@@ -25,7 +25,7 @@ export function CommissionRulesCard({
         <div>
           <h2 className="font-display text-lg font-semibold">Comissão</h2>
           <p className="text-xs text-stone-500">
-            O profissional vê o próprio extrato em &quot;Resultados&quot;. Mudou a regra? Vale para os cálculos dos períodos
+            O profissional vê o próprio extrato em &quot;Relatórios › Meus ganhos&quot;. Mudou a regra? Vale para os cálculos dos períodos
             ainda não pagos.
           </p>
         </div>

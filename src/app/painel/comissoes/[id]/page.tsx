@@ -24,7 +24,7 @@ export default async function ExtratoPage({
   const { supabase, membership } = await requireSalon();
   const self = membership.professional_id === id;
   if (!self && !can(membership, "faturamento")) redirect("/painel");
-  if (self && !can(membership, "faturamento")) redirect(`/painel/meus-numeros?${new URLSearchParams(q as Record<string, string>)}`);
+  if (self && !can(membership, "faturamento")) redirect(`/painel/relatorios/ganhos?${new URLSearchParams(q as Record<string, string>)}`);
 
   const salon = membership.salon;
   const period = resolvePeriod(q, salon.timezone);

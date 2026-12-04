@@ -6,6 +6,8 @@ import { loadReport, PERIODS, type ReportQuery } from "@/lib/reports";
 import { requireSalon } from "@/lib/session";
 import { shortDay } from "@/lib/time";
 import { PrintButton } from "./print-button";
+import { ReportTabs } from "./report-tabs";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Relatórios | Agenda Inteligente" };
 
@@ -66,7 +68,11 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
   const locked = await lockedFeature(membership.salon.id, "relatorios", "Relatórios");
-  if (locked) return locked;
+  // plano sem relatórios: quem atende ainda vê os próprios ganhos
+  if (locked) {
+    if (membership.professional_id) redirect("/painel/relatorios/ganhos");
+    return locked;
+  }
   const r = await loadReport(supabase, membership, q);
   const { period, summary: s, showMoney, onlyMine } = r;
   const money = (c: number) => (showMoney ? formatPrice(c) : "—");
@@ -81,6 +87,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
 
   return (
     <main className="flex flex-col gap-5">
+      {membership.professional_id && <ReportTabs on="resumo" resumoLabel={onlyMine ? "Meus atendimentos" : "Salão"} />}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-semibold">{onlyMine ? "Meus relatórios" : "Relatórios"}</h1>

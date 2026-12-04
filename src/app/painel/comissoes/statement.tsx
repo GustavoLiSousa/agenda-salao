@@ -229,7 +229,7 @@ export function Statement({
             </div>
             <Button className="self-start">Registrar pagamento</Button>
             <p className="self-center text-xs text-stone-500 sm:col-span-1">
-              O profissional vê este pagamento em &quot;Resultados&quot;.
+              O profissional vê este pagamento em &quot;Relatórios › Meus ganhos&quot;.
             </p>
           </form>
         )}
