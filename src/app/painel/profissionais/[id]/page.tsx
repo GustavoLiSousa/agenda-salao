@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HoursEditor } from "../hours-editor";
 import { ImageInput } from "@/components/image-input";
 import { notFound } from "next/navigation";
 import { Button, Card, Field, GhostButton, Notice, Select } from "@/components/ui";
@@ -30,8 +31,6 @@ const OK: Record<string, string> = {
 };
 
 const hhmm = (t: string) => t.slice(0, 5);
-const timeInput =
-  "rounded-md border border-stone-300 bg-white px-2 py-1 text-sm dark:border-stone-700 dark:bg-stone-900";
 
 export default async function ProfissionalPage({
   params,
@@ -224,47 +223,12 @@ export default async function ProfissionalPage({
           <div>
             <h2 className="font-display text-lg font-semibold">Horário de trabalho</h2>
             <p className="text-xs text-stone-500">
-              Use o segundo período para o intervalo de almoço. Dia desmarcado = folga fixa.
+              Ligue os dias em que atende e escolha entrada e saída. A pausa (almoço) é opcional.
             </p>
           </div>
-          {WEEKDAYS.map((label, d) => {
-            const day = (hours ?? []).filter((h) => h.weekday === d);
-            return (
-              <div key={label} className="flex flex-wrap items-center gap-2 text-sm">
-                <label className="flex w-28 items-center gap-2 font-medium">
-                  <input type="checkbox" name={`on_${d}`} defaultChecked={day.length > 0} />
-                  {label}
-                </label>
-                <input
-                  className={timeInput}
-                  type="time"
-                  name={`start1_${d}`}
-                  defaultValue={day[0] ? hhmm(day[0].start_time) : "09:00"}
-                />
-                <span>às</span>
-                <input
-                  className={timeInput}
-                  type="time"
-                  name={`end1_${d}`}
-                  defaultValue={day[0] ? hhmm(day[0].end_time) : "12:00"}
-                />
-                <span className="text-stone-400">e</span>
-                <input
-                  className={timeInput}
-                  type="time"
-                  name={`start2_${d}`}
-                  defaultValue={day[1] ? hhmm(day[1].start_time) : day.length ? "" : "13:00"}
-                />
-                <span>às</span>
-                <input
-                  className={timeInput}
-                  type="time"
-                  name={`end2_${d}`}
-                  defaultValue={day[1] ? hhmm(day[1].end_time) : day.length ? "" : "19:00"}
-                />
-              </div>
-            );
-          })}
+          <HoursEditor
+            initial={(hours ?? []).map((h) => ({ weekday: h.weekday, start: hhmm(h.start_time), end: hhmm(h.end_time) }))}
+          />
           <Button className="self-start">Salvar horários</Button>
         </form>
       </Card>

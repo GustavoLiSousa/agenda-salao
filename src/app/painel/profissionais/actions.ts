@@ -17,7 +17,7 @@ function fail(id: string | null, message: string): never {
 
 type Supa = Awaited<ReturnType<typeof requireSalon>>["supabase"];
 
-/** Cria o profissional já com todos os serviços ativos e horário padrão ter-sáb 9h-12h / 13h-19h. */
+/** Cria o profissional já com todos os serviços ativos e horário padrão ter-sáb 9h-19h. */
 async function insertProfessional(supabase: Supa, salonId: string, name: string, phone?: string | null) {
   const { data, error } = await supabase
     .from("professionals")
@@ -32,10 +32,13 @@ async function insertProfessional(supabase: Supa, salonId: string, name: string,
       .from("professional_services")
       .insert(services.map((s) => ({ professional_id: data.id, service_id: s.id })));
   }
-  const hours = [2, 3, 4, 5, 6].flatMap((weekday) => [
-    { professional_id: data.id, weekday, start_time: "09:00", end_time: "12:00" },
-    { professional_id: data.id, weekday, start_time: "13:00", end_time: "19:00" },
-  ]);
+  // padrão: terça a sábado, 9h às 19h, sem pausa (o almoço é opcional e se ajusta depois)
+  const hours = [2, 3, 4, 5, 6].map((weekday) => ({
+    professional_id: data.id,
+    weekday,
+    start_time: "09:00",
+    end_time: "19:00",
+  }));
   await supabase.from("working_hours").insert(hours);
   return { id: data.id as string };
 }
@@ -215,7 +218,7 @@ export async function saveWorkingHours(formData: FormData) {
       const end = String(formData.get(`end${part}_${d}`) ?? "");
       if (!start && !end) continue;
       if (!start || !end || end <= start)
-        fail(id, "Confira os horários: o fim precisa ser depois do início.");
+        fail(id, "Confira os horários: a saída precisa ser depois da entrada, e a pausa precisa ficar dentro do expediente.");
       rows.push({ professional_id: id, weekday: d, start_time: start, end_time: end });
     }
   }

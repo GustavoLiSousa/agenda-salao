@@ -32,6 +32,7 @@ export const NAV = [
   { href: "/painel/agenda", label: "Agenda", icon: I.agenda },
   { href: "/painel/clientes", label: "Clientes", icon: I.clients },
   { href: "/painel/meus-numeros", label: "Meus números", icon: I.wallet, proOnly: true },
+  { href: "/painel/ausencias", label: "Ausências", icon: I.clock, proOnly: true, desktopOnly: true },
   { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, desktopOnly: true },
   { href: "/painel/servicos", label: "Serviços", icon: I.services, perm: "precos" },
   { href: "/painel/profissionais", label: "Equipe", icon: I.team, ownerOnly: true },
@@ -104,7 +105,7 @@ function Icon({ d }: { d: string }) {
 }
 
 const GROUPS: { title: string; hrefs: string[] }[] = [
-  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/meus-numeros"] },
+  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/meus-numeros", "/painel/ausencias"] },
   {
     title: "Negócio",
     hrefs: [
