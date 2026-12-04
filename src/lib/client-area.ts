@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { accountPhone } from "@/lib/phone";
 
 // Links pessoais dos agendamentos feitos neste aparelho. Quando o cliente
 // entra na conta, eles são usados para ligar o login ao cadastro dele.
@@ -24,6 +25,31 @@ export async function rememberBookingToken(token: string | string[]) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+}
+
+/**
+ * Esquece os agendamentos guardados neste aparelho. Chamado ao sair da conta,
+ * para a próxima conta que entrar no mesmo celular não herdar o cadastro de outra pessoa.
+ */
+export async function forgetDeviceBookings() {
+  try {
+    (await cookies()).delete(BOOKINGS_COOKIE);
+  } catch {}
+}
+
+/**
+ * Nome e WhatsApp que vão no agendamento de quem está logado.
+ * O WhatsApp é sempre o da conta (o formulário não consegue trocar por outro número).
+ */
+export function bookingContact(
+  user: { user_metadata?: Record<string, unknown> | null } | null,
+  formData: FormData,
+): { name: string; phone: string } {
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const typedName = String(formData.get("name") ?? "").trim();
+  const metaName = String(meta.full_name ?? meta.name ?? "").trim();
+  const acct = accountPhone(meta);
+  return { name: typedName || metaName, phone: acct ?? String(formData.get("phone") ?? "") };
 }
 
 /** Liga o login atual aos agendamentos (pelos links pessoais). */

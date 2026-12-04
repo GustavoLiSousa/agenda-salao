@@ -1,5 +1,6 @@
 "use server";
 
+import { forgetDeviceBookings } from "@/lib/client-area";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -54,5 +55,6 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await forgetDeviceBookings();
   redirect("/entrar");
 }

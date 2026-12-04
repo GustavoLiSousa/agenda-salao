@@ -1,5 +1,6 @@
 "use server";
 
+import { forgetDeviceBookings } from "@/lib/client-area";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,7 @@ import { cleanPhone, isValidPhone } from "@/lib/phone";
 export async function clientSignOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  await forgetDeviceBookings();
   revalidatePath("/", "layout");
   redirect("/minha-conta/entrar");
 }

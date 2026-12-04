@@ -67,6 +67,7 @@ export default async function AgendarPage({
 
   // cliente com a conta aberta: nome e telefone já preenchidos
   let me: { name: string | null; phone: string } | null = null;
+  let lockedPhone = "";
   if (user) {
     const { data: rows } = await supabase
       .from("clients")
@@ -77,10 +78,11 @@ export default async function AgendarPage({
     const here = (rows ?? []).find((r) => r.salon_id === salon.id);
     const other = rows?.[0];
     // o nome do perfil da conta vale mais que o nome antigo guardado no salão;
-    // o telefone: o do cadastro neste salão, senão o WhatsApp da conta
+    // o telefone é SEMPRE o WhatsApp da conta logada (nunca o de outro cadastro)
     const metaName = user.user_metadata?.name ? String(user.user_metadata.name) : null;
     const metaPhone = accountPhone(user.user_metadata) ?? "";
-    const phone = here ? cleanPhone(here.phone) : metaPhone || cleanPhone(other?.phone);
+    const phone = metaPhone || (here ? cleanPhone(here.phone) : cleanPhone(other?.phone));
+    if (metaPhone) lockedPhone = metaPhone;
     const name = metaName ?? (here ?? other)?.name ?? null;
     if (name || phone) me = { name, phone };
   }
@@ -118,6 +120,7 @@ export default async function AgendarPage({
         rescheduleToken={reschedule ? remarcar! : null}
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
+        accountPhone={lockedPhone || undefined}
         initialCombo={combo === "1"}
         initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
         waitlistEnabled={salon.auto_waitlist === true}

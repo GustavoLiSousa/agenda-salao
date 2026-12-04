@@ -1,5 +1,6 @@
 "use server";
 
+import { accountPhone } from "@/lib/phone";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import Anthropic from "@anthropic-ai/sdk";
@@ -86,7 +87,8 @@ export async function confirmAssistantBooking(_: ConfirmState, formData: FormDat
     .returns<{ name: string | null; phone: string; salon_id: string }[]>();
   const row = (rows ?? []).find((r) => r.salon_id === salon.id) ?? rows?.[0];
   const name = String(user.user_metadata?.name ?? row?.name ?? formData.get("name") ?? "").trim();
-  const phone = String(user.user_metadata?.phone ?? row?.phone ?? formData.get("phone") ?? "")
+  // sempre o WhatsApp da conta; o do cadastro no salão só se a conta ainda não tem
+  const phone = String(accountPhone(user.user_metadata) ?? row?.phone ?? formData.get("phone") ?? "")
     .replace(/\D/g, "")
     .replace(/^55(?=\d{10,11}$)/, "");
   if (!name) return { error: "Informe seu nome." };

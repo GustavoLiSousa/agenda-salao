@@ -14,6 +14,7 @@ type Row = {
   reply: string | null;
   hidden: boolean;
   created_at: string;
+  reviewer_name?: string | null;
   client: { name: string | null } | null;
   professional: { name: string } | null;
 };
@@ -24,7 +25,7 @@ export default async function AvaliacoesPage({ searchParams }: { searchParams: P
   const salon = membership.salon;
   const { data } = await supabase
     .from("reviews")
-    .select("id, salon_rating, professional_rating, comment, reply, hidden, created_at, client:clients(name), professional:professionals(name)")
+    .select("id, salon_rating, professional_rating, comment, reply, hidden, created_at, reviewer_name, client:clients(name), professional:professionals(name)")
     .eq("salon_id", salon.id)
     .order("created_at", { ascending: false })
     .limit(200)
@@ -58,7 +59,7 @@ export default async function AvaliacoesPage({ searchParams }: { searchParams: P
           <li key={r.id}>
             <Card className={`flex flex-col gap-2 ${r.hidden ? "opacity-60" : ""}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold">{r.client?.name ?? "Cliente"}</span>
+                <span className="font-semibold">{r.reviewer_name ?? r.client?.name ?? "Cliente"}</span>
                 <span className="text-xs text-stone-500">{new Date(r.created_at).toLocaleDateString("pt-BR", { timeZone: salon.timezone })}</span>
               </div>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-stone-600 dark:text-stone-300">
