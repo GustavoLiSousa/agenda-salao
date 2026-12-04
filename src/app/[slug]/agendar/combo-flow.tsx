@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { Button, Field, Notice } from "@/components/ui";
+import { Button, Notice } from "@/components/ui";
 import { Captcha } from "@/components/captcha";
+import { ContactFields } from "@/components/contact-fields";
 import { PrepNotes } from "@/components/prep-notes";
 import { buildComboOptions, MAX_GAP_MIN, slotKey, type ComboOption, type SlotTable } from "@/lib/combo";
 import { formatDuration, formatPrice } from "@/lib/format";
@@ -15,7 +16,6 @@ type Link = { professional_id: string; service_id: string; price_cents: number |
 
 const DAYS_AHEAD = 30;
 const MAX_SERVICES = 4;
-const STORAGE_KEY = "agenda-salao:cliente";
 const ANY = "";
 const END_TIMES = Array.from({ length: 29 }, (_, i) => {
   const m = 8 * 60 + i * 30;
@@ -46,6 +46,7 @@ export function ComboFlow({
   links,
   initialName,
   initialPhone,
+  accountPhone,
 }: {
   salon: { id: string; slug: string; name: string; timezone: string };
   services: Service[];
@@ -53,6 +54,7 @@ export function ComboFlow({
   links: Link[];
   initialName?: string;
   initialPhone?: string;
+  accountPhone?: string;
 }) {
   const tz = salon.timezone;
   const [picked, setPicked] = useState<string[]>([]);
@@ -118,13 +120,6 @@ export function ComboFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pairsKey, tz]);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-      if (saved.name && !initialName) setName(saved.name);
-      if (saved.phone && !initialPhone) setPhone(saved.phone);
-    } catch {}
-  }, [initialName, initialPhone]);
 
   const byDay = useMemo(() => {
     if (!table || picked.length < 2) return new Map<string, ComboOption[]>();
@@ -332,11 +327,6 @@ export function ComboFlow({
           </div>
           <form
             action={action}
-            onSubmit={() => {
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, phone }));
-              } catch {}
-            }}
             className="flex flex-col gap-3"
           >
             <input type="hidden" name="slug" value={salon.slug} />
@@ -352,18 +342,7 @@ export function ComboFlow({
               )}
             />
             <PrepNotes items={option.items.map((i) => svc(i.serviceId))} confirmName="prep_ok" />
-            <Field label="Seu nome" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
-            <Field
-              label="Seu WhatsApp"
-              name="phone"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="11 99999-9999"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-            />
+            <ContactFields name={name} setName={setName} phone={phone} setPhone={setPhone} accountPhone={accountPhone} />
             <Captcha resetKey={state} />
             {state.error && <Notice kind="error">{state.error}</Notice>}
             <Button disabled={pending} className="rounded-2xl py-4 text-base">

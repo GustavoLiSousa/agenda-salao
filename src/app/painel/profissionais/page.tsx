@@ -2,10 +2,10 @@ import Link from "next/link";
 import { Avatar, Button, Card, Field, Notice } from "@/components/ui";
 import { getSalonPlan, requireOwner } from "@/lib/session";
 import type { Professional } from "@/lib/types";
-import { createProfessional } from "./actions";
+import { createProfessional, ownerAlsoAttends } from "./actions";
 import { JoinRequestCard, type JoinRequest } from "./team-access";
 
-export const metadata = { title: "Profissionais | Agenda Salão" };
+export const metadata = { title: "Profissionais | Agenda Inteligente" };
 
 export default async function ProfissionaisPage({
   searchParams,
@@ -35,7 +35,7 @@ export default async function ProfissionaisPage({
       .from("salon_members")
       .select("professional_id")
       .eq("salon_id", membership.salon.id)
-      .eq("role", "professional"),
+      .not("professional_id", "is", null),
   ]);
   const plan = await getSalonPlan(membership.salon.id);
   const activeCount = (pros ?? []).filter((p) => p.active).length;
@@ -58,6 +58,38 @@ export default async function ProfissionaisPage({
       {erro && <Notice kind="error">{erro}</Notice>}
       {ok === "excluido" && <Notice kind="success">Profissional excluído.</Notice>}
       {ok === "recusado" && <Notice>Pedido recusado.</Notice>}
+
+      {!membership.professional_id && (
+        <Card className="flex flex-col gap-3 border-fuchsia-200 bg-fuchsia-50/60 dark:border-fuchsia-900 dark:bg-fuchsia-950/30">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Você também atende?</h2>
+            <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
+              Muitos donos também atendem. Com isso você ganha a sua própria agenda, aparece para o cliente escolher e vê os
+              seus números, usando o mesmo login da gestão.
+            </p>
+          </div>
+          <form action={ownerAlsoAttends} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            {withoutAccess.length > 0 && (
+              <label className="flex flex-1 flex-col gap-1.5 text-sm">
+                <span className="font-medium text-stone-700 dark:text-stone-300">Eu sou</span>
+                <select
+                  name="professional_id"
+                  className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 dark:border-stone-700 dark:bg-stone-900"
+                  defaultValue=""
+                >
+                  <option value="">Criar um perfil novo com o meu nome</option>
+                  {withoutAccess.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Button>Eu também atendo</Button>
+          </form>
+        </Card>
+      )}
 
       {(requests ?? []).length > 0 && (
         <section id="pedidos" className="flex scroll-mt-20 flex-col gap-3">

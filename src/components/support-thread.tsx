@@ -26,7 +26,7 @@ export function SupportThread({ messages, viewer }: { messages: TicketMessage[];
               }`}
             >
               <p className="text-xs font-semibold text-stone-500">
-                {support ? "Suporte Agenda Salão" : (m.author_name ?? "Quem abriu")} · {fmtWhen(m.created_at)}
+                {support ? "Suporte Agenda Inteligente" : (m.author_name ?? "Quem abriu")} · {fmtWhen(m.created_at)}
               </p>
               <p className="mt-1 whitespace-pre-wrap break-words text-sm">{m.body}</p>
             </div>

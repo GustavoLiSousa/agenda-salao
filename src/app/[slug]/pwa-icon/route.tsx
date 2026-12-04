@@ -1,7 +1,9 @@
 import { ImageResponse } from "next/og";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { brandSvgDataUrl } from "@/lib/brand-svg";
 
-// Ícone do app do salão: o logo (quando é PNG/JPG) ou a inicial do nome.
+// Ícone do atalho do salão: o logo do salão; sem logo (ou em formato que não
+// dá para usar), o logo da Agenda Inteligente.
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const url = new URL(request.url);
@@ -34,16 +36,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#1c1917",
+          background: logo ? "#1c1917" : "#140b26",
         }}
       >
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={logo} width={inner} height={inner} alt="" style={{ objectFit: "cover" }} />
         ) : (
-          <span style={{ color: "#d6b57d", fontSize: inner * 0.55, fontWeight: 700 }}>
-            {name.trim()[0]?.toUpperCase() ?? "A"}
-          </span>
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={brandSvgDataUrl("vivid")} width={Math.round(inner * 0.8)} height={Math.round(inner * 0.8)} alt={name} />
         )}
       </div>
     ),

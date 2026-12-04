@@ -9,7 +9,7 @@ import { isValidPoint } from "@/lib/geo";
 import { saveSettings } from "./actions";
 import { LocationPicker } from "./location-picker";
 
-export const metadata = { title: "Ajustes | Agenda Salão" };
+export const metadata = { title: "Ajustes | Agenda Inteligente" };
 
 function Section({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
@@ -84,7 +84,7 @@ export default async function ConfiguracoesPage({
             {included.map((f) => (
               <li key={f.key}>
                 ✓ {f.label}
-                {f.soon && <span className="text-xs text-stone-400"> (em breve)</span>}
+                {f.soon && <span className="text-xs text-stone-400"> (em construção)</span>}
               </li>
             ))}
             {plan?.max_professionals != null && <li>✓ Até {plan.max_professionals} profissionais ativos</li>}
@@ -135,7 +135,7 @@ export default async function ConfiguracoesPage({
               </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="hide_platform_brand" defaultChecked={!!s.hide_platform_brand} /> Esconder a marca
-                Agenda Salão nas telas do cliente
+                Agenda Inteligente nas telas do cliente
               </label>
               <div className="sm:col-span-2">
                 <Field
@@ -225,7 +225,7 @@ export default async function ConfiguracoesPage({
             label="Prêmio"
             name="loyalty_reward"
             defaultValue={s.loyalty_reward ?? ""}
-            placeholder="Ex.: 1 corte grátis"
+            placeholder="Ex.: 1 manicure grátis"
           />
         </Section>
 

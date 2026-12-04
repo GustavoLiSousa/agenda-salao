@@ -11,9 +11,9 @@ import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, 
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
-import { setStatus } from "./actions";
+import { removeFreeSlot, restoreBlock, setStatus } from "./actions";
 
-export const metadata = { title: "Agenda | Agenda Salão" };
+export const metadata = { title: "Agenda | Agenda Inteligente" };
 
 type Row = {
   id: string;
@@ -59,6 +59,7 @@ const STATUS: Record<AppointmentStatus, { label: string; bar: string; pill: stri
 const SELECT =
   "id, manage_token, starts_at, ends_at, status, price_cents, notes, source, professional_id, client_id, client:clients(name, phone), service:services(name), professional:professionals(name)";
 const NONE = "00000000-0000-0000-0000-000000000000";
+type BlockRef = { id: string; reason: string | null };
 
 export default async function AgendaPage({
   searchParams,
@@ -227,6 +228,12 @@ export default async function AgendaPage({
         <h1 className="font-display text-3xl font-semibold">Agenda</h1>
         <div className="flex gap-2">
           <Link
+            href="/painel/ausencias"
+            className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-medium dark:border-stone-700"
+          >
+            Ausências
+          </Link>
+          <Link
             href={month ? href({}) : href({ mes: true })}
             className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-medium dark:border-stone-700"
           >
@@ -242,7 +249,15 @@ export default async function AgendaPage({
       </div>
 
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
-      {q.ok && <Notice>Horário agendado.</Notice>}
+      {q.ok && (
+        <Notice>
+          {q.ok === "removido"
+            ? "Horário removido. Para voltar, toque em ↺ Desfazer na linha dele."
+            : q.ok === "liberado"
+              ? "Horário liberado de novo."
+              : "Horário agendado."}
+        </Notice>
+      )}
 
       {/* Quem: filtro por profissional */}
       {!onlyMine && (pros ?? []).length > 1 && (
@@ -410,7 +425,7 @@ export default async function AgendaPage({
                     kind: "block" as const,
                     start: minutesInDay(b.starts_at, day, tz),
                     end: minutesInDay(b.ends_at, day, tz),
-                    ref: { reason: b.reason },
+                    ref: { id: b.id, reason: b.reason },
                   })),
               ];
               // Cada vaga livre vira uma linha, no intervalo do profissional (padrão 30 min)
@@ -431,6 +446,8 @@ export default async function AgendaPage({
                 ver === "todas" ? true : ver === "livres" ? s.kind === "free" : s.kind !== "free",
               );
               const cancelled = list.filter((r) => r.professional_id === p.id && r.status === "cancelled");
+              // dono, ou o próprio profissional: pode tirar horários livres e desfazer bloqueios
+              const canEditDay = membership.role === "owner" || membership.professional_id === p.id;
               const worked = periods.map((x) => `${fromMin(x.start)}–${fromMin(x.end)}`).join(" e ");
               const count = busy.filter((b) => b.kind === "appt").length;
               // Na visão da equipe toda, quem está de folga e sem horários fica de fora
@@ -466,23 +483,49 @@ export default async function AgendaPage({
                           className="flex items-center gap-3 rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-500 dark:bg-stone-900"
                         >
                           <span className="w-12 font-mono tabular-nums">{fromMin(s.start)}</span>
-                          <span>
-                            Bloqueado até {fromMin(Math.min(s.end, 1439))}
-                            {(s.ref as { reason: string | null }).reason
-                              ? ` · ${(s.ref as { reason: string | null }).reason}`
+                          <span className="flex-1">
+                            {(s.ref as BlockRef).reason === "Horário removido da agenda" ? "Removido" : "Bloqueado"} até{" "}
+                            {fromMin(Math.min(s.end, 1439))}
+                            {(s.ref as BlockRef).reason && (s.ref as BlockRef).reason !== "Horário removido da agenda"
+                              ? ` · ${(s.ref as BlockRef).reason}`
                               : ""}
                           </span>
+                          {canEditDay && (
+                            <form action={restoreBlock}>
+                              <input type="hidden" name="block_id" value={(s.ref as BlockRef).id} />
+                              <input type="hidden" name="return_to" value={returnTo} />
+                              <button className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-white dark:text-brand-300 dark:hover:bg-stone-800">
+                                ↺ Desfazer
+                              </button>
+                            </form>
+                          )}
                         </li>
                       ) : (
-                        <li key={`f${s.start}`}>
+                        <li key={`f${s.start}`} className="flex items-stretch gap-1.5">
                           <Link
                             href={`/painel/agenda/novo?data=${day}&prof=${p.id}&hora=${fromMin(s.start)}`}
-                            className="flex items-center gap-3 rounded-xl border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-500 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 dark:border-stone-700 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-200"
+                            className="flex flex-1 items-center gap-3 rounded-xl border border-dashed border-stone-300 px-3 py-2 text-sm text-stone-500 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 dark:border-stone-700 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-200"
                           >
                             <span className="w-12 font-mono tabular-nums">{fromMin(s.start)}</span>
                             <span className="flex-1">Livre</span>
                             <span className="font-semibold text-emerald-700 dark:text-emerald-300">+ Agendar</span>
                           </Link>
+                          {canEditDay && (
+                            <form action={removeFreeSlot} className="flex">
+                              <input type="hidden" name="professional_id" value={p.id} />
+                              <input type="hidden" name="day" value={day} />
+                              <input type="hidden" name="start" value={fromMin(s.start)} />
+                              <input type="hidden" name="end" value={fromMin(s.end)} />
+                              <input type="hidden" name="return_to" value={returnTo} />
+                              <button
+                                title="Tirar este horário da agenda (dá para desfazer)"
+                                aria-label={`Remover horário livre das ${fromMin(s.start)}`}
+                                className="rounded-xl border border-dashed border-stone-300 px-3 text-sm text-stone-400 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600 dark:border-stone-700 dark:hover:border-red-900 dark:hover:bg-red-950/40"
+                              >
+                                ✕
+                              </button>
+                            </form>
+                          )}
                         </li>
                       ),
                     )}

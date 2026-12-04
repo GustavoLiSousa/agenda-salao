@@ -351,6 +351,19 @@ export default async function MinhaContaPage({
       {all.length > 0 && upcoming.length === 0 && past.length === 0 && <Notice>Nada por aqui ainda.</Notice>}
 
       <SupportLink unread={(await supportP).unread} />
+      <Link
+        href="/painel"
+        className="flex items-center gap-3 rounded-2xl border border-stone-200 px-4 py-3 text-sm text-stone-600 dark:border-stone-800 dark:text-stone-300"
+      >
+        <span className="text-xl" aria-hidden>
+          🏪
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Trabalha num salão ou estúdio?</span>
+          <span className="block text-xs opacity-80">Cadastre seu espaço ou peça para entrar na equipe</span>
+        </span>
+        <span aria-hidden>›</span>
+      </Link>
     </main>
   );
 }
@@ -427,7 +440,7 @@ function SupportLink({ unread }: { unread: number }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{unread ? "O suporte respondeu você" : "Precisa de ajuda ou tem uma ideia?"}</span>
-        <span className="block text-xs opacity-80">Fale com o suporte do Agenda Salão</span>
+        <span className="block text-xs opacity-80">Fale com o suporte da Agenda Inteligente</span>
       </span>
       <span aria-hidden>›</span>
     </Link>

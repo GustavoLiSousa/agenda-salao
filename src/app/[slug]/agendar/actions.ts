@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { claimTokens, rememberBookingToken } from "@/lib/client-area";
+import { bookingContact, claimTokens, rememberBookingToken } from "@/lib/client-area";
 import { captchaOk } from "@/lib/captcha";
 import { accountPhone, cleanPhone, isValidPhone } from "@/lib/phone";
 import { deliverAll } from "@/lib/automations";
@@ -46,12 +46,13 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
     return { error: "Não conseguimos confirmar que você não é um robô. Tente de novo." };
   }
 
+  const contact = bookingContact(user, formData);
   const { data, error } = await supabase.rpc("book_as_guest", {
     p_professional: String(formData.get("professional_id")),
     p_service: String(formData.get("service_id")),
     p_starts_at: startsAt,
-    p_name: String(formData.get("name") ?? ""),
-    p_phone: String(formData.get("phone") ?? ""),
+    p_name: contact.name,
+    p_phone: contact.phone,
   });
   if (error) return { error: cleanError(error.message) };
   after(deliverAll); // avisa o profissional no celular
@@ -82,24 +83,28 @@ export async function bookComboAction(_: BookState, formData: FormData): Promise
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/agendar`)}`);
+  }
+  const contact = bookingContact(user, formData);
   const { data, error } = await supabase.rpc("book_combo_as_guest", {
     p_items: items.slice(0, 4).map((i) => ({
       professional_id: String(i.professional_id),
       service_id: String(i.service_id),
       starts_at: String(i.starts_at),
     })),
-    p_name: String(formData.get("name") ?? ""),
-    p_phone: String(formData.get("phone") ?? ""),
+    p_name: contact.name,
+    p_phone: contact.phone,
   });
   if (error) return { error: cleanError(error.message) };
   const tokens = ((data ?? []) as string[]).map(String);
   if (!tokens.length) return { error: "Não foi possível marcar. Tente de novo." };
   after(deliverAll); // avisa o profissional no celular
   await rememberBookingToken(tokens);
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (user) {
+  {
     await claimTokens(supabase, tokens);
     // conta ainda sem WhatsApp: fica com o número usado neste agendamento
     const phone = cleanPhone(formData.get("phone"));
@@ -118,13 +123,17 @@ export async function joinWaitlistAction(_: WaitlistState, formData: FormData): 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Escolha o dia." };
   const supabase = await createClient();
   const professional = String(formData.get("professional_id") ?? "");
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const contact = bookingContact(user, formData);
   const { data, error } = await supabase.rpc("join_waitlist", {
     p_salon: String(formData.get("salon_id")),
     p_service: String(formData.get("service_id")),
     p_professional: formData.get("any_professional") === "on" || !professional ? null : professional,
     p_day: day,
-    p_name: String(formData.get("name") ?? ""),
-    p_phone: String(formData.get("phone") ?? ""),
+    p_name: contact.name,
+    p_phone: contact.phone,
   });
   if (error) {
     if (error.code === "PGRST202") return { error: "A lista de espera ainda não está ativa neste salão." };

@@ -9,10 +9,10 @@ import { addDays, dayKey, formatTime, shortDay, todayIn } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import type { ClientPackage, SalonPackage } from "@/lib/packages";
 import { PREFS_COLUMNS, PrefsBadges, PrefsFields, type ClientPrefs } from "@/lib/preferences";
-import { saveClient, saveClientPrefs, setReturnDays } from "../actions";
+import { deleteClient, saveClient, saveClientPrefs, setReturnDays } from "../actions";
 import { PackagesCard } from "./packages-card";
 
-export const metadata = { title: "Cliente | Agenda Salão" };
+export const metadata = { title: "Cliente | Agenda Inteligente" };
 
 const STATUS: Record<AppointmentStatus, { label: string; cls: string }> = {
   confirmed: { label: "Marcado", cls: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300" },
@@ -62,6 +62,7 @@ export default async function ClientePage({
   const { supabase, membership } = await requireSalon();
   const salon = membership.salon;
   const tz = salon.timezone;
+  const canEdit = can(membership, "clientes_editar");
 
   const [{ data: c }, { data: hist }, { data: owned }, { data: offers }, { data: prefs }] = await Promise.all([
     supabase.from("client_stats").select("*").eq("client_id", id).eq("salon_id", salon.id).maybeSingle<ClientStats>(),
@@ -307,14 +308,30 @@ export default async function ClientePage({
           <form action={saveClient} className="grid gap-3 sm:grid-cols-2">
             <input type="hidden" name="id" value={c.client_id} />
             <input type="hidden" name="return_every_days" value={fixed ?? ""} />
-            <Field label="Nome" name="name" defaultValue={c.name ?? ""} />
-            <Field label="Aniversário" name="birthday" type="date" defaultValue={c.birthday ?? ""} />
+            {canEdit ? (
+              <>
+                <Field label="Nome" name="name" defaultValue={c.name ?? ""} required />
+                <Field
+                  label="WhatsApp"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  defaultValue={c.phone.replace(/^55/, "")}
+                  hint="Com DDD. Ex.: 11 99999-9999"
+                />
+                <Field label="Aniversário" name="birthday" type="date" defaultValue={c.birthday ?? ""} />
+              </>
+            ) : (
+              <p className="text-sm text-stone-500 sm:col-span-2">
+                Nome, WhatsApp e aniversário só podem ser alterados pelo dono do salão (ou por quem ele liberar).
+              </p>
+            )}
             <div className="sm:col-span-2">
               <Field
                 label="Observações"
                 name="notes"
                 defaultValue={c.notes ?? ""}
-                placeholder="Prefere máquina 2, alergia..."
+                placeholder="Prefere esmalte claro, cabelo fino..."
               />
             </div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -327,6 +344,25 @@ export default async function ClientePage({
               Aceita receber mensagens e promoções
             </label>
             <Button className="sm:col-span-2 sm:justify-self-start">Salvar dados</Button>
+          </form>
+        </Card>
+      )}
+      {tab === "dados" && canEdit && (
+        <Card className="flex flex-col gap-3 border-red-200 dark:border-red-900">
+          <h2 className="font-display text-lg font-semibold text-red-700 dark:text-red-300">Excluir cliente</h2>
+          <p className="text-sm text-stone-500">
+            Apaga o cadastro e todo o histórico deste cliente aqui no salão (agendamentos, avaliações e pacotes). Não dá para
+            desfazer. Se ele tiver conta no app, a conta continua existindo.
+          </p>
+          <form action={deleteClient} className="flex flex-col gap-3">
+            <input type="hidden" name="id" value={c.client_id} />
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="confirm" required className="h-4 w-4 accent-red-600" />
+              Entendi, quero excluir {c.name ?? "este cliente"}
+            </label>
+            <button className="self-start rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-red-700 active:scale-[0.98]">
+              Excluir cliente
+            </button>
           </form>
         </Card>
       )}

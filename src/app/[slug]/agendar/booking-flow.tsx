@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Field, Notice } from "@/components/ui";
+import { Button, Notice } from "@/components/ui";
 import { Captcha } from "@/components/captcha";
+import { ContactFields } from "@/components/contact-fields";
 import { PrepNotes } from "@/components/prep-notes";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +30,8 @@ type Props = {
   rescheduleToken: string | null;
   initialName?: string;
   initialPhone?: string;
+  /** WhatsApp da conta logada: é sempre ele que vai no agendamento. */
+  accountPhone?: string;
   initialCombo?: boolean;
   /** dia vindo do link "abriu vaga" (AAAA-MM-DD) */
   initialDay?: string | null;
@@ -36,7 +39,6 @@ type Props = {
 };
 
 const DAYS_AHEAD = 45;
-const STORAGE_KEY = "agenda-salao:cliente";
 
 function StepTitle({ n, children }: { n: number; children: React.ReactNode }) {
   return (
@@ -82,6 +84,7 @@ export function BookingFlow(props: Props) {
           links={props.links}
           initialName={props.initialName}
           initialPhone={props.initialPhone}
+          accountPhone={props.accountPhone}
         />
       ) : (
         <SingleFlow {...props} />
@@ -148,14 +151,6 @@ function SingleFlow(props: Props) {
     };
   }, [serviceId, professionalId, tz]);
 
-  // Lembra nome e telefone neste celular
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-      if (saved.name && !props.initialName) setName(saved.name);
-      if (saved.phone && !props.initialPhone) setPhone(saved.phone);
-    } catch {}
-  }, [props.initialName, props.initialPhone]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -337,11 +332,6 @@ function SingleFlow(props: Props) {
           </div>
           <form
             action={action}
-            onSubmit={() => {
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, phone }));
-              } catch {}
-            }}
             className="flex flex-col gap-3"
           >
             <input type="hidden" name="slug" value={salon.slug} />
@@ -353,25 +343,7 @@ function SingleFlow(props: Props) {
               <input type="hidden" name="remarcar" value={rescheduleToken} />
             ) : (
               <>
-                <Field
-                  label="Seu nome"
-                  name="name"
-                  autoComplete="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-                <Field
-                  label="Seu WhatsApp"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  placeholder="11 99999-9999"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                />
+                <ContactFields name={name} setName={setName} phone={phone} setPhone={setPhone} accountPhone={props.accountPhone} />
                 <Captcha resetKey={state} />
               </>
             )}

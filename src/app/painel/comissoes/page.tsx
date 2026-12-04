@@ -7,7 +7,7 @@ import { resolvePeriod, type ReportQuery } from "@/lib/reports";
 import { requirePermission } from "@/lib/session";
 import { PrintButton } from "../relatorios/print-button";
 
-export const metadata = { title: "Comissões | Agenda Salão" };
+export const metadata = { title: "Comissões | Agenda Inteligente" };
 
 export default async function ComissoesPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const q = await searchParams;
@@ -22,6 +22,9 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
   const earned = sum((p) => p.earnedCents);
   const paid = sum((p) => p.paidCents);
   const produced = sum((p) => p.producedCents);
+  const products = sum((p) => p.productSalesCents);
+  // o que sobra para o estabelecimento depois de pagar todas as comissões (serviços + produtos)
+  const salonKeeps = produced + products - earned;
   const noRule = list.filter((p) => !p.rule && p.count > 0);
 
   return (
@@ -48,6 +51,21 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
         />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+            Fica para o estabelecimento
+          </p>
+          <p className="text-sm text-emerald-900/80 dark:text-emerald-200/80">
+            Depois de pagar todas as comissões do período
+            {products ? ` (serviços ${formatPrice(produced)} + produtos ${formatPrice(products)} − comissões ${formatPrice(earned)})` : ` (${formatPrice(produced)} − ${formatPrice(earned)})`}
+          </p>
+        </div>
+        <p className="font-display text-3xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-200">
+          {formatPrice(salonKeeps)}
+        </p>
+      </div>
+
       {owner && noRule.length > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Sem comissão definida: {noRule.map((p) => p.name).join(", ")}. Defina na página de cada profissional, em
@@ -57,13 +75,14 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
 
       <Card className="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="text-left text-xs uppercase tracking-wider text-stone-500">
               <tr className="border-b border-stone-100 dark:border-stone-800">
                 <th className="px-4 py-3 font-medium sm:px-5">Profissional</th>
                 <th className="px-2 py-3 text-right font-medium">Atend.</th>
                 <th className="px-2 py-3 text-right font-medium">Produzido</th>
                 <th className="px-2 py-3 text-right font-medium">Comissão</th>
+                <th className="px-2 py-3 text-right font-medium">Fica p/ salão</th>
                 <th className="px-2 py-3 text-right font-medium">Pago</th>
                 <th className="px-4 py-3 text-right font-medium sm:px-5">A receber</th>
               </tr>
@@ -88,6 +107,9 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
                   <td className="whitespace-nowrap px-2 py-3 text-right font-semibold tabular-nums">
                     {formatPrice(p.earnedCents)}
                   </td>
+                  <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {formatPrice(p.producedCents + p.productSalesCents - p.earnedCents)}
+                  </td>
                   <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums text-stone-500">
                     {formatPrice(p.paidCents)}
                   </td>
@@ -98,7 +120,7 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
               ))}
               {!list.length && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-6 text-center text-stone-500">
+                  <td colSpan={7} className="px-5 py-6 text-center text-stone-500">
                     Nenhum profissional cadastrado.
                   </td>
                 </tr>
@@ -109,7 +131,7 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
       </Card>
       <p className="text-xs text-stone-500 print:hidden">
         Toque no nome para ver o extrato completo, salvar em PDF para o profissional e registrar o pagamento. Sessões de
-        pacote entram pelo preço do serviço. Cada profissional vê o próprio extrato em &quot;Meus números&quot;.
+        pacote entram pelo preço do serviço. Cada profissional vê o próprio extrato em &quot;Resultados&quot;.
       </p>
     </main>
   );

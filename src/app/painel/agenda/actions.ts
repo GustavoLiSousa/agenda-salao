@@ -63,3 +63,39 @@ export async function bookByStaff(_: StaffBookState, formData: FormData): Promis
   revalidatePath("/painel/agenda");
   redirect(`/painel/agenda?data=${String(formData.get("day"))}&ok=1`);
 }
+
+const REMOVED_SLOT_REASON = "Horário removido da agenda";
+
+/** Tira um horário livre do dia (imprevisto). Vira um bloqueio que pode ser desfeito. */
+export async function removeFreeSlot(formData: FormData) {
+  const { supabase, membership } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const pro = String(formData.get("professional_id") ?? "");
+  const day = String(formData.get("day") ?? "");
+  const start = String(formData.get("start") ?? "");
+  const end = String(formData.get("end") ?? "");
+  if (membership.role !== "owner" && membership.professional_id !== pro)
+    back(returnTo, "erro=" + encodeURIComponent("Você só pode mexer na sua própria agenda."));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || end <= start)
+    back(returnTo, "erro=" + encodeURIComponent("Horário inválido."));
+  const tz = membership.salon.timezone;
+  const { error } = await supabase.from("time_blocks").insert({
+    professional_id: pro,
+    starts_at: zonedToDate(day, start, tz).toISOString(),
+    ends_at: zonedToDate(day, end, tz).toISOString(),
+    reason: REMOVED_SLOT_REASON,
+  });
+  if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/painel/agenda");
+  back(returnTo, "ok=removido");
+}
+
+/** Desfaz um bloqueio/horário removido (o horário volta a ficar livre). */
+export async function restoreBlock(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const { error } = await supabase.from("time_blocks").delete().eq("id", String(formData.get("block_id") ?? ""));
+  if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/painel/agenda");
+  back(returnTo, "ok=liberado");
+}

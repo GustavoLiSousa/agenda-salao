@@ -2,7 +2,7 @@
 // (definido no layout do salão), que substitui este nas páginas do salão.
 export function GET() {
   const manifest = {
-    name: "Agenda Salão",
+    name: "Agenda Inteligente",
     short_name: "Agenda",
     description: "Painel do salão: agenda, clientes e serviços.",
     start_url: "/painel",

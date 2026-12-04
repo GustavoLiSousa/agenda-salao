@@ -75,6 +75,22 @@ h1, h2, h3 {
   color: transparent;
   animation: shine 6s linear infinite;
 }
+/* Avisos: entrada suave e brilho leve só nos que pedem atenção */
+@keyframes notif-pop {
+  0% { opacity: 0; transform: translateY(8px) scale(.98); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes star-pulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.18) rotate(-8deg); }
+}
+@keyframes soft-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 70, 239, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 70, 239, .12); }
+}
+.notif-pop { animation: notif-pop .45s cubic-bezier(.2,.7,.2,1) both; }
+.star-pulse { display: inline-block; animation: star-pulse 1.6s ease-in-out 3; }
+.soft-glow { animation: soft-glow 2.4s ease-in-out 2; }
 @media (prefers-reduced-motion: reduce) {
-  .aurora-a, .aurora-b, .rise-in, .text-shine { animation: none; }
+  .aurora-a, .aurora-b, .rise-in, .text-shine, .notif-pop, .star-pulse, .soft-glow { animation: none; }
 }

@@ -77,8 +77,33 @@ export function ClientList({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="sticky top-[57px] z-10 -mx-4 flex flex-col gap-2.5 border-b border-stone-200/70 bg-[var(--background)]/95 px-4 py-3 backdrop-blur dark:border-stone-800">
-        <div className="relative">
+      {/* Filtros em blocos (mesmo estilo dos números da tela de Início) */}
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {FILTERS.map((f) => {
+          const n = items.filter(match[f.key]).length;
+          const on = f.key === filter;
+          return (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              aria-pressed={on}
+              className={`flex flex-col items-start rounded-2xl border px-3 py-2.5 text-left transition ${
+                on
+                  ? "border-transparent bg-[linear-gradient(110deg,#c026d3,#f43f5e)] text-white shadow-md"
+                  : "border-stone-200/80 bg-white hover:border-stone-400 dark:border-stone-800 dark:bg-stone-900"
+              }`}
+            >
+              <span className="font-display text-2xl font-semibold leading-none tabular-nums">{n}</span>
+              <span className={`mt-1 text-xs ${on ? "text-white/85" : "text-stone-500"}`}>{f.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Busca e ordem na mesma linha */}
+      <div className="sticky top-[57px] z-10 -mx-4 flex flex-col gap-2 border-b border-stone-200/70 bg-[var(--background)]/95 px-4 py-2.5 backdrop-blur sm:flex-row sm:items-center dark:border-stone-800">
+        <div className="relative flex-1">
           <svg
             viewBox="0 0 24 24"
             className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-stone-400"
@@ -93,53 +118,28 @@ export function ClientList({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome ou telefone"
+            placeholder="Buscar por nome ou WhatsApp"
             className="w-full rounded-xl border border-stone-300 bg-white py-2.5 pr-3 pl-11 text-base shadow-sm outline-none focus:border-stone-900 focus:ring-4 focus:ring-stone-900/5 dark:border-stone-700 dark:bg-stone-900"
           />
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">
-            {FILTERS.map((f) => {
-              const n = items.filter(match[f.key]).length;
-              const on = f.key === filter;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setFilter(f.key)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition ${
-                    on
-                      ? "border-transparent bg-[linear-gradient(110deg,#c026d3,#f43f5e)] text-white shadow-sm"
-                      : "border-stone-300 bg-white text-stone-700 hover:border-stone-400 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
-                  }`}
-                >
-                  {f.label}
-                  <span className={`text-xs ${on ? "opacity-70" : "text-stone-400"}`}>{n}</span>
-                </button>
-              );
-            })}
-          </div>
-          <label className="flex items-center justify-between gap-2 text-xs text-stone-500">
-            <span>
-              {list.length} cliente{list.length === 1 ? "" : "s"} na lista
-            </span>
-            <span className="flex items-center gap-2">
-              Ordenar por
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
-              >
-                {Object.entries(SORTS)
-                  .filter(([k]) => showMoney || k !== "gasto")
-                  .map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-              </select>
-            </span>
-          </label>
+        <div className="flex items-center justify-between gap-2 text-xs text-stone-500 sm:justify-end">
+          <span className="sm:hidden">
+            {list.length} cliente{list.length === 1 ? "" : "s"}
+          </span>
+          <select
+            aria-label="Ordenar por"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+          >
+            {Object.entries(SORTS)
+              .filter(([k]) => showMoney || k !== "gasto")
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  Ordenar: {v}
+                </option>
+              ))}
+          </select>
         </div>
       </div>
 

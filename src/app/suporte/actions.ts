@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { deliverAdminAlerts } from "@/lib/admin-alert";
 import { supportError } from "@/lib/support";
 import { requireSupportUser } from "./session";
 
@@ -31,6 +33,7 @@ export async function openTicket(_: SupportState, fd: FormData): Promise<Support
   });
   if (error || !data) return { error: supportError(error?.message ?? "Não consegui enviar. Tente de novo.") };
   revalidatePath("/suporte");
+  after(deliverAdminAlerts);
   redirect(`/suporte/${data}?enviado=1`);
 }
 

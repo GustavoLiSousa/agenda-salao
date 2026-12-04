@@ -5,10 +5,10 @@ import { safeNext } from "@/lib/client-area";
 import { ClientLogin } from "@/app/minha-conta/entrar/client-login";
 import { BrandMark } from "@/components/brand-mark";
 import { getSalonBrand } from "@/lib/brand";
-import { AuthForm } from "./auth-form";
+import { homeFor } from "@/lib/landing";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Entrar | Agenda Salão" };
+export const metadata = { title: "Entrar | Agenda Inteligente" };
 export const viewport = { themeColor: "#0b0618" };
 
 export default async function EntrarPage({
@@ -16,19 +16,24 @@ export default async function EntrarPage({
 }: {
   searchParams: Promise<{ erro?: string; confirmado?: string; aba?: string; next?: string }>;
 }) {
-  const { erro, confirmado, aba, next: rawNext } = await searchParams;
-  const cliente = aba === "cliente";
-  const next = safeNext(rawNext);
-  const salonSlug = cliente ? new URL(next, "http://x").searchParams.get("salao") : null;
-  const tab = (a: "cliente" | "gestao") =>
-    a === "cliente" ? `/entrar?aba=cliente${rawNext ? `&next=${encodeURIComponent(next)}` : ""}` : "/entrar?aba=gestao";
+  // Login único: o mesmo e-mail e senha para cliente, profissional, dono e administrador.
+  // O sistema reconhece o papel da conta e leva cada um para a sua área.
+  const { erro, confirmado, next: rawNext } = await searchParams;
+  const next = safeNext(rawNext, "");
+  const nextUrl = new URL(next || "/", "http://x");
+  const fromPath = nextUrl.pathname.split("/")[1] ?? "";
+  const salonSlug =
+    nextUrl.searchParams.get("salao") ??
+    (/^[a-z0-9-]{3,60}$/.test(fromPath) && !["minha-conta", "painel", "admin", "suporte", "planos"].includes(fromPath)
+      ? fromPath
+      : null);
 
   // Marca própria: o cliente que veio de um salão Premium vê o logo e o nome do salão
   let salonBrand: { name: string; logo_url: string | null } | null = null;
   if (isSupabaseConfigured()) {
     const supabase = await createClient();
     const { data } = await supabase.auth.getUser();
-    if (data.user) redirect(cliente ? next : "/painel");
+    if (data.user) redirect(next || (await homeFor(supabase, data.user)));
     if (salonSlug && /^[a-z0-9-]{3,60}$/.test(salonSlug)) {
       const { data: s } = await supabase
         .from("salons")
@@ -67,53 +72,27 @@ export default async function EntrarPage({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={salonBrand.logo_url} alt={salonBrand.name} className="h-16 w-16 rounded-2xl object-cover" />
               ) : (
-                <BrandMark className="h-16 w-16" title="Agenda Salão" tone="vivid" />
+                <BrandMark className="h-16 w-16" title="Agenda Inteligente" tone="vivid" />
               )}
             </span>
           </span>
-          {cliente ? (
-            <>
-              <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.34em] text-fuchsia-200/80">
-                {salonBrand?.name ?? "Agenda Salão"}
-              </p>
-              <h1 className="text-shine mt-2 font-display text-5xl font-semibold tracking-tight">Meus horários</h1>
-            </>
-          ) : (
-            <>
-              <h1 className="text-shine mt-7 font-display text-5xl font-semibold tracking-tight">Agenda Salão</h1>
-              <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-fuchsia-200/85">
-                Gestão para seu salão / Estúdio
-              </p>
-            </>
-          )}
+          <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.34em] text-fuchsia-200/80">
+            {salonBrand?.name ?? "Bem-vindo"}
+          </p>
+          <h1 className="text-shine mt-2 font-display text-5xl font-semibold tracking-tight">
+            {salonBrand ? "Entrar" : "Agenda Inteligente"}
+          </h1>
           <p className="mt-4 text-sm leading-relaxed text-violet-100/70">
-            {cliente ? (
-              <>
-                Veja, remarque ou desmarque seus horários.
-                <br />
-                Para marcar um horário não precisa de conta.
-              </>
-            ) : (
-              <>
-                Para donos e profissionais.
-                <br />
-                Agenda, clientes e equipe na palma da mão.
-              </>
-            )}
+            Salões, estúdios, barbearias e profissionais da beleza.
+            <br />
+            Um só login: cliente, profissional ou dono.
           </p>
           <ul className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-medium">
-            {(cliente
-              ? [
-                  ["📅", "Seus horários"],
-                  ["💈", "Seus salões"],
-                  ["⭐", "Avaliações"],
-                ]
-              : [
-                  ["📅", "Agenda online 24h"],
-                  ["💬", "Lembretes no WhatsApp"],
-                  ["🎁", "Fidelidade e pacotes"],
-                ]
-            ).map(([i, t]) => (
+            {[
+              ["📅", "Agenda 24h"],
+              ["💬", "Lembretes"],
+              ["⭐", "Avaliações"],
+            ].map(([i, t]) => (
               <li
                 key={t}
                 className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-violet-50/90 backdrop-blur"
@@ -125,54 +104,25 @@ export default async function EntrarPage({
           </ul>
         </div>
 
-        <nav className="rise-in mt-8 grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-black/30 p-1 text-sm font-medium backdrop-blur [animation-delay:120ms]">
-          {(["cliente", "gestao"] as const).map((a) => {
-            const active = (a === "cliente") === cliente;
-            return (
-              <Link
-                key={a}
-                href={tab(a)}
-                replace
-                aria-current={active ? "page" : undefined}
-                className={`rounded-xl py-2.5 text-center transition ${
-                  active
-                    ? "bg-[linear-gradient(110deg,#c026d3,#f43f5e_60%,#fb923c)] text-white shadow-lg shadow-fuchsia-900/40"
-                    : "text-violet-200/70 hover:text-white"
-                }`}
-              >
-                {a === "cliente" ? "Sou cliente" : "Gestão do salão"}
-              </Link>
-            );
-          })}
-        </nav>
-
         <div className="rise-in mt-4 rounded-3xl border border-white/15 bg-white/[0.06] p-5 shadow-2xl shadow-fuchsia-950/50 ring-1 ring-inset ring-white/5 backdrop-blur-2xl [animation-delay:220ms]">
           {!isSupabaseConfigured() && (
             <Banner kind="error">O banco de dados ainda não foi configurado (veja o README).</Banner>
           )}
-          {cliente ? (
-            <>
-              {erro && (
-                <div className="mb-4">
-                  <Banner kind="error">{erro === "1" ? "Não foi possível entrar. Tente de novo." : erro}</Banner>
-                </div>
-              )}
-              <ClientLogin next={next} />
-            </>
-          ) : (
-            <>
-              {confirmado && !erro && (
-                <Banner kind="success">E-mail confirmado! Agora é só entrar com seu e-mail e senha.</Banner>
-              )}
-              {erro && (
-                <Banner kind="error">
-                  Não foi possível confirmar o seu e-mail. Tente entrar ou peça um novo link.
-                </Banner>
-              )}
-              <AuthForm />
-            </>
+          {confirmado && !erro && (
+            <Banner kind="success">E-mail confirmado! Agora é só entrar com seu e-mail e senha.</Banner>
           )}
+          {erro && (
+            <Banner kind="error">
+              {erro === "1" || erro === "confirmacao" ? "Não foi possível entrar pelo link. Tente de novo ou peça um novo código." : erro}
+            </Banner>
+          )}
+          <ClientLogin next={next} />
         </div>
+        <p className="mt-4 text-center text-xs leading-relaxed text-violet-200/60">
+          Dono de salão, estúdio ou profissional? Entre com a mesma tela.
+          <br />
+          Ainda sem conta: toque em <b>Primeiro acesso</b> e, depois de entrar, cadastre seu espaço.
+        </p>
 
         {salonSlug && (
           <p className="mt-8 text-center text-sm">

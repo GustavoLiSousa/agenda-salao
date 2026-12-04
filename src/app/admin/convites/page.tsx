@@ -5,7 +5,7 @@ import { whatsappLink } from "@/lib/format";
 import { requireAdmin } from "@/lib/session";
 import { createInvite, revokeInvite } from "./actions";
 
-export const metadata = { title: "Convites | Agenda Salão" };
+export const metadata = { title: "Convites | Agenda Inteligente" };
 
 type Invite = {
   code: string;
@@ -42,7 +42,7 @@ export default async function ConvitesPage({
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const message = (code: string) =>
-    `Olá! Aqui está o seu convite para cadastrar o seu salão no Agenda Salão.\n\n1. Entre em ${origin}/entrar?aba=gestao e crie sua conta\n2. Toque em "Tenho um convite"\n3. Use o código: ${code}`;
+    `Olá! Aqui está o seu convite para cadastrar o seu salão na Agenda Inteligente.\n\n1. Entre em ${origin}/entrar e crie sua conta\n2. Toque em "Tenho um convite"\n3. Use o código: ${code}`;
   const now = new Date().toISOString();
   const status = (i: Invite) =>
     i.used_at
@@ -78,7 +78,7 @@ export default async function ConvitesPage({
       <Card>
         <h2 className="mb-3 font-display text-lg font-semibold">Gerar novo código</h2>
         <form action={createInvite} className="grid gap-3 sm:grid-cols-[1fr_180px]">
-          <Field label="Para quem (opcional)" name="note" placeholder="Barbearia do João" />
+          <Field label="Para quem (opcional)" name="note" placeholder="Studio Bella Unhas" />
           <Select label="Validade" name="days" defaultValue="30">
             <option value="7">7 dias</option>
             <option value="30">30 dias</option>

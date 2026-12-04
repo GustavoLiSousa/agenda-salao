@@ -17,7 +17,7 @@ import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 
-export const metadata = { title: "Início | Agenda Salão" };
+export const metadata = { title: "Início | Agenda Inteligente" };
 
 type Appt = {
   id: string;
@@ -154,9 +154,17 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const expected = active.filter((r) => r.status !== "no_show").reduce((s, r) => s + r.price_cents, 0);
   const next = day === today ? list.find((r) => r.status === "confirmed" && r.starts_at > nowIso) : undefined;
   // Preferências do próximo cliente (café, conversa, alergias...) para receber bem
-  const { data: nextPrefs } = next?.client_id
-    ? await supabase.from("clients").select(PREFS_COLUMNS).eq("id", next.client_id).maybeSingle<ClientPrefs>()
-    : { data: null };
+  // preferências de todos os clientes do dia (para aparecer no cartão de cada horário)
+  const dayClientIds = [...new Set(list.map((r) => r.client_id).filter((x): x is string => !!x))];
+  const { data: prefRows } = dayClientIds.length
+    ? await supabase
+        .from("clients")
+        .select(`id, ${PREFS_COLUMNS}`)
+        .in("id", dayClientIds)
+        .returns<(ClientPrefs & { id: string })[]>()
+    : { data: [] };
+  const prefsById = new Map((prefRows ?? []).map((p) => [p.id, p]));
+  const nextPrefs = next?.client_id ? (prefsById.get(next.client_id) ?? null) : null;
   const counts: Record<string, number> = {};
   for (const r of nextDays ?? []) {
     const k = dayKey(r.starts_at, tz);
@@ -266,8 +274,6 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
       </section>
       <LowStockNotice membership={membership} />
 
-      <ShareLink slug={salon.slug} salonName={salon.name} />
-      {showAssistant && <AssistantLink slug={salon.slug} salonName={salon.name} />}
 
       {/* Avisos que pedem ação */}
       {isAdmin && (
@@ -378,28 +384,43 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
                     {!onlyMine && (
                       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">{g.name}</p>
                     )}
-                    <ul className="flex flex-col">
-                      {g.items.map((r) => (
-                        <li
-                          key={r.id}
-                          className={`flex items-center gap-3 py-1.5 ${r.status === "cancelled" ? "opacity-45" : ""}`}
-                        >
-                          <span className="w-12 font-mono text-sm tabular-nums">{formatTime(r.starts_at, tz)}</span>
-                          <span
-                            className={`h-2 w-2 shrink-0 rounded-full ${STATUS[r.status].dot}`}
-                            title={STATUS[r.status].label}
-                          />
-                          <span
-                            className={`min-w-0 flex-1 truncate text-sm ${r.status === "cancelled" ? "line-through" : ""}`}
+                    <ul className="flex flex-col gap-2">
+                      {g.items.map((r) => {
+                        const p = r.client_id ? prefsById.get(r.client_id) : null;
+                        const off = r.status === "cancelled";
+                        return (
+                          <li
+                            key={r.id}
+                            className={`flex items-stretch gap-3 rounded-2xl border border-stone-200/80 bg-stone-50/60 p-2.5 dark:border-stone-800 dark:bg-stone-900/60 ${off ? "opacity-45" : ""}`}
                           >
-                            <span className="font-medium">{r.client?.name ?? "Cliente"}</span>
-                            <span className="text-stone-500"> · {r.service?.name}</span>
-                          </span>
-                          {r.status !== "confirmed" && (
-                            <span className="text-xs text-stone-500">{STATUS[r.status].label}</span>
-                          )}
-                        </li>
-                      ))}
+                            <div className="flex w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-white py-1.5 shadow-sm dark:bg-stone-950">
+                              <span className="font-display text-lg font-semibold tabular-nums leading-none">
+                                {formatTime(r.starts_at, tz)}
+                              </span>
+                              <span className="mt-1 text-[10px] text-stone-500 tabular-nums">
+                                até {formatTime(r.ends_at, tz)}
+                              </span>
+                            </div>
+                            <div className="min-w-0 flex-1 py-0.5">
+                              <div className="flex items-center gap-2">
+                                <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS[r.status].dot}`} />
+                                <p className={`truncate font-semibold ${off ? "line-through" : ""}`}>
+                                  {r.client?.name ?? "Cliente"}
+                                </p>
+                                {r.status !== "confirmed" && (
+                                  <span className="ml-auto shrink-0 text-[11px] text-stone-500">{STATUS[r.status].label}</span>
+                                )}
+                              </div>
+                              <p className="truncate text-xs text-stone-500">{r.service?.name}</p>
+                              {p && (
+                                <div className="mt-1.5">
+                                  <PrefsBadges p={p} compact />
+                                </div>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 ))}
@@ -419,6 +440,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
 
         {/* Coluna lateral */}
         <div className="flex flex-col gap-4">
+          <ShareLink slug={salon.slug} salonName={salon.name} />
+          {showAssistant && <AssistantLink slug={salon.slug} salonName={salon.name} />}
           {/* Atendimentos concluídos no mês */}
           <Card className="p-0">
             <div className="border-b border-stone-100 px-4 py-3 dark:border-stone-800">

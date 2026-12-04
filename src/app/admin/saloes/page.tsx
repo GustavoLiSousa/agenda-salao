@@ -5,7 +5,7 @@ import { formatPrice } from "@/lib/format";
 import { CYCLES, paymentSituation } from "@/lib/license";
 import { requireAdmin } from "@/lib/session";
 
-export const metadata = { title: "Salões e licenças | Agenda Salão" };
+export const metadata = { title: "Salões e licenças | Agenda Inteligente" };
 
 const FILTERS = [
   { key: "", label: "Todos" },

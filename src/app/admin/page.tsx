@@ -5,10 +5,30 @@ import { formatPrice } from "@/lib/format";
 import { paymentSituation } from "@/lib/license";
 import { rolesOf, type AdminUser } from "@/lib/roles";
 import { requireAdmin } from "@/lib/session";
+import { supportCounts } from "@/lib/support";
+import { vapidPublicKey } from "@/lib/push";
+import { PushSettings } from "@/components/avisos";
+
+function Urgent({ href, label, value, hint, hot }: { href: string; label: string; value: number | string; hint: string; hot: boolean }) {
+  return (
+    <Link
+      href={href}
+      className={`flex min-w-0 flex-col rounded-2xl border p-4 transition hover:-translate-y-0.5 ${
+        hot
+          ? "border-rose-200 bg-gradient-to-br from-rose-50 to-amber-50 dark:border-rose-900 dark:from-rose-950/60 dark:to-amber-950/40"
+          : "border-stone-200/80 bg-white dark:border-stone-800 dark:bg-stone-900"
+      }`}
+    >
+      <span className="text-xs font-medium uppercase tracking-wider text-stone-500">{label}</span>
+      <span className={`mt-1 font-display text-3xl font-semibold ${hot ? "text-rose-700 dark:text-rose-300" : ""}`}>{value}</span>
+      <span className="mt-0.5 text-xs text-stone-500">{hint} ›</span>
+    </Link>
+  );
+}
 
 export default async function AdminHome() {
   const { supabase } = await requireAdmin();
-  const [salons, users, errors] = await Promise.all([
+  const [salons, users, errors, errorCount, support] = await Promise.all([
     listRpc<AdminSalon>(supabase, "admin_salons"),
     listRpc<AdminUser>(supabase, "admin_users"),
     supabase
@@ -18,7 +38,12 @@ export default async function AdminHome() {
       .order("last_seen", { ascending: false })
       .limit(5)
       .returns<AppError[]>(),
+    supabase.from("app_errors").select("id", { count: "exact", head: true }).is("resolved_at", null),
+    supportCounts(supabase),
   ]);
+  const pushKey = vapidPublicKey();
+  const emailOn = Boolean(process.env.RESEND_API_KEY?.trim() && process.env.ADMIN_ALERT_EMAIL?.trim());
+  const whatsOn = Boolean(process.env.ADMIN_ALERT_WHATSAPP?.trim());
   const failed = salons.error ?? users.error;
   const list = salons.data ?? [];
   const withSit = list.map((s) => ({ s, sit: paymentSituation(s) }));
@@ -33,16 +58,32 @@ export default async function AdminHome() {
 
   return (
     <main className="flex flex-col gap-5">
-      <PageHeader title="Resumo da plataforma" subtitle="Licenças, cadastros e falhas de todos os salões." />
+      <PageHeader
+        title="Resumo da plataforma"
+        subtitle="O que precisa de você agora, e depois os números de todos os salões."
+        actions={
+          <Link
+            href="/admin/relatorio"
+            className="rounded-xl bg-stone-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
+          >
+            Gerar relatório para correção
+          </Link>
+        }
+      />
       {failed && <Notice kind="error">Não consegui carregar os dados: {failed.message}</Notice>}
 
-      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 lg:grid-cols-4">
+      <h2 className="-mb-2 text-sm font-semibold text-stone-500">Precisa de você agora</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Urgent href="/admin/falhas" label="Falhas abertas" value={errorCount.count ?? 0} hint="Ver falhas" hot={(errorCount.count ?? 0) > 0} />
+        <Urgent href="/admin/suporte" label="Chamados esperando" value={support.pendingAdmin} hint="Responder" hot={support.pendingAdmin > 0} />
+        <Urgent href="/admin/saloes" label="Licenças atrasadas" value={late.length} hint="Cobrar" hot={late.length > 0} />
+        <Urgent href="/admin/saloes" label="Vencem em 7 dias" value={soon.length} hint="Avisar" hot={false} />
+      </div>
+
+      <h2 className="-mb-2 text-sm font-semibold text-stone-500">Números da plataforma</h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Salões" value={list.length} hint={`${list.filter((s) => s.status === "ativa").length} com licença ativa`} />
         <Stat label="Recebe por mês" value={formatPrice(monthly)} hint="Licenças ativas" />
-        <Stat label="Atrasados" value={late.length} hint={soon.length ? `${soon.length} vencem em até 7 dias` : "Nenhum vencendo"} />
-        <Stat label="Falhas abertas" value={openErrors.length >= 5 ? "5+" : openErrors.length} hint="Para o suporte" />
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Proprietários" value={count.owner} />
         <Stat label="Profissionais" value={count.professional} />
         <Stat label="Clientes" value={count.client} />
@@ -97,6 +138,21 @@ export default async function AdminHome() {
             ))}
           </ul>
         )}
+      </Card>
+
+      <Card className="flex flex-col gap-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Alertas na hora</h2>
+          <p className="text-sm text-stone-500">
+            Falha nova, chamado ou sugestão chegam para você no mesmo instante, por estes caminhos:
+          </p>
+        </div>
+        <ul className="flex flex-col gap-1.5 text-sm">
+          <li>{pushKey ? "✅" : "⚪"} Celular (aviso do app): {pushKey ? "ative abaixo neste aparelho" : "falta configurar os avisos (VAPID) na Vercel"}</li>
+          <li>{emailOn ? "✅" : "⚪"} E-mail: {emailOn ? "ligado" : "falta RESEND_API_KEY e ADMIN_ALERT_EMAIL na Vercel"}</li>
+          <li>{whatsOn ? "✅" : "⚪"} WhatsApp: {whatsOn ? "ligado (número da plataforma)" : "falta ADMIN_ALERT_WHATSAPP na Vercel"}</li>
+        </ul>
+        {pushKey && <PushSettings publicKey={pushKey} />}
       </Card>
     </main>
   );

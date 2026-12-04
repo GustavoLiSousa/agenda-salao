@@ -8,7 +8,7 @@ import { handleRequest, savePackage, togglePackage } from "./actions";
 import { formatPhone, whatsappLink } from "@/lib/format";
 import { formatLongDate } from "@/lib/time";
 
-export const metadata = { title: "Pacotes | Agenda Salão" };
+export const metadata = { title: "Pacotes | Agenda Inteligente" };
 
 type Svc = { id: string; name: string; price_cents: number };
 
@@ -19,7 +19,7 @@ function PackageForm({ pkg, services }: { pkg?: SalonPackage; services: Svc[] })
       {pkg && <input type="hidden" name="id" value={pkg.id} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Field label="Nome do pacote" name="name" defaultValue={pkg?.name} placeholder="Ex.: 4 cortes do mês" required />
+          <Field label="Nome do pacote" name="name" defaultValue={pkg?.name} placeholder="Ex.: 4 escovas no mês" required />
         </div>
         <Field
           label="Preço do pacote (R$)"

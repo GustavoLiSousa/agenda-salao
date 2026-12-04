@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
 import { afterLoginStep } from "@/lib/phone";
+import { homeFor } from "@/lib/landing";
 
 export type ClientAuthState = { error?: string; sentTo?: string };
 
@@ -14,10 +15,12 @@ function withPhone(user: { user_metadata?: Record<string, unknown> } | null, nex
 }
 
 /** Depois de entrar com código: o cliente cria (ou troca, se esqueceu) a senha. */
-export async function afterCodeLogin(next: string) {
+export async function afterCodeLogin(rawNext: string) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  // Recuperação de senha da gestão: vai direto para "nova senha".
+  // sem destino: cada conta vai para a sua área (login único)
+  const next = rawNext || (await homeFor(supabase, data.user));
+  // Recuperação de senha: vai direto para "nova senha".
   if (next.startsWith("/minha-conta/criar-senha")) return next;
   if (data.user) {
     // Dono ou profissional do salão já tem senha (a mesma do painel): não pede outra.
@@ -54,21 +57,21 @@ async function origin() {
 }
 
 export async function googleSignIn(formData: FormData) {
-  const next = safeNext(String(formData.get("next") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""), "");
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}` },
+    options: { redirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}` },
   });
   if (error || !data.url) {
-    redirect(`/minha-conta/entrar?next=${encodeURIComponent(next)}&erro=${encodeURIComponent(translate(error?.message ?? "Não foi possível abrir o Google."))}`);
+    redirect(`/entrar?next=${encodeURIComponent(next)}&erro=${encodeURIComponent(translate(error?.message ?? "Não foi possível abrir o Google."))}`);
   }
   redirect(data.url);
 }
 
 export async function sendCode(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const next = safeNext(String(formData.get("next") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""), "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Digite um e-mail válido." };
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
@@ -76,7 +79,7 @@ export async function sendCode(_: ClientAuthState, formData: FormData): Promise<
     options: {
       // "Esqueci minha senha" da gestão não cria conta nova.
       shouldCreateUser: formData.get("recover") !== "1",
-      emailRedirectTo: `${await origin()}/auth/callback?next=${encodeURIComponent(next)}`,
+      emailRedirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
     },
   });
   if (error) return { error: translate(error.message) };
@@ -86,7 +89,7 @@ export async function sendCode(_: ClientAuthState, formData: FormData): Promise<
 export async function verifyCode(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const token = String(formData.get("code") ?? "").replace(/\D/g, "");
-  const next = safeNext(String(formData.get("next") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""), "");
   if (token.length < 6) return { sentTo: email, error: "Digite o código que chegou no e-mail." };
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
@@ -97,26 +100,26 @@ export async function verifyCode(_: ClientAuthState, formData: FormData): Promis
 export async function passwordSignIn(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const next = safeNext(String(formData.get("next") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""), "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Digite um e-mail válido." };
   if (!password) return { error: "Digite sua senha." };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: translate(error.message) };
-  redirect(withPhone(data.user, next));
+  redirect(withPhone(data.user, next || (await homeFor(supabase, data.user))));
 }
 
 export async function createPassword(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
   const password = String(formData.get("password") ?? "");
   const confirm = String(formData.get("confirm") ?? "");
-  const next = safeNext(String(formData.get("next") ?? ""));
+  const next = safeNext(String(formData.get("next") ?? ""), "");
   if (password.length < 6) return { error: "A senha precisa ter pelo menos 6 letras ou números." };
   if (password !== confirm) return { error: "As duas senhas não são iguais." };
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect(`/minha-conta/entrar?next=${encodeURIComponent(next)}`);
+  if (!data.user) redirect(`/entrar${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   const { error } = await supabase.auth.updateUser({ password, data: { has_password: true } });
   if (error && !/should be different/i.test(error.message)) return { error: translate(error.message) };
   if (error) await supabase.auth.updateUser({ data: { has_password: true } });
-  redirect(withPhone(data.user, next));
+  redirect(withPhone(data.user, next || (await homeFor(supabase, data.user))));
 }

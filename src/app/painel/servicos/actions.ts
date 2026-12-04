@@ -114,3 +114,63 @@ export async function deleteService(formData: FormData) {
   revalidatePath("/painel/servicos");
   redirect("/painel/servicos?ok=excluido");
 }
+
+/** Ordem em que o cliente vê os serviços: grupos (categorias) e serviços dentro de cada grupo. */
+async function loadOrder(supabase: Awaited<ReturnType<typeof requireSalon>>["supabase"], salonId: string) {
+  const { data } = await supabase
+    .from("services")
+    .select("id, category, sort_order, name")
+    .eq("salon_id", salonId)
+    .is("archived_at", null)
+    .order("sort_order")
+    .order("name")
+    .returns<{ id: string; category: string | null; sort_order: number; name: string }[]>();
+  // junta por grupo, mantendo a ordem do primeiro serviço de cada grupo
+  const groups = new Map<string, string[]>();
+  for (const s of data ?? []) {
+    const k = s.category?.trim() || "";
+    groups.set(k, [...(groups.get(k) ?? []), s.id]);
+  }
+  return [...groups.entries()];
+}
+
+async function saveOrder(
+  supabase: Awaited<ReturnType<typeof requireSalon>>["supabase"],
+  groups: [string, string[]][],
+) {
+  const ids = groups.flatMap(([, list]) => list);
+  await Promise.all(ids.map((id, i) => supabase.from("services").update({ sort_order: (i + 1) * 10 }).eq("id", id)));
+}
+
+/** Sobe ou desce um serviço dentro do grupo dele. */
+export async function moveService(formData: FormData) {
+  const { supabase, membership } = await requireSalon();
+  const id = String(formData.get("id"));
+  const dir = formData.get("dir") === "up" ? -1 : 1;
+  const groups = await loadOrder(supabase, membership.salon.id);
+  for (const [, list] of groups) {
+    const i = list.indexOf(id);
+    if (i < 0) continue;
+    const j = i + dir;
+    if (j < 0 || j >= list.length) break;
+    [list[i], list[j]] = [list[j], list[i]];
+    break;
+  }
+  await saveOrder(supabase, groups);
+  revalidatePath("/painel/servicos");
+  revalidatePath(`/${membership.salon.slug}`);
+}
+
+/** Sobe ou desce um grupo (categoria) inteiro. */
+export async function moveCategory(formData: FormData) {
+  const { supabase, membership } = await requireSalon();
+  const cat = String(formData.get("category") ?? "");
+  const dir = formData.get("dir") === "up" ? -1 : 1;
+  const groups = await loadOrder(supabase, membership.salon.id);
+  const i = groups.findIndex(([k]) => k === cat);
+  const j = i + dir;
+  if (i >= 0 && j >= 0 && j < groups.length) [groups[i], groups[j]] = [groups[j], groups[i]];
+  await saveOrder(supabase, groups);
+  revalidatePath("/painel/servicos");
+  revalidatePath(`/${membership.salon.slug}`);
+}

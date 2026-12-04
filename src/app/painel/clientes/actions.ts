@@ -4,31 +4,59 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIntOrNull, parsePriceToCents } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { prefsFromForm } from "@/lib/preferences";
 
 export async function saveClient(formData: FormData) {
-  const { supabase } = await requireSalon();
+  const { supabase, membership } = await requireSalon();
   const id = String(formData.get("id"));
-  const back = (p: string): never => redirect(`/painel/clientes/${id}?${p}`);
+  const back = (p: string): never => redirect(`/painel/clientes/${id}?aba=dados&${p}`);
+  const canEdit = can(membership, "clientes_editar");
 
   const ret = parseIntOrNull(formData.get("return_every_days"));
   if (ret !== null && (ret < 1 || ret > 365))
     back("erro=" + encodeURIComponent("Frequência deve ser entre 1 e 365 dias."));
   const birthday = String(formData.get("birthday") ?? "") || null;
 
-  const { error } = await supabase
-    .from("clients")
-    .update({
-      name: String(formData.get("name") ?? "").trim() || null,
-      birthday,
-      notes: String(formData.get("notes") ?? "").trim() || null,
-      return_every_days: ret,
-      accepts_marketing: formData.get("accepts_marketing") === "on",
-    })
-    .eq("id", id);
-  if (error) back("erro=" + encodeURIComponent(error.message));
+  const row: Record<string, unknown> = {
+    notes: String(formData.get("notes") ?? "").trim() || null,
+    return_every_days: ret,
+    accepts_marketing: formData.get("accepts_marketing") === "on",
+  };
+  // nome, WhatsApp e aniversário: só o dono ou quem tem a permissão "Editar e excluir clientes"
+  if (canEdit) {
+    const name = String(formData.get("name") ?? "").trim();
+    if (name.length < 2) back("erro=" + encodeURIComponent("Informe o nome do cliente."));
+    row.name = name;
+    row.birthday = birthday;
+    if (formData.has("phone")) {
+      let phone = String(formData.get("phone") ?? "").replace(/\D/g, "");
+      if (!phone.startsWith("55")) phone = `55${phone}`;
+      if (!/^55\d{10,11}$/.test(phone)) back("erro=" + encodeURIComponent("WhatsApp inválido. Use DDD + número."));
+      row.phone = phone;
+    }
+  }
+  const { error } = await supabase.from("clients").update(row).eq("id", id).eq("salon_id", membership.salon.id);
+  if (error)
+    back("erro=" + encodeURIComponent(error.code === "23505" ? "Já existe outro cliente com esse WhatsApp." : error.message));
   revalidatePath("/painel/clientes");
   back("ok=1");
+}
+
+/** Exclui o cliente e o histórico dele neste salão (dono ou permissão "clientes_editar"). */
+export async function deleteClient(formData: FormData) {
+  const { supabase, membership } = await requireSalon();
+  const id = String(formData.get("id"));
+  if (!can(membership, "clientes_editar")) redirect(`/painel/clientes/${id}?aba=dados&erro=${encodeURIComponent("Sem permissão para excluir.")}`);
+  if (formData.get("confirm") !== "on")
+    redirect(`/painel/clientes/${id}?aba=dados&erro=${encodeURIComponent("Marque a confirmação para excluir.")}`);
+  const { error } = await supabase.rpc("delete_client", { p_client: id });
+  if (error) {
+    const msg = error.code === "PGRST202" ? "A exclusão ainda não foi ativada no banco (falta rodar o SQL)." : error.message;
+    redirect(`/painel/clientes/${id}?aba=dados&erro=${encodeURIComponent(msg)}`);
+  }
+  revalidatePath("/painel/clientes");
+  redirect("/painel/clientes?ok=excluido");
 }
 
 /** Cadastro manual (cliente que ainda não agendou pelo link). */

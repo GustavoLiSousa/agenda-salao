@@ -20,7 +20,7 @@ export default async function SuportePage() {
     <main className="flex flex-col gap-5">
       <PageHeader
         title="Suporte e ideias"
-        subtitle="Relate um problema para o suporte do Agenda Salão ou mande uma ideia para melhorar o sistema. A resposta aparece aqui."
+        subtitle="Relate um problema para o suporte da Agenda Inteligente ou mande uma ideia para melhorar o sistema. A resposta aparece aqui."
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <Card className="flex flex-col gap-2">

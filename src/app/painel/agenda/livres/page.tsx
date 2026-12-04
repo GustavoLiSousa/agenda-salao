@@ -9,7 +9,7 @@ import { can } from "@/lib/permissions";
 import { addDays, isValidDay, shortDay, todayIn } from "@/lib/time";
 import { ShareArt } from "./share-art";
 
-export const metadata = { title: "Horários livres | Agenda Salão" };
+export const metadata = { title: "Horários livres | Agenda Inteligente" };
 
 export default async function LivresPage({
   searchParams,

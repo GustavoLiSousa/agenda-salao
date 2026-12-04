@@ -2,19 +2,11 @@ import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { requireOwner } from "@/lib/session";
+import { describe, type AuditLog, type NameMaps } from "@/lib/audit-text";
 
-export const metadata = { title: "Auditoria | Agenda Salão" };
+export const metadata = { title: "Auditoria | Agenda Inteligente" };
 
-type Log = {
-  id: number;
-  actor_label: string;
-  actor_kind: "dono" | "equipe" | "cliente" | "sistema";
-  action: "criou" | "alterou" | "apagou";
-  entity: string;
-  entity_id: string | null;
-  details: { antes?: Record<string, unknown>; depois?: Record<string, unknown> };
-  created_at: string;
-};
+type Log = AuditLog;
 
 const ENTITY: Record<string, string> = {
   appointments: "Agendamento",
@@ -26,7 +18,8 @@ const ENTITY: Record<string, string> = {
   time_blocks: "Folga / bloqueio",
   packages: "Pacote",
   package_items: "Item do pacote",
-  client_packages: "Pacote do cliente",
+  client_packages: "Pacote vendido",
+  client_package_items: "Saldo de pacote",
   package_uses: "Uso de pacote",
   package_requests: "Pedido de pacote",
   reviews: "Avaliação",
@@ -42,49 +35,6 @@ const ENTITY: Record<string, string> = {
   stock_movements: "Movimentação de estoque",
 };
 
-const FIELD: Record<string, string> = {
-  status: "situação",
-  starts_at: "início",
-  ends_at: "fim",
-  price_cents: "preço",
-  name: "nome",
-  phone: "telefone",
-  notes: "observações",
-  active: "ativo",
-  duration_min: "duração",
-  permissions: "permissões",
-  role: "função",
-  reason: "motivo",
-  reply: "resposta",
-  hidden: "oculta",
-  archived_at: "arquivado",
-  cancelled_at: "desmarcado em",
-  cancel_reason: "motivo do cancelamento",
-  professional_id: "profissional",
-  service_id: "serviço",
-  used: "usadas",
-  quantity: "quantidade",
-  return_every_days: "retorno (dias)",
-  birthday: "aniversário",
-  whatsapp: "WhatsApp",
-  address: "endereço",
-  logo_url: "logo",
-  cover_url: "capa",
-  description: "descrição",
-  category: "categoria",
-};
-
-const STATUS: Record<string, string> = {
-  confirmed: "confirmado",
-  completed: "atendido",
-  cancelled: "desmarcado",
-  no_show: "faltou",
-  pending: "pendente",
-  approved: "aprovado",
-  declined: "recusado",
-  active: "ativo",
-};
-
 const KIND: Record<Log["actor_kind"], { label: string; cls: string }> = {
   dono: { label: "Dono", cls: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-200" },
   equipe: { label: "Equipe", cls: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" },
@@ -92,40 +42,11 @@ const KIND: Record<Log["actor_kind"], { label: string; cls: string }> = {
   sistema: { label: "Link / sistema", cls: "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300" },
 };
 
-const ACTION_CLS: Record<Log["action"], string> = {
-  criou: "text-emerald-700 dark:text-emerald-400",
-  alterou: "text-amber-700 dark:text-amber-400",
-  apagou: "text-red-600 dark:text-red-400",
+const DOT: Record<Log["action"], string> = {
+  criou: "bg-emerald-500",
+  alterou: "bg-amber-500",
+  apagou: "bg-red-500",
 };
-
-const HIDDEN = new Set(["id", "salon_id", "created_at", "client_id", "user_id", "package_id", "client_package_id"]);
-
-function show(key: string, v: unknown, tz: string): string {
-  if (v === null || v === undefined || v === "") return "vazio";
-  if (key === "status" && typeof v === "string") return STATUS[v] ?? v;
-  if (key.endsWith("_cents") && typeof v === "number") return `R$ ${(v / 100).toFixed(2).replace(".", ",")}`;
-  if (typeof v === "boolean") return v ? "sim" : "não";
-  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v))
-    return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: tz }).format(
-      new Date(v),
-    );
-  if (Array.isArray(v)) return v.join(", ") || "nenhuma";
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v).slice(0, 80);
-}
-
-function summary(l: Log, tz: string) {
-  const d = l.details;
-  if (l.action === "alterou" && d.antes && d.depois) {
-    return Object.keys(d.depois)
-      .filter((k) => !HIDDEN.has(k))
-      .map((k) => `${FIELD[k] ?? k}: ${show(k, d.antes![k], tz)} → ${show(k, d.depois![k], tz)}`);
-  }
-  const row = d.depois ?? d.antes ?? {};
-  return ["name", "starts_at", "status", "price_cents", "reason", "comment", "salon_rating", "role"]
-    .filter((k) => k in row && row[k] !== null)
-    .map((k) => `${FIELD[k] ?? k}: ${show(k, row[k], tz)}`);
-}
 
 const PERIODS = { "1": "Hoje", "7": "7 dias", "30": "30 dias", "90": "90 dias" } as const;
 
@@ -154,6 +75,56 @@ export default async function AuditoriaPage({
   if (q.quem && q.quem in KIND) query = query.eq("actor_kind", q.quem);
   if (q.o_que && q.o_que in ENTITY) query = query.eq("entity", q.o_que);
   const { data, count } = await query.returns<Log[]>();
+
+  // registros antigos não guardaram os nomes: busca agora pelo id
+  const ids = (k: string) => [
+    ...new Set(
+      (data ?? [])
+        .map((l) => (l.details.depois ?? l.details.antes ?? {})[k])
+        .filter((v): v is string => typeof v === "string"),
+    ),
+  ];
+  const own = (entity: string) => [
+    ...new Set((data ?? []).filter((l) => l.entity === entity && l.entity_id).map((l) => l.entity_id as string)),
+  ];
+  const pick = async <T,>(table: string, cols: string, list: string[]) =>
+    list.length ? ((await supabase.from(table).select(cols).in("id", list.slice(0, 200))).data ?? []) as T[] : [];
+  const [cl, sv, pr, pk, cp, pd, ap] = await Promise.all([
+    pick<{ id: string; name: string | null; phone: string }>("clients", "id, name, phone", [
+      ...ids("client_id"),
+      ...own("clients"),
+    ]),
+    pick<{ id: string; name: string }>("services", "id, name", ids("service_id")),
+    pick<{ id: string; name: string }>("professionals", "id, name", ids("professional_id")),
+    pick<{ id: string; name: string }>("packages", "id, name", ids("package_id")),
+    pick<{ id: string; name: string; client: { name: string | null } | null }>(
+      "client_packages",
+      "id, name, client:clients(name)",
+      [...ids("client_package_id"), ...own("client_packages")],
+    ),
+    pick<{ id: string; name: string }>("products", "id, name", ids("product_id")),
+    pick<{
+      id: string;
+      starts_at: string;
+      client: { name: string | null } | null;
+      service: { name: string } | null;
+      professional: { name: string } | null;
+    }>("appointments", "id, starts_at, client:clients(name), service:services(name), professional:professionals(name)", own("appointments")),
+  ]);
+  const maps: NameMaps = {
+    clients: new Map(cl.map((c) => [c.id, c.name || c.phone])),
+    services: new Map(sv.map((x) => [x.id, x.name])),
+    pros: new Map(pr.map((x) => [x.id, x.name])),
+    packages: new Map(pk.map((x) => [x.id, x.name])),
+    clientPackages: new Map(cp.map((x) => [x.id, { name: x.name, client: x.client?.name ?? null }])),
+    products: new Map(pd.map((x) => [x.id, x.name])),
+    appts: new Map(
+      ap.map((x) => [
+        x.id,
+        { client: x.client?.name ?? null, service: x.service?.name ?? null, pro: x.professional?.name ?? null, starts_at: x.starts_at },
+      ]),
+    ),
+  };
 
   const href = (p: Record<string, string | undefined>) => {
     const s = new URLSearchParams();
@@ -229,25 +200,29 @@ export default async function AuditoriaPage({
         ) : (
           <ul className="divide-y divide-stone-100 dark:divide-stone-800">
             {(data ?? []).map((l) => {
-              const lines = summary(l, tz);
+              const d = describe(l, tz, maps);
+              if (!d) return null;
+              const { text, extra } = d;
               return (
-                <li key={l.id} className="flex flex-col gap-1 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="text-xs tabular-nums text-stone-500">{fmt(l.created_at)}</span>
-                    <Badge className={KIND[l.actor_kind].cls}>{KIND[l.actor_kind].label}</Badge>
-                    <span className="font-medium">{l.actor_label}</span>
-                    <span className={`font-semibold ${ACTION_CLS[l.action]}`}>{l.action}</span>
-                    <span>{ENTITY[l.entity] ?? l.entity}</span>
+                <li key={l.id} className="flex gap-3 px-4 py-3">
+                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[l.action]}`} aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm">{text}</p>
+                    {extra.length > 0 && (
+                      <ul className="mt-0.5 text-xs text-stone-600 dark:text-stone-400">
+                        {extra.slice(0, 6).map((t) => (
+                          <li key={t} className="break-words">
+                            • {t}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                      <span className="tabular-nums">{fmt(l.created_at)}</span>
+                      <Badge className={KIND[l.actor_kind].cls}>{KIND[l.actor_kind].label}</Badge>
+                      <span>{ENTITY[l.entity] ?? l.entity}</span>
+                    </div>
                   </div>
-                  {lines.length > 0 && (
-                    <ul className="text-xs text-stone-600 dark:text-stone-400">
-                      {lines.slice(0, 6).map((t) => (
-                        <li key={t} className="truncate">
-                          • {t}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                 </li>
               );
             })}

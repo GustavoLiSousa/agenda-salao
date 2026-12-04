@@ -7,7 +7,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: "Planos | Agenda Salão",
+  title: "Planos | Agenda Inteligente",
   description: "Agenda online, app com a cara do seu salão, comissões, estoque e fim das faltas. Escolha o seu plano.",
 };
 export const viewport = { themeColor: "#0b0618" };
@@ -24,7 +24,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
   const sales = process.env.NEXT_PUBLIC_SALES_WHATSAPP;
   const contact = (p: Plan) =>
     sales
-      ? whatsappLink(sales, `Olá! Tenho interesse no plano ${p.name} do Agenda Salão${yearly ? " (anual)" : ""}.`)
+      ? whatsappLink(sales, `Olá! Tenho interesse no plano ${p.name} da Agenda Inteligente${yearly ? " (anual)" : ""}.`)
       : "/entrar?aba=gestao";
   const maxFree = Math.max(0, ...plans.map(yearlyFreeMonths));
 
@@ -38,7 +38,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Link href="/" className="flex items-center gap-2">
           <BrandMark className="h-9 w-9" tone="vivid" />
-          <span className="font-display text-lg font-semibold">Agenda Salão</span>
+          <span className="font-display text-lg font-semibold">Agenda Inteligente</span>
         </Link>
         <Link href="/entrar?aba=gestao" className="text-sm text-violet-100/80 hover:text-white">
           Já sou cliente ›

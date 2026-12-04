@@ -7,7 +7,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: "Agenda Salão",
+  title: "Agenda Inteligente",
   description: "Agendamento online para salões, barbearias, manicures e sobrancelhas.",
   manifest: "/manifest.webmanifest",
 };

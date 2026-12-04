@@ -6,7 +6,7 @@ import { supportCounts } from "@/lib/support";
 import { AdminNav } from "./nav";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Administração | Agenda Salão" };
+export const metadata = { title: "Administração | Agenda Inteligente" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { supabase, membership } = await requireAdmin();
@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <BrandMark className="h-8 w-8" />
             </span>
             <span className="min-w-0">
-              <span className="block font-display text-lg font-semibold leading-tight">Agenda Salão</span>
+              <span className="block font-display text-lg font-semibold leading-tight">Agenda Inteligente</span>
               <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-fuchsia-700 dark:text-fuchsia-300">
                 Administração
               </span>

@@ -1,4 +1,4 @@
-/** Licença do salão no Agenda Salão (o que o salão paga pelo programa). */
+/** Licença do salão na Agenda Inteligente (o que o salão paga pelo programa). */
 
 export const LICENSE_STATUS = {
   teste: "Em teste",
@@ -46,13 +46,13 @@ export function paymentSituation(l: { status: string | null; next_due: string | 
 export function licenseAlert(l: { status: string; next_due: string | null } | null, today = todayBR()) {
   if (!l || l.status === "cancelada") return null;
   if (l.status === "suspensa")
-    return { kind: "error", text: "A licença do Agenda Salão deste salão está suspensa. Fale com o suporte para regularizar." } as const;
+    return { kind: "error", text: "A licença da Agenda Inteligente deste salão está suspensa. Fale com o suporte para regularizar." } as const;
   if (!l.next_due) return null;
   const d = daysUntil(l.next_due, today);
   const when = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(
     new Date(`${l.next_due}T12:00:00Z`),
   );
-  const what = l.status === "teste" ? "O período de teste do Agenda Salão" : "A licença do Agenda Salão";
+  const what = l.status === "teste" ? "O período de teste da Agenda Inteligente" : "A licença da Agenda Inteligente";
   if (d < 0) return { kind: "error", text: `${what} venceu em ${when}. Fale com o suporte para continuar usando sem interrupção.` } as const;
   if (d <= 5) return { kind: "warn", text: `${what} vence ${d === 0 ? "hoje" : `em ${d} dia${d === 1 ? "" : "s"} (${when})`}.` } as const;
   return null;

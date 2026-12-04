@@ -6,14 +6,14 @@ import { requireSalon } from "@/lib/session";
 import { createClientManual } from "./actions";
 import { ClientList } from "./client-list";
 
-export const metadata = { title: "Clientes | Agenda Salão" };
+export const metadata = { title: "Clientes | Agenda Inteligente" };
 
 const FILTER_KEYS = ["todos", "voltar", "agendados", "aniversario", "novos"] as const;
 
 export default async function ClientesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string; novo?: string; erro?: string }>;
+  searchParams: Promise<{ filtro?: string; novo?: string; erro?: string; ok?: string }>;
 }) {
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
@@ -45,6 +45,7 @@ export default async function ClientesPage({
         title="Clientes"
         subtitle={`${all.length} cadastrado${all.length === 1 ? "" : "s"}${late ? ` · ${late} na hora de voltar` : ""}`}
       />
+      {q.ok === "excluido" && <Notice kind="success">Cliente excluído.</Notice>}
 
       <details
         open={!!q.novo}

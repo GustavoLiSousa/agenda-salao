@@ -47,7 +47,7 @@ export default async function AdminSalao({
   if (!s) notFound();
   const sit = paymentSituation(s);
   const price = s.price_cents != null ? (s.price_cents / 100).toFixed(2).replace(".", ",") : "";
-  const charge = `Olá! Passando para lembrar da licença do Agenda Salão do ${s.name}${
+  const charge = `Olá! Passando para lembrar da licença da Agenda Inteligente do ${s.name}${
     s.price_cents ? ` (${formatPrice(s.price_cents)})` : ""
   }, com vencimento em ${fmtDate(s.next_due)}. Qualquer dúvida, estou à disposição!`;
 
@@ -130,9 +130,32 @@ export default async function AdminSalao({
                 </option>
               ))}
             </Select>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="use_plan_price" /> Trocar o valor da licença pelo preço do plano
-            </label>
+            {(() => {
+              // valor que o salão paga hoje x preço de tabela do plano escolhido
+              const p = (plans ?? []).find((x) => x.key === s.plan_key) ?? null;
+              const cycle = s.cycle ?? "mensal";
+              const months = cycle === "anual" ? 12 : cycle === "semestral" ? 6 : cycle === "trimestral" ? 3 : 1;
+              const table = p ? (cycle === "anual" && p.price_year_cents ? p.price_year_cents : p.price_month_cents * months) : null;
+              return (
+                <label className="flex items-start gap-2 rounded-xl border border-stone-200 p-3 text-sm dark:border-stone-800">
+                  <input type="checkbox" name="use_plan_price" defaultChecked={s.price_cents == null} className="mt-0.5" />
+                  <span>
+                    <b>Cobrar o preço de tabela do plano</b>
+                    {table != null && (
+                      <>
+                        {" "}
+                        ({formatPrice(table)} por ciclo {cycle})
+                      </>
+                    )}
+                    <span className="block text-xs text-stone-500">
+                      Hoje este salão paga {s.price_cents != null ? formatPrice(s.price_cents) : "um valor ainda não definido"}.
+                      Marque para trocar pelo preço da tabela. Deixe desmarcado para manter um valor combinado (com desconto,
+                      por exemplo).
+                    </span>
+                  </span>
+                </label>
+              );
+            })()}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
                 label="Implantação (R$)"

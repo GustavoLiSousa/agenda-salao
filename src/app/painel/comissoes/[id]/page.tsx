@@ -8,7 +8,7 @@ import { requireSalon } from "@/lib/session";
 import { PrintButton } from "../../relatorios/print-button";
 import { ProHeader, Statement } from "../statement";
 
-export const metadata = { title: "Extrato de comissão | Agenda Salão" };
+export const metadata = { title: "Extrato de comissão | Agenda Inteligente" };
 
 const OK: Record<string, string> = { pago: "Pagamento registrado.", desfeito: "Pagamento desfeito." };
 

@@ -17,6 +17,8 @@ export async function sendClientError(message: string, details: Record<string, u
       p_digest: null,
       p_details: { ...details, userAgent: navigator.userAgent.slice(0, 200) },
     });
+    // falha nova avisa o administrador na hora (e-mail/WhatsApp/celular)
+    fetch("/api/alertas-adm", { method: "POST", keepalive: true }).catch(() => {});
   } catch {
     // sem internet: ignora
   }

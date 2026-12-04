@@ -7,7 +7,7 @@ import { platformConnection } from "@/lib/whatsapp";
 import { removeWhatsApp, runNow, saveAutomations, saveWhatsApp, sendWhatsAppTest } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Automações | Agenda Salão" };
+export const metadata = { title: "Automações | Agenda Inteligente" };
 
 const KIND: Record<string, string> = {
   lembrete_24h: "Lembrete 24h",
@@ -274,7 +274,7 @@ export default async function AutomacoesPage({
             label="Cupom"
             name="return_coupon"
             maxLength={140}
-            placeholder="10% de desconto no corte com o cupom VOLTEI (até 15 dias)"
+            placeholder="10% de desconto na próxima visita com o cupom VOLTEI (até 15 dias)"
             defaultValue={s.return_coupon ?? ""}
             hint="O cliente mostra o cupom no balcão e você dá o desconto na hora."
           />

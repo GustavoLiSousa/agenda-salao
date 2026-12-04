@@ -21,13 +21,13 @@ export function NewSalonForm() {
         placeholder="EX.: K7M2Q9XA"
         autoCapitalize="characters"
         autoComplete="off"
-        hint="Recebeu o código da equipe do Agenda Salão? Digite aqui para liberar o cadastro do seu salão."
+        hint="Recebeu o código da equipe da Agenda Inteligente? Digite aqui para liberar o cadastro do seu salão."
         required
       />
       <Field
-        label="Nome do salão"
+        label="Nome do estabelecimento"
         name="name"
-        placeholder="Barbearia do Zé"
+        placeholder="Espaço Bella Beleza"
         value={name}
         onChange={(e) => {
           setName(e.target.value);

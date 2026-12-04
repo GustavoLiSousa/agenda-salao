@@ -19,7 +19,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
       </p>
       <h1 className="font-display text-2xl font-semibold">Algo deu errado</h1>
       <p className="text-sm text-stone-500">
-        Já avisamos o suporte. Tente de novo; se continuar, fale com o salão ou com o suporte do Agenda Salão.
+        Já avisamos o suporte. Tente de novo; se continuar, fale com o salão ou com o suporte da Agenda Inteligente.
       </p>
       {error.digest && <p className="font-mono text-xs text-stone-400">código {error.digest}</p>}
       <div className="flex gap-2">

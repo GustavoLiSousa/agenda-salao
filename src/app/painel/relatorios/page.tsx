@@ -7,7 +7,7 @@ import { requireSalon } from "@/lib/session";
 import { shortDay } from "@/lib/time";
 import { PrintButton } from "./print-button";
 
-export const metadata = { title: "Relatórios | Agenda Salão" };
+export const metadata = { title: "Relatórios | Agenda Inteligente" };
 
 const longDate = (d: string) =>
   new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
