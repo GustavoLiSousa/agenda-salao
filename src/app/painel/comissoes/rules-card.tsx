@@ -68,7 +68,7 @@ export function CommissionRulesCard({
               <span className="text-stone-400 transition group-open:rotate-90">›</span>
             </summary>
             <p className="px-3 text-xs text-stone-500">
-              Ex.: corte paga R$ 15 fixo e química paga 30%. Deixe em &quot;Regra padrão&quot; para usar a regra de cima.
+              Ex.: manicure paga R$ 15 fixo e coloração paga 30%. Deixe em &quot;Regra padrão&quot; para usar a regra de cima.
             </p>
             <ul className="mt-2 divide-y divide-stone-100 dark:divide-stone-800">
               {services.map((s) => {

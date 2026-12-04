@@ -188,9 +188,9 @@ export default async function EstoquePage({
         <form action={saveProduct} className="flex flex-col gap-4">
           <h2 className="font-display text-lg font-semibold">Novo produto</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nome" name="name" required placeholder="Pomada modeladora 120g" />
+            <Field label="Nome" name="name" required placeholder="Esmalte vermelho 9 ml" />
             <Field label="Marca (opcional)" name="brand" />
-            <Field label="Categoria (opcional)" name="category" placeholder="Cabelo, barba, unhas..." />
+            <Field label="Categoria (opcional)" name="category" placeholder="Cabelo, unhas, pele..." />
             <Field label="Código de barras / SKU (opcional)" name="sku" />
             <Field label="Preço de venda (R$)" name="price" inputMode="decimal" placeholder="45,00" />
             <Field label="Custo (R$)" name="cost" inputMode="decimal" placeholder="22,00" hint="Quanto você paga. Mostra o lucro." />

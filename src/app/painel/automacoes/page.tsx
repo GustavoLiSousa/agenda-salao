@@ -274,7 +274,7 @@ export default async function AutomacoesPage({
             label="Cupom"
             name="return_coupon"
             maxLength={140}
-            placeholder="10% de desconto no corte com o cupom VOLTEI (até 15 dias)"
+            placeholder="10% de desconto na próxima visita com o cupom VOLTEI (até 15 dias)"
             defaultValue={s.return_coupon ?? ""}
             hint="O cliente mostra o cupom no balcão e você dá o desconto na hora."
           />

@@ -125,7 +125,7 @@ export default async function NovoSalaoPage({
             <form className="flex gap-2">
               <input type="hidden" name="modo" value="equipe" />
               <div className="flex-1">
-                <Field label="Nome do salão" name="busca" defaultValue={busca} placeholder="Ex.: Barbearia do Zé" />
+                <Field label="Nome do salão" name="busca" defaultValue={busca} placeholder="Ex.: Studio Bella" />
               </div>
               <Button className="self-end">Buscar</Button>
             </form>

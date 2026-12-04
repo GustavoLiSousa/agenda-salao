@@ -64,7 +64,7 @@ export function firstName(name: string | null) {
 export function comeBackMessage(c: ClientStats, salonName: string, link: string) {
   const n = firstName(c.name);
   const since = daysSince(c.last_visit_at);
-  return `Oi${n ? ` ${n}` : ""}! Sentimos sua falta aqui no ${salonName} 💈${
+  return `Oi${n ? ` ${n}` : ""}! Sentimos sua falta aqui no ${salonName} 💜${
     since ? ` Já faz ${since} dias desde o seu último horário.` : ""
   } Que tal agendar? É rapidinho pelo link: ${link}`;
 }

@@ -19,7 +19,7 @@ function PackageForm({ pkg, services }: { pkg?: SalonPackage; services: Svc[] })
       {pkg && <input type="hidden" name="id" value={pkg.id} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Field label="Nome do pacote" name="name" defaultValue={pkg?.name} placeholder="Ex.: 4 cortes do mês" required />
+          <Field label="Nome do pacote" name="name" defaultValue={pkg?.name} placeholder="Ex.: 4 escovas no mês" required />
         </div>
         <Field
           label="Preço do pacote (R$)"

@@ -25,9 +25,9 @@ export function NewSalonForm() {
         required
       />
       <Field
-        label="Nome do salão"
+        label="Nome do estabelecimento"
         name="name"
-        placeholder="Barbearia do Zé"
+        placeholder="Espaço Bella Beleza"
         value={name}
         onChange={(e) => {
           setName(e.target.value);

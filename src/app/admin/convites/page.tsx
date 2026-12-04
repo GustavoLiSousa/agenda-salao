@@ -78,7 +78,7 @@ export default async function ConvitesPage({
       <Card>
         <h2 className="mb-3 font-display text-lg font-semibold">Gerar novo código</h2>
         <form action={createInvite} className="grid gap-3 sm:grid-cols-[1fr_180px]">
-          <Field label="Para quem (opcional)" name="note" placeholder="Barbearia do João" />
+          <Field label="Para quem (opcional)" name="note" placeholder="Studio Bella Unhas" />
           <Select label="Validade" name="days" defaultValue="30">
             <option value="7">7 dias</option>
             <option value="30">30 dias</option>

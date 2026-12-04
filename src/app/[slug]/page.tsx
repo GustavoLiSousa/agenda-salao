@@ -143,7 +143,7 @@ export default async function SalonPage({
   const mapQuery = salon.address ? encodeURIComponent(`${salon.address}`) : null;
 
   const sections = [
-    { id: "servicos", label: "Serviços" },
+    { id: "servicos", label: packages.length > 0 ? "Avulsos" : "Serviços" },
     ...(packages.length > 0 ? [{ id: "pacotes", label: "Pacotes" }] : []),
     ...((professionals ?? []).length > 0 ? [{ id: "equipe", label: "Equipe" }] : []),
     { id: "avaliacoes", label: "Avaliações" },
@@ -328,6 +328,12 @@ export default async function SalonPage({
 
         {/* Serviços */}
         <div id="servicos" className="flex scroll-mt-[calc(4rem+env(safe-area-inset-top))] flex-col gap-10">
+          {packages.length > 0 && groups.size > 0 && (
+            <div className="-mb-6">
+              <h2 className="font-display text-2xl font-semibold">Serviços avulsos</h2>
+              <p className="text-sm text-stone-500">Escolha um serviço e agende na hora.</p>
+            </div>
+          )}
           {groups.size === 0 && (
             <p className="text-sm text-stone-500">Os serviços aparecem aqui assim que o salão cadastrar.</p>
           )}
@@ -381,11 +387,14 @@ export default async function SalonPage({
 
         {/* Pacotes */}
         {packages.length > 0 && (
-          <section id="pacotes" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
-            <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
-              Pacotes
-              <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
-            </h2>
+          <section
+            id="pacotes"
+            className="scroll-mt-[calc(4rem+env(safe-area-inset-top))] rounded-3xl bg-gradient-to-br from-fuchsia-50 to-rose-50 p-4 sm:p-5 dark:from-fuchsia-950/40 dark:to-rose-950/30"
+          >
+            <div className="mb-4">
+              <h2 className="font-display text-2xl font-semibold">Pacotes</h2>
+              <p className="text-sm text-stone-600 dark:text-stone-400">Várias sessões juntas, com preço especial.</p>
+            </div>
             <ul className="flex flex-col gap-3">
               {packages.map((p) => {
                 const full = fullPrice(p.items);

@@ -225,7 +225,7 @@ export default async function ConfiguracoesPage({
             label="Prêmio"
             name="loyalty_reward"
             defaultValue={s.loyalty_reward ?? ""}
-            placeholder="Ex.: 1 corte grátis"
+            placeholder="Ex.: 1 manicure grátis"
           />
         </Section>
 

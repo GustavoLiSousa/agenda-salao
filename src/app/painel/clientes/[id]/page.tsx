@@ -331,7 +331,7 @@ export default async function ClientePage({
                 label="Observações"
                 name="notes"
                 defaultValue={c.notes ?? ""}
-                placeholder="Prefere máquina 2, alergia..."
+                placeholder="Prefere esmalte claro, cabelo fino..."
               />
             </div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2">
