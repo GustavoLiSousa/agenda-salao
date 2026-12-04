@@ -9,6 +9,11 @@ export const PERMISSIONS = [
   { key: "precos", label: "Alterar serviços e tabela de preços", hint: "Criar, editar e mudar preços dos serviços." },
   { key: "pacotes", label: "Vender pacotes", hint: "Ver a página de pacotes e responder pedidos dos clientes." },
   {
+    key: "clientes_editar",
+    label: "Editar e excluir clientes",
+    hint: "Mudar nome, WhatsApp e aniversário do cliente, e excluir o cadastro.",
+  },
+  {
     key: "estoque",
     label: "Controlar estoque e vender produtos",
     hint: "Cadastrar produtos, dar entrada e registrar vendas.",

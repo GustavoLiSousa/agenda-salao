@@ -19,6 +19,7 @@ type Hour = { weekday: number; start_time: string; end_time: string };
 type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };
 
 const OK: Record<string, string> = {
+  "dono-atende": "Pronto! Agora você também tem agenda. Ajuste seus serviços e horários abaixo.",
   dados: "Dados salvos.",
   horarios: "Horários salvos.",
   bloqueio: "Bloqueios atualizados.",

@@ -82,6 +82,36 @@ export async function handleJoinRequest(formData: FormData) {
   back(null, "ok=recusado");
 }
 
+/**
+ * O dono também atende: liga o login dele a um profissional (um já cadastrado
+ * ou um novo com o nome dele). Ele passa a ter agenda própria, sem segundo login.
+ */
+export async function ownerAlsoAttends(formData: FormData) {
+  const { supabase, membership, user } = await requireSalon();
+  if (membership.role !== "owner") fail(null, "Só o dono do salão pode fazer isso.");
+  if (membership.professional_id) back(null, "ok=ja-atende");
+  let pro = String(formData.get("professional_id") ?? "");
+  if (!pro) {
+    const name =
+      String(formData.get("name") ?? "").trim() ||
+      String(user.user_metadata?.full_name ?? user.user_metadata?.name ?? "").trim();
+    if (name.length < 2) fail(null, "Informe o seu nome como profissional.");
+    const res = await insertProfessional(supabase, membership.salon.id, name);
+    if (!res.id) fail(null, res.error ?? "Erro ao salvar.");
+    pro = res.id;
+  }
+  const { error } = await supabase
+    .from("salon_members")
+    .update({ professional_id: pro })
+    .eq("salon_id", membership.salon.id)
+    .eq("user_id", user.id)
+    .eq("role", "owner");
+  if (error) fail(null, error.message);
+  await supabase.from("professionals").update({ user_id: user.id }).eq("id", pro).eq("salon_id", membership.salon.id);
+  revalidatePath("/painel", "layout");
+  redirect(`/painel/profissionais/${pro}?ok=dono-atende`);
+}
+
 /** O que o funcionário pode fazer no app. */
 export async function savePermissions(formData: FormData) {
   const { supabase, membership } = await requireSalon();
