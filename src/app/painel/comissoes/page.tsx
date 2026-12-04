@@ -131,7 +131,7 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
       </Card>
       <p className="text-xs text-stone-500 print:hidden">
         Toque no nome para ver o extrato completo, salvar em PDF para o profissional e registrar o pagamento. Sessões de
-        pacote entram pelo preço do serviço. Cada profissional vê o próprio extrato em &quot;Meus números&quot;.
+        pacote entram pelo preço do serviço. Cada profissional vê o próprio extrato em &quot;Resultados&quot;.
       </p>
     </main>
   );

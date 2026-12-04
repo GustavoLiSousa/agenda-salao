@@ -31,7 +31,7 @@ export const NAV = [
   { href: "/painel", label: "Início", icon: I.home },
   { href: "/painel/agenda", label: "Agenda", icon: I.agenda },
   { href: "/painel/clientes", label: "Clientes", icon: I.clients },
-  { href: "/painel/meus-numeros", label: "Meus números", icon: I.wallet, proOnly: true },
+  { href: "/painel/meus-numeros", label: "Resultados", icon: I.wallet, proOnly: true },
   { href: "/painel/ausencias", label: "Ausências", icon: I.clock, proOnly: true, desktopOnly: true },
   { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, desktopOnly: true },
   { href: "/painel/servicos", label: "Serviços", icon: I.services, perm: "precos" },
@@ -52,7 +52,7 @@ export type NavAccess = {
   owner: boolean;
   perms: string[];
   admin?: boolean;
-  /** Tem cadastro de profissional (vê "Meus números"). */
+  /** Tem cadastro de profissional (vê "Resultados", os números dele). */
   pro?: boolean;
   /** Números em destaque ao lado do item (ex.: produtos acabando). */
   badges?: Record<string, number>;
@@ -226,7 +226,7 @@ export function BottomNav({ access }: { access: NavAccess }) {
                 <span className={pill(on)}>
                   <Icon d={n.icon} />
                 </span>
-                {n.label}
+                <span className="w-full truncate px-0.5 text-center">{n.label}</span>
               </Link>
             );
           })}

@@ -10,7 +10,7 @@ import { requireSalon } from "@/lib/session";
 import { PrintButton } from "../relatorios/print-button";
 import { Statement } from "../comissoes/statement";
 
-export const metadata = { title: "Meus números | Agenda Salão" };
+export const metadata = { title: "Meus resultados | Agenda Inteligente" };
 
 function Live({ label, value, hint, tone }: { label: string; value: string | number; hint?: string; tone: string }) {
   return (
@@ -45,7 +45,7 @@ export default async function MeusNumerosPage({ searchParams }: { searchParams: 
     <main className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Meus números</h1>
+          <h1 className="font-display text-3xl font-semibold">Meus resultados</h1>
           <AutoRefresh />
         </div>
         <div className="print:hidden">
