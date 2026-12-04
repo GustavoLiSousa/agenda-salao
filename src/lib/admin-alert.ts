@@ -12,27 +12,65 @@ const siteUrl = () =>
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-/** E-mail para o administrador (Resend). Sem RESEND_API_KEY ou ADMIN_ALERT_EMAIL, não faz nada. */
-export async function sendAdminEmail(subject: string, html: string, attachment?: { filename: string; content: string }) {
+/** E-mail para o administrador (Resend), com o motivo quando não sai. */
+export async function sendAdminEmailDetailed(
+  subject: string,
+  html: string,
+  attachment?: { filename: string; content: string },
+): Promise<{ ok: boolean; detail: string }> {
   const key = (process.env.RESEND_API_KEY ?? "").trim();
   const to = (process.env.ADMIN_ALERT_EMAIL ?? "").trim();
-  if (!key || !to) return false;
+  if (!key) return { ok: false, detail: "Falta a variável RESEND_API_KEY na Vercel." };
+  if (!to) return { ok: false, detail: "Falta a variável ADMIN_ALERT_EMAIL na Vercel." };
   const from = (process.env.ALERT_FROM_EMAIL ?? "").trim() || "Agenda Inteligente <onboarding@resend.dev>";
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from,
-      to: to.split(",").map((x) => x.trim()).filter(Boolean),
-      subject,
-      html,
-      ...(attachment
-        ? { attachments: [{ filename: attachment.filename, content: Buffer.from(attachment.content).toString("base64") }] }
-        : {}),
-    }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  return res.ok;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: to.split(",").map((x) => x.trim()).filter(Boolean),
+        subject,
+        html,
+        ...(attachment
+          ? { attachments: [{ filename: attachment.filename, content: Buffer.from(attachment.content).toString("base64") }] }
+          : {}),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return { ok: true, detail: `Enviado para ${to}.` };
+    const body = (await res.json().catch(() => null)) as { message?: string } | null;
+    return { ok: false, detail: `O Resend recusou (${res.status}): ${body?.message ?? "sem detalhe"}`.slice(0, 400) };
+  } catch (e) {
+    return { ok: false, detail: `Sem resposta do Resend: ${(e as Error).message}`.slice(0, 300) };
+  }
+}
+
+/** E-mail para o administrador (Resend). Sem RESEND_API_KEY ou ADMIN_ALERT_EMAIL, não faz nada. */
+export async function sendAdminEmail(subject: string, html: string, attachment?: { filename: string; content: string }) {
+  return (await sendAdminEmailDetailed(subject, html, attachment)).ok;
+}
+
+/** Teste do botão no painel: um e-mail e um WhatsApp de teste, com o resultado de cada um. */
+export async function testAdminChannels() {
+  const email = await sendAdminEmailDetailed(
+    "Agenda Inteligente · teste de alerta",
+    `<p>Este é um teste. Se chegou, os alertas e o relatório diário por e-mail estão funcionando.</p><p><a href="${siteUrl()}/admin">Abrir o painel</a></p>`,
+  );
+  const phone = (process.env.ADMIN_ALERT_WHATSAPP ?? "").replace(/\D/g, "");
+  const conn = platformConnection();
+  let whatsapp: { ok: boolean; detail: string };
+  if (!phone) whatsapp = { ok: false, detail: "Falta a variável ADMIN_ALERT_WHATSAPP na Vercel." };
+  else if (!conn)
+    whatsapp = {
+      ok: false,
+      detail: "O WhatsApp da plataforma ainda não está ligado (faltam as chaves da Meta ou da Z-API na Vercel). Os alertas chegam por e-mail e no celular.",
+    };
+  else {
+    const r = await sendWhatsApp(conn, phone, "Agenda Inteligente · teste de alerta. Se chegou, o alerta pelo WhatsApp está funcionando.", "lembrete");
+    whatsapp = r.ok ? { ok: true, detail: "Enviado." } : { ok: false, detail: r.error ?? "O provedor recusou." };
+  }
+  return { email, whatsapp };
 }
 
 export { escapeHtml, siteUrl };
