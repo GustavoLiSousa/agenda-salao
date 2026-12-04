@@ -22,6 +22,11 @@ const KIND: Record<string, { icon: string; tone: string; attention?: boolean }> 
   },
   avaliacao: { icon: "⭐", tone: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-200", attention: true },
   pacote: { icon: "📦", tone: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-200", attention: true },
+  nota_baixa: { icon: "⚠️", tone: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-200", attention: true },
+  lembrete: { icon: "⏰", tone: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200" },
+  vaga: { icon: "🟢", tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" },
+  retorno: { icon: "💌", tone: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200" },
+  carrinho: { icon: "🛒", tone: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300" },
   teste: { icon: "🔔", tone: "bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300" },
 };
 
