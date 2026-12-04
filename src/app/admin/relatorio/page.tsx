@@ -5,6 +5,7 @@ import { type AppError } from "@/lib/admin";
 import { buildFixReport, OPEN_IDEA, OPEN_PROBLEM } from "@/lib/fix-report";
 import { requireAdmin } from "@/lib/session";
 import type { Ticket, TicketMessage } from "@/lib/support";
+import { AlertTest } from "./alert-test";
 
 export const metadata = { title: "Relatório para correção | Administração" };
 
@@ -54,6 +55,7 @@ export default async function AdminRelatorio() {
         O relatório não leva e-mail nem telefone de ninguém, só o papel (proprietário, profissional, cliente) e o salão.
         Ele também chega todo dia às 7h no e-mail do administrador, quando o e-mail de alertas está configurado.
       </p>
+      <AlertTest />
       <div className="flex flex-wrap gap-2">
         <CopyButton text={text} label="Copiar relatório" />
         <a
