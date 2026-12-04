@@ -5,7 +5,7 @@ import { requireSalon } from "@/lib/session";
 import { isValidDay, todayIn } from "@/lib/time";
 import { StaffBookingForm } from "./form";
 
-export const metadata = { title: "Agendar | Agenda Salão" };
+export const metadata = { title: "Agendar | Agenda Inteligente" };
 
 export default async function NovoAgendamentoPage({
   searchParams,

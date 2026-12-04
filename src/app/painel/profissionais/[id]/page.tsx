@@ -14,7 +14,7 @@ import { CommissionRulesCard } from "../../comissoes/rules-card";
 import { AccessCard } from "../team-access";
 import { addTimeBlock, deleteProfessional, removeTimeBlock, saveProfessional, saveWorkingHours } from "../actions";
 
-export const metadata = { title: "Profissional | Agenda Salão" };
+export const metadata = { title: "Profissional | Agenda Inteligente" };
 
 type Hour = { weekday: number; start_time: string; end_time: string };
 type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };

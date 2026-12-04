@@ -63,7 +63,7 @@ export default async function PainelLayout({ children }: { children: React.React
                     {salon.name}
                   </span>
                   <span className="block text-[10px] font-medium uppercase tracking-[0.2em] text-stone-500">
-                    Agenda Salão
+                    Agenda Inteligente
                   </span>
                 </span>
               </>
@@ -72,7 +72,7 @@ export default async function PainelLayout({ children }: { children: React.React
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-950 ring-1 ring-brand-300/30">
                   <BrandMark className="h-8 w-8" />
                 </span>
-                <span className="font-display text-lg font-semibold">Agenda Salão</span>
+                <span className="font-display text-lg font-semibold">Agenda Inteligente</span>
               </>
             )}
           </Link>

@@ -5,7 +5,7 @@ import { whatsappLink } from "@/lib/format";
 import { requireAdmin } from "@/lib/session";
 import { createInvite, revokeInvite } from "./actions";
 
-export const metadata = { title: "Convites | Agenda Salão" };
+export const metadata = { title: "Convites | Agenda Inteligente" };
 
 type Invite = {
   code: string;
@@ -42,7 +42,7 @@ export default async function ConvitesPage({
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const message = (code: string) =>
-    `Olá! Aqui está o seu convite para cadastrar o seu salão no Agenda Salão.\n\n1. Entre em ${origin}/entrar?aba=gestao e crie sua conta\n2. Toque em "Tenho um convite"\n3. Use o código: ${code}`;
+    `Olá! Aqui está o seu convite para cadastrar o seu salão na Agenda Inteligente.\n\n1. Entre em ${origin}/entrar e crie sua conta\n2. Toque em "Tenho um convite"\n3. Use o código: ${code}`;
   const now = new Date().toISOString();
   const status = (i: Invite) =>
     i.used_at

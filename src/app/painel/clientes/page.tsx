@@ -6,7 +6,7 @@ import { requireSalon } from "@/lib/session";
 import { createClientManual } from "./actions";
 import { ClientList } from "./client-list";
 
-export const metadata = { title: "Clientes | Agenda Salão" };
+export const metadata = { title: "Clientes | Agenda Inteligente" };
 
 const FILTER_KEYS = ["todos", "voltar", "agendados", "aniversario", "novos"] as const;
 

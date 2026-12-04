@@ -12,7 +12,7 @@ const KEY = "agenda_instalar_fechado";
  */
 export function InstallApp({ salonName, salonSlug }: { salonName: string; salonSlug?: string }) {
   const key = salonSlug ? `${KEY}:${salonSlug}` : KEY;
-  const [mode, setMode] = useState<"hidden" | "android" | "ios">("hidden");
+  const [mode, setMode] = useState<"hidden" | "android" | "ios" | "other">("hidden");
   const [event, setEvent] = useState<InstallEvent | null>(null);
   const [help, setHelp] = useState(false);
 
@@ -26,15 +26,16 @@ export function InstallApp({ salonName, salonSlug }: { salonName: string; salonS
     } catch {}
     if (standalone || closed) return;
 
+    // Sempre oferece o atalho no primeiro acesso: no iPhone e nos navegadores
+    // sem o pedido automático de instalação, mostramos o passo a passo.
     const ua = navigator.userAgent;
-    if (/iphone|ipad|ipod/i.test(ua)) setMode("ios");
+    setMode(/iphone|ipad|ipod/i.test(ua) ? "ios" : "other");
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setEvent(e as InstallEvent);
       setMode("android");
     };
-    window.addEventListener("beforeinstallprompt", onPrompt);
     const onInstalled = () => setMode("hidden");
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
@@ -77,6 +78,18 @@ export function InstallApp({ salonName, salonSlug }: { salonName: string; salonS
         >
           Criar atalho no celular
         </button>
+      ) : help && mode === "other" ? (
+        <ol className="list-decimal pl-5 text-stone-700 dark:text-stone-300">
+          <li>
+            Abra o menu do navegador (os <b>três pontinhos ⋮</b> no canto da tela).
+          </li>
+          <li>
+            Toque em <b>Adicionar à tela inicial</b> ou <b>Instalar app</b>.
+          </li>
+          <li>
+            Confirme. O ícone do salão aparece junto dos seus apps.
+          </li>
+        </ol>
       ) : help ? (
         <ol className="list-decimal pl-5 text-stone-700 dark:text-stone-300">
           <li>

@@ -4,7 +4,7 @@ import { requireOwner } from "@/lib/session";
 import { replyReview, toggleHidden } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Avaliações | Agenda Salão" };
+export const metadata = { title: "Avaliações | Agenda Inteligente" };
 
 type Row = {
   id: string;

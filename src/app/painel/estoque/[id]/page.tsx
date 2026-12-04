@@ -6,7 +6,7 @@ import { requirePermission } from "@/lib/session";
 import { LEVEL, MOVEMENT_KINDS, stockLevel, type Movement, type Product } from "@/lib/stock";
 import { deleteProduct, moveStock, saveProduct, undoMovement } from "../actions";
 
-export const metadata = { title: "Produto | Agenda Salão" };
+export const metadata = { title: "Produto | Agenda Inteligente" };
 
 const OK: Record<string, string> = {
   criado: "Produto cadastrado!",

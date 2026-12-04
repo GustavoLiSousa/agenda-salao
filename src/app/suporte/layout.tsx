@@ -4,7 +4,7 @@ import { isPlatformAdmin } from "@/lib/session";
 import { requireSupportUser } from "./session";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Suporte e ideias | Agenda Salão", robots: { index: false } };
+export const metadata = { title: "Suporte e ideias | Agenda Inteligente", robots: { index: false } };
 
 export default async function SuporteLayout({ children }: { children: React.ReactNode }) {
   const { membership } = await requireSupportUser();
@@ -24,7 +24,7 @@ export default async function SuporteLayout({ children }: { children: React.Reac
               <BrandMark className="h-8 w-8" />
             </span>
             <span className="min-w-0">
-              <span className="block font-display text-lg font-semibold leading-tight">Agenda Salão</span>
+              <span className="block font-display text-lg font-semibold leading-tight">Agenda Inteligente</span>
               <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-stone-500">Suporte e ideias</span>
             </span>
           </Link>

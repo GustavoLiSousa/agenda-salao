@@ -5,7 +5,7 @@ import type { Professional } from "@/lib/types";
 import { createProfessional, ownerAlsoAttends } from "./actions";
 import { JoinRequestCard, type JoinRequest } from "./team-access";
 
-export const metadata = { title: "Profissionais | Agenda Salão" };
+export const metadata = { title: "Profissionais | Agenda Inteligente" };
 
 export default async function ProfissionaisPage({
   searchParams,

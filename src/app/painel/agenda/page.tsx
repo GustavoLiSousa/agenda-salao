@@ -13,7 +13,7 @@ import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } 
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { removeFreeSlot, restoreBlock, setStatus } from "./actions";
 
-export const metadata = { title: "Agenda | Agenda Salão" };
+export const metadata = { title: "Agenda | Agenda Inteligente" };
 
 type Row = {
   id: string;

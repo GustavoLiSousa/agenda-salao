@@ -7,7 +7,7 @@ import { resolvePeriod, type ReportQuery } from "@/lib/reports";
 import { requirePermission } from "@/lib/session";
 import { PrintButton } from "../relatorios/print-button";
 
-export const metadata = { title: "Comissões | Agenda Salão" };
+export const metadata = { title: "Comissões | Agenda Inteligente" };
 
 export default async function ComissoesPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const q = await searchParams;

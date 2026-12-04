@@ -12,7 +12,7 @@ import { PREFS_COLUMNS, PrefsBadges, PrefsFields, type ClientPrefs } from "@/lib
 import { deleteClient, saveClient, saveClientPrefs, setReturnDays } from "../actions";
 import { PackagesCard } from "./packages-card";
 
-export const metadata = { title: "Cliente | Agenda Salão" };
+export const metadata = { title: "Cliente | Agenda Inteligente" };
 
 const STATUS: Record<AppointmentStatus, { label: string; cls: string }> = {
   confirmed: { label: "Marcado", cls: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300" },

@@ -21,4 +21,9 @@ export const onRequestError: Instrumentation.onRequestError = async (err, reques
       stack: (e?.stack ?? "").split("\n").slice(0, 6).join("\n"),
     },
   });
+  // alerta na hora ao administrador (só no servidor Node: web-push não roda no edge)
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { deliverAdminAlerts } = await import("@/lib/admin-alert");
+    await deliverAdminAlerts();
+  }
 };

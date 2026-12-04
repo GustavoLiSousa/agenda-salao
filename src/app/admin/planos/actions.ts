@@ -43,5 +43,5 @@ export async function savePlan(formData: FormData) {
   if (error) fail(error.message);
   revalidatePath("/admin/planos");
   revalidatePath("/planos");
-  redirect(`/admin/planos?ok=${encodeURIComponent(name)}#${key}`);
+  redirect(`/admin/planos?plano=${encodeURIComponent(key)}&ok=${encodeURIComponent(name)}`);
 }

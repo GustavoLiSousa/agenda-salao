@@ -17,7 +17,7 @@ import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 
-export const metadata = { title: "Início | Agenda Salão" };
+export const metadata = { title: "Início | Agenda Inteligente" };
 
 type Appt = {
   id: string;

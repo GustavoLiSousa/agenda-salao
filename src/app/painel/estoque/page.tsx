@@ -6,7 +6,7 @@ import { LEVEL, MOVEMENT_KINDS, stockLevel, type Movement, type Product } from "
 import { todayIn, zonedToDate } from "@/lib/time";
 import { moveStock, saveProduct } from "./actions";
 
-export const metadata = { title: "Estoque | Agenda Salão" };
+export const metadata = { title: "Estoque | Agenda Inteligente" };
 
 const OK: Record<string, string> = {
   venda: "Venda registrada.",

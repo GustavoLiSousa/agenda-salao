@@ -8,7 +8,7 @@ import { handleRequest, savePackage, togglePackage } from "./actions";
 import { formatPhone, whatsappLink } from "@/lib/format";
 import { formatLongDate } from "@/lib/time";
 
-export const metadata = { title: "Pacotes | Agenda Salão" };
+export const metadata = { title: "Pacotes | Agenda Inteligente" };
 
 type Svc = { id: string; name: string; price_cents: number };
 

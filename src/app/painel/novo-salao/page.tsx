@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/session";
 import { cancelJoin, requestJoin } from "./actions";
 import { NewSalonForm } from "./form";
 
-export const metadata = { title: "Começar | Agenda Salão" };
+export const metadata = { title: "Começar | Agenda Inteligente" };
 
 type JoinRequest = {
   id: string;

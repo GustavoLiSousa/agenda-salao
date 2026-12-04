@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 /**
- * Marca do Agenda Salão: uma tesoura aberta desenhada como a letra "A",
+ * Marca da Agenda Inteligente: uma tesoura aberta desenhada como a letra "A",
  * dentro de um mostrador de relógio (a agenda) com traço fino dourado.
  */
 export function BrandMark({

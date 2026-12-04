@@ -21,7 +21,7 @@ export function NewSalonForm() {
         placeholder="EX.: K7M2Q9XA"
         autoCapitalize="characters"
         autoComplete="off"
-        hint="Recebeu o código da equipe do Agenda Salão? Digite aqui para liberar o cadastro do seu salão."
+        hint="Recebeu o código da equipe da Agenda Inteligente? Digite aqui para liberar o cadastro do seu salão."
         required
       />
       <Field
