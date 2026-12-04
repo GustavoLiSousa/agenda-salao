@@ -126,3 +126,23 @@ export function platformConnection(): WhatsAppConnection | null {
   }
   return null;
 }
+
+/**
+ * Resposta de texto livre pela API oficial (só vale dentro das 24h depois de
+ * a cliente mandar mensagem, que é o caso do atendente).
+ */
+export async function sendMetaText(cfg: { phone_number_id: string; access_token: string }, to: string, text: string): Promise<SendResult> {
+  try {
+    const r = await post(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.phone_number_id)}/messages`,
+      { Authorization: `Bearer ${cfg.access_token}` },
+      { messaging_product: "whatsapp", to, type: "text", text: { preview_url: true, body: text.slice(0, 4000) } },
+    );
+    const messages = r.json.messages as { id?: string }[] | undefined;
+    if (r.ok && messages?.[0]?.id) return { ok: true, id: messages[0].id };
+    const err = (r.json.error as { message?: string } | undefined)?.message ?? r.text ?? `HTTP ${r.status}`;
+    return { ok: false, error: `Meta: ${String(err).slice(0, 250)}`, retry: r.status >= 500 || r.status === 429 };
+  } catch (e) {
+    return { ok: false, error: `Sem resposta da Meta: ${(e as Error).message}`.slice(0, 250), retry: true };
+  }
+}

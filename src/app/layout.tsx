@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   title: "Agenda Inteligente",
   description: "Agendamento online para salões, barbearias, manicures e sobrancelhas.",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/brand/agenda-inteligente-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/brand/agenda-inteligente-180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

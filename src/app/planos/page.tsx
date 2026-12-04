@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
 import { formatPrice, whatsappLink } from "@/lib/format";
+import { FeatureHint } from "@/components/feature-hint";
 import { FEATURES, FEATURE_GROUPS, yearlyFreeMonths, type Plan } from "@/lib/plans";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
@@ -109,13 +110,14 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
                 {own.map((f) => (
                   <li key={f.key} className="flex gap-2">
                     <span className="text-emerald-400">✓</span>
-                    <span>
+                    <span className="min-w-0">
                       {f.label}
                       {f.soon && (
                         <span className="ml-1 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-100/70">
-                          em breve
+                          em construção
                         </span>
                       )}
+                      <FeatureHint desc={f.desc} example={f.example} tone="dark" />
                     </span>
                   </li>
                 ))}
@@ -175,6 +177,7 @@ export default async function PlanosPage({ searchParams }: { searchParams: Promi
                         <td className="px-4 py-2">
                           <span className="text-white">{f.label}</span>
                           <span className="block text-xs text-violet-100/55">{f.desc}</span>
+                          {f.example && <FeatureHint desc="" example={f.example} tone="dark" />}
                         </td>
                         {plans.map((p) => (
                           <td key={p.key} className="px-4 py-2 text-center">

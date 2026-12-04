@@ -31,9 +31,9 @@ export const NAV = [
   { href: "/painel", label: "Início", icon: I.home },
   { href: "/painel/agenda", label: "Agenda", icon: I.agenda },
   { href: "/painel/clientes", label: "Clientes", icon: I.clients },
-  { href: "/painel/meus-numeros", label: "Resultados", icon: I.wallet, proOnly: true },
   { href: "/painel/ausencias", label: "Ausências", icon: I.clock, proOnly: true, desktopOnly: true },
-  { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, desktopOnly: true },
+  // Relatórios: tela única; na barra do celular só para quem atende e não é dono
+  { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, mobileForPro: true },
   { href: "/painel/servicos", label: "Serviços", icon: I.services, perm: "precos" },
   { href: "/painel/profissionais", label: "Equipe", icon: I.team, ownerOnly: true },
   { href: "/painel/pacotes", label: "Pacotes", icon: I.box, desktopOnly: true, perm: "pacotes" },
@@ -52,7 +52,7 @@ export type NavAccess = {
   owner: boolean;
   perms: string[];
   admin?: boolean;
-  /** Tem cadastro de profissional (vê "Resultados", os números dele). */
+  /** Tem cadastro de profissional (vê os próprios ganhos em Relatórios). */
   pro?: boolean;
   /** Números em destaque ao lado do item (ex.: produtos acabando). */
   badges?: Record<string, number>;
@@ -105,7 +105,7 @@ function Icon({ d }: { d: string }) {
 }
 
 const GROUPS: { title: string; hrefs: string[] }[] = [
-  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/meus-numeros", "/painel/ausencias"] },
+  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/ausencias"] },
   {
     title: "Negócio",
     hrefs: [
@@ -169,7 +169,10 @@ export function BottomNav({ access }: { access: NavAccess }) {
   useEffect(() => setOpen(false), [path]);
   const all = visible(access);
   const inMore = (n: (typeof NAV)[number]) =>
-    "desktopOnly" in n || "mobileMore" in n || ("proOnly" in n && access.owner);
+    "desktopOnly" in n ||
+    "mobileMore" in n ||
+    ("proOnly" in n && access.owner) ||
+    ("mobileForPro" in n && (access.owner || !access.pro));
   const items = all.filter((n) => !inMore(n));
   const more = all.filter(inMore);
   const moreBadge = more.reduce((t, n) => t + (access.badges?.[n.href] ?? 0), 0);

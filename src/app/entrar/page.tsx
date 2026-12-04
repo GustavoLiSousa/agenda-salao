@@ -65,23 +65,36 @@ export default async function EntrarPage({
 
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-6 py-10">
         <div className="rise-in flex flex-col items-center text-center">
-          <span className="relative flex h-24 w-24 items-center justify-center">
-            <span className="absolute inset-0 animate-[spin_12s_linear_infinite] rounded-[2rem] bg-[conic-gradient(from_0deg,#c026d3,#f43f5e,#fb923c,#a855f7,#c026d3)] opacity-90 blur-[2px]" />
-            <span className="relative flex h-[5.5rem] w-[5.5rem] items-center justify-center rounded-[1.8rem] bg-[#140b26] shadow-[0_18px_60px_-10px_rgba(217,70,239,0.7)]">
-              {salonBrand?.logo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={salonBrand.logo_url} alt={salonBrand.name} className="h-16 w-16 rounded-2xl object-cover" />
-              ) : (
-                <BrandMark className="h-16 w-16" title="Agenda Inteligente" tone="vivid" />
-              )}
-            </span>
-          </span>
-          <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.34em] text-fuchsia-200/80">
-            {salonBrand?.name ?? "Bem-vindo"}
-          </p>
-          <h1 className="text-shine mt-2 font-display text-5xl font-semibold tracking-tight">
-            {salonBrand ? "Entrar" : "Agenda Inteligente"}
-          </h1>
+          {salonBrand ? (
+            <>
+              <span className="relative flex h-24 w-24 items-center justify-center">
+                <span className="absolute inset-0 animate-[spin_12s_linear_infinite] rounded-[2rem] bg-[conic-gradient(from_0deg,#c026d3,#f43f5e,#fb923c,#a855f7,#c026d3)] opacity-90 blur-[2px]" />
+                <span className="relative flex h-[5.5rem] w-[5.5rem] items-center justify-center rounded-[1.8rem] bg-[#140b26] shadow-[0_18px_60px_-10px_rgba(217,70,239,0.7)]">
+                  {salonBrand.logo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={salonBrand.logo_url} alt={salonBrand.name} className="h-16 w-16 rounded-2xl object-cover" />
+                  ) : (
+                    <BrandMark className="h-16 w-16" title="Agenda Inteligente" tone="vivid" />
+                  )}
+                </span>
+              </span>
+              <p className="mt-7 text-[11px] font-semibold uppercase tracking-[0.34em] text-fuchsia-200/80">{salonBrand.name}</p>
+              <h1 className="text-shine mt-2 font-display text-5xl font-semibold tracking-tight">Entrar</h1>
+            </>
+          ) : (
+            <>
+              {/* logo oficial da Agenda Inteligente (já traz o nome escrito) */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/agenda-inteligente-logo.webp"
+                alt="Agenda Inteligente"
+                width={176}
+                height={176}
+                className="h-44 w-44 drop-shadow-[0_18px_50px_rgba(168,85,247,0.55)]"
+              />
+              <h1 className="sr-only">Agenda Inteligente</h1>
+            </>
+          )}
           <p className="mt-4 text-sm leading-relaxed text-violet-100/70">
             Salões, estúdios, barbearias e profissionais da beleza.
             <br />
@@ -113,7 +126,11 @@ export default async function EntrarPage({
           )}
           {erro && (
             <Banner kind="error">
-              {erro === "1" || erro === "confirmacao" ? "Não foi possível entrar pelo link. Tente de novo ou peça um novo código." : erro}
+              {erro === "1" || erro === "confirmacao"
+                ? "Não foi possível entrar pelo link. Tente de novo ou peça um novo código."
+                : erro === "link-expirado" || erro === "link"
+                  ? "Este link do WhatsApp já foi usado ou passou dos 30 minutos. Mande uma nova mensagem para o salão ou entre com seu e-mail."
+                  : erro}
             </Banner>
           )}
           <ClientLogin next={next} />

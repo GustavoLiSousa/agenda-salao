@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/copy-button";
 import { Card, Notice, PageHeader } from "@/components/ui";
-import { fmtDateTime, type AppError } from "@/lib/admin";
+import { type AppError } from "@/lib/admin";
+import { buildFixReport, OPEN_IDEA, OPEN_PROBLEM } from "@/lib/fix-report";
 import { requireAdmin } from "@/lib/session";
 import type { Ticket, TicketMessage } from "@/lib/support";
 
 export const metadata = { title: "Relatório para correção | Administração" };
-
-const OPEN_PROBLEM = ["aberto", "em_andamento"];
-const OPEN_IDEA = ["aberto", "em_avaliacao", "planejada"];
 
 /**
  * Junta num texto só as falhas abertas, os problemas em aberto e as sugestões
@@ -27,8 +25,7 @@ export default async function AdminRelatorio() {
       .limit(80)
       .returns<Ticket[]>(),
   ]);
-  const list = (tickets.data ?? []).filter((t) => (t.kind === "ideia" ? OPEN_IDEA : OPEN_PROBLEM).includes(t.status));
-  const ids = list.map((t) => t.id);
+  const ids = (tickets.data ?? []).map((t) => t.id);
   const { data: msgs } = ids.length
     ? await supabase
         .from("support_messages")
@@ -38,44 +35,7 @@ export default async function AdminRelatorio() {
         .order("created_at")
         .returns<TicketMessage[]>()
     : { data: [] as TicketMessage[] };
-  const byTicket = new Map<number, TicketMessage[]>();
-  for (const m of msgs ?? []) byTicket.set(m.ticket_id, [...(byTicket.get(m.ticket_id) ?? []), m]);
-
-  const problems = list.filter((t) => t.kind === "problema");
-  const ideas = list.filter((t) => t.kind === "ideia");
-  const errs = errors.data ?? [];
-  const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-
-  const lines: string[] = [
-    "# Agenda Inteligente · relatório para correção",
-    `Gerado em ${fmtDateTime(new Date().toISOString())}. ${errs.length} falha(s) aberta(s), ${problems.length} problema(s) relatado(s), ${ideas.length} sugestão(ões).`,
-    "Corrija as falhas e os problemas abaixo; para as sugestões, diga se vale fazer e como.",
-    "",
-    "## Falhas registradas pelo sistema",
-  ];
-  if (!errs.length) lines.push("Nenhuma falha aberta.");
-  errs.forEach((e, i) => {
-    lines.push(
-      `${i + 1}. [${e.source}] ${oneLine(e.message)}`,
-      `   - página: ${e.path ?? "—"} · ${e.occurrences}× · primeira ${fmtDateTime(e.first_seen)} · última ${fmtDateTime(e.last_seen)}${e.digest ? ` · código ${e.digest}` : ""}`,
-    );
-    const stack = typeof e.details?.stack === "string" ? e.details.stack : "";
-    if (stack) lines.push("   - trecho do erro:", ...stack.split("\n").slice(0, 4).map((l) => `     ${l.trim()}`));
-  });
-  const ticketBlock = (title: string, items: Ticket[]) => {
-    lines.push("", title);
-    if (!items.length) lines.push("Nenhum em aberto.");
-    items.forEach((t, i) => {
-      lines.push(
-        `${i + 1}. ${oneLine(t.title)} (#${t.id}, ${t.status.replace("_", " ")})`,
-        `   - quem: ${t.author_role ?? "—"}${t.salon_name ? ` do ${t.salon_name}` : ""} · tela: ${t.page ?? "—"} · aberto em ${fmtDateTime(t.created_at)}`,
-      );
-      for (const m of byTicket.get(t.id) ?? []) lines.push(`   - ${m.author === "admin" ? "suporte" : "usuário"}: ${oneLine(m.body).slice(0, 600)}`);
-    });
-  };
-  ticketBlock("## Problemas relatados pelos usuários", problems);
-  ticketBlock("## Sugestões", ideas);
-  const text = lines.join("\n");
+  const { text } = buildFixReport({ errors: errors.data ?? [], tickets: tickets.data ?? [], messages: msgs ?? [] });
   const failed = errors.error ?? tickets.error;
 
   return (
@@ -92,6 +52,7 @@ export default async function AdminRelatorio() {
       {failed && <Notice kind="error">Não consegui carregar tudo: {failed.message}</Notice>}
       <p className="text-xs text-stone-500">
         O relatório não leva e-mail nem telefone de ninguém, só o papel (proprietário, profissional, cliente) e o salão.
+        Ele também chega todo dia às 7h no e-mail do administrador, quando o e-mail de alertas está configurado.
       </p>
       <div className="flex flex-wrap gap-2">
         <CopyButton text={text} label="Copiar relatório" />
