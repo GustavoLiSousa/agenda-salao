@@ -92,3 +92,18 @@ export async function runNow() {
   await runAutomations();
   back("rodou=1");
 }
+
+/** Atendente no WhatsApp: liga/desliga e guarda a chave secreta do app da Meta. */
+export async function saveWhatsAppAgent(formData: FormData) {
+  const { supabase, membership } = await requireOwner();
+  const { error } = await supabase.rpc("save_whatsapp_agent", {
+    p_salon: membership.salon.id,
+    p_enabled: on(formData, "enabled"),
+    p_app_secret: String(formData.get("app_secret") ?? "").trim().toLowerCase() || null,
+  });
+  if (error) {
+    if (error.code === "PGRST202") fail("O atendente ainda não foi ativado no banco. Rode o arquivo de SQL indicado pelo suporte.");
+    fail(error.message);
+  }
+  back(on(formData, "enabled") ? "ia=1" : "ia=0");
+}

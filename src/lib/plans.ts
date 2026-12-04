@@ -61,7 +61,7 @@ export const FEATURES: Feature[] = [
   // Marca e atendimento
   { key: "marca_propria", group: "Marca", label: "Marca própria", desc: "Cores do salão e sem a marca do sistema na página do cliente.", example: "A página do cliente fica com as cores e o logo do salão, sem aparecer o nome do sistema." },
   { key: "dominio_proprio", group: "Marca", label: "Endereço próprio", desc: "agendar.seusalao.com.br em vez do link do sistema.", example: "Em vez do link do sistema, a cliente acessa agendar.studiobella.com.br." },
-  { key: "agente_whatsapp", group: "Marca", label: "Atendente de IA no WhatsApp", desc: "Responde e marca horários sozinho no WhatsApp do salão.", soon: true, example: "A cliente manda \"oi, tem horário sábado?\" no WhatsApp e recebe na hora um link que já abre a agenda do salão com ela logada." },
+  { key: "agente_whatsapp", group: "Marca", label: "Atendente de IA no WhatsApp", desc: "Responde a cliente no WhatsApp do salão com um link que já abre a agenda com a conta dela.", example: "A cliente manda \"oi, tem horário sábado?\" no WhatsApp e recebe na hora um link que já abre a agenda do salão com ela logada." },
   // Suporte
   { key: "suporte_chamados", group: "Suporte", label: "Suporte por chamado", desc: "Abra um chamado pelo app e acompanhe a resposta.", example: "Algo não funcionou? Abra um chamado pelo app e acompanhe a resposta ali mesmo." },
   { key: "suporte_prioritario", group: "Suporte", label: "Suporte prioritário", desc: "Atendimento na frente da fila, pelo WhatsApp.", example: "Seu chamado passa na frente da fila e o atendimento é pelo WhatsApp." },

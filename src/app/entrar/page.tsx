@@ -126,7 +126,11 @@ export default async function EntrarPage({
           )}
           {erro && (
             <Banner kind="error">
-              {erro === "1" || erro === "confirmacao" ? "Não foi possível entrar pelo link. Tente de novo ou peça um novo código." : erro}
+              {erro === "1" || erro === "confirmacao"
+                ? "Não foi possível entrar pelo link. Tente de novo ou peça um novo código."
+                : erro === "link-expirado" || erro === "link"
+                  ? "Este link do WhatsApp já foi usado ou passou dos 30 minutos. Mande uma nova mensagem para o salão ou entre com seu e-mail."
+                  : erro}
             </Banner>
           )}
           <ClientLogin next={next} />

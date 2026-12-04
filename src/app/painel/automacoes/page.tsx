@@ -5,6 +5,8 @@ import { runAutomations } from "@/lib/automations";
 import { requireOwner } from "@/lib/session";
 import { platformConnection } from "@/lib/whatsapp";
 import { removeWhatsApp, runNow, saveAutomations, saveWhatsApp, sendWhatsAppTest } from "./actions";
+import { WhatsAppAgent, type AgentStatus } from "./whatsapp-agent";
+import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Automações | Agenda Inteligente" };
@@ -54,7 +56,7 @@ const phoneText = (p: string) => p.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) 
 export default async function AutomacoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; erro?: string; wa?: string; teste?: string; rodou?: string }>;
+  searchParams: Promise<{ ok?: string; erro?: string; wa?: string; teste?: string; rodou?: string; ia?: string }>;
 }) {
   const q = await searchParams;
   const { supabase, membership } = await requireOwner();
@@ -63,7 +65,7 @@ export default async function AutomacoesPage({
   after(runAutomations);
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: s.timezone }).format(new Date());
-  const [{ data: waStatus, error: waError }, { data: outbox }, { data: waitlist }] = await Promise.all([
+  const [{ data: waStatus, error: waError }, { data: outbox }, { data: waitlist }, agent, feature] = await Promise.all([
     supabase.rpc("salon_whatsapp_status", { p_salon: s.id }).maybeSingle<{ provider: string; connected_at: string; label: string }>(),
     supabase
       .from("message_outbox")
@@ -81,7 +83,13 @@ export default async function AutomacoesPage({
       .order("day")
       .limit(50)
       .returns<WaitRow[]>(),
+    supabase.rpc("whatsapp_agent_status", { p_salon: s.id }).maybeSingle<AgentStatus>(),
+    supabase.rpc("salon_has_feature", { p_salon: s.id, p_feature: "agente_whatsapp" }),
   ]);
+  const h = await headers();
+  const origin =
+    (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/$/, "") ||
+    `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}`;
   const notReady = !!waError || s.auto_reminders === undefined;
   const platform = platformConnection();
 
@@ -101,6 +109,8 @@ export default async function AutomacoesPage({
       {q.wa === "0" && <Notice>WhatsApp desconectado.</Notice>}
       {q.teste && <Notice kind="success">Teste enviado para a fila. Veja o resultado no histórico abaixo em alguns segundos.</Notice>}
       {q.rodou && <Notice kind="success">Automações conferidas agora.</Notice>}
+      {q.ia === "1" && <Notice kind="success">Atendente no WhatsApp ligado.</Notice>}
+      {q.ia === "0" && <Notice>Atendente no WhatsApp salvo (desligado).</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
       {notReady && (
         <Notice kind="error">
@@ -200,6 +210,12 @@ export default async function AutomacoesPage({
           <GhostButton>Enviar teste</GhostButton>
         </form>
       </Card>
+
+      <WhatsAppAgent
+        status={agent.error ? null : (agent.data ?? null)}
+        webhookUrl={`${origin}/api/whatsapp/${s.slug}`}
+        allowed={feature.error ? true : feature.data !== false}
+      />
 
       {/* O que sai sozinho */}
       <form action={saveAutomations} className="flex flex-col gap-4">
