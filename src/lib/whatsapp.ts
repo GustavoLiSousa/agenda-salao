@@ -31,6 +31,15 @@ export type WhatsAppConnection =
   | { provider: "zapi"; config: ZapiConfig }
   | { provider: "meta"; config: MetaConfig };
 
+/** Disparos que a Meta cobra como marketing; o resto é utilidade (lembretes, vaga, pesquisa). */
+export const isMarketingKind = (kind: string) => kind === "retorno" || kind === "carrinho";
+
+/**
+ * Preço aproximado por mensagem no Brasil (tabela da Meta, em reais), só
+ * para a estimativa do painel. A cobrança real vem na conta Meta do salão.
+ */
+export const META_PRICE_BRL = { utility: 0.035, marketing: 0.32 };
+
 export type SendResult = { ok: true; id?: string } | { ok: false; error: string; retry: boolean };
 
 const TIMEOUT_MS = 15_000;
@@ -66,8 +75,8 @@ async function sendMeta(cfg: MetaConfig, phone: string, message: string, kind: s
   const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.phone_number_id)}/messages`;
   // parâmetro de modelo não aceita quebra de linha
   const flat = message.replace(/\s*\n+\s*/g, " · ").replace(/\s{4,}/g, " ").slice(0, 1000);
-  // a Meta separa mensagem de marketing (retorno) das de utilidade
-  const template = (kind === "retorno" ? cfg.template_marketing : undefined) || cfg.template;
+  // a Meta separa mensagem de marketing (retorno, abandonado) das de utilidade
+  const template = (isMarketingKind(kind) ? cfg.template_marketing : undefined) || cfg.template;
   const body = template
     ? {
         messaging_product: "whatsapp",
