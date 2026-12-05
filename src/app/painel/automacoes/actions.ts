@@ -46,6 +46,21 @@ export async function saveAutomations(formData: FormData) {
   back("ok=1");
 }
 
+export async function saveWhatsAppLimit(formData: FormData) {
+  const { supabase, membership } = await requireOwner();
+  const limit = parseIntOrNull(formData.get("wa_monthly_limit"));
+  if (limit === null || limit < 0 || limit > 100000) fail("O limite precisa ser um número entre 0 e 100.000.");
+  const { error } = await supabase.from("salons").update({ wa_monthly_limit: limit }).eq("id", membership.salon.id);
+  if (error) {
+    if (/wa_monthly_limit|schema cache/i.test(error.message)) {
+      fail("O limite de WhatsApp ainda não foi ativado no banco. Rode o arquivo fase8_limite_whatsapp.sql no Supabase.");
+    }
+    fail(error.message);
+  }
+  revalidatePath("/painel/automacoes");
+  back("limite=1");
+}
+
 export async function saveWhatsApp(formData: FormData) {
   const { supabase, membership } = await requireOwner();
   const provider = String(formData.get("provider") ?? "");
