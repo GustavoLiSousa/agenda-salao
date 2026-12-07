@@ -43,7 +43,7 @@ export type AssistantSalon = {
 };
 
 type Link = { professional_id: string; service_id: string; price_cents: number | null; duration_min: number | null };
-type Catalog = { services: Service[]; professionals: Professional[]; links: Link[] };
+export type Catalog = { services: Service[]; professionals: Professional[]; links: Link[] };
 
 export function assistantConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -135,7 +135,7 @@ Hoje √© ${formatLongDate(new Date(), salon.timezone)} (${today}), ${now} no hor√
   }${clientName ? `\nNome do cliente: ${clientName}.` : ""}`;
 }
 
-async function loadCatalog(supabase: SupabaseClient, salonId: string): Promise<Catalog> {
+export async function loadCatalog(supabase: SupabaseClient, salonId: string): Promise<Catalog> {
   const [{ data: services }, { data: pros }] = await Promise.all([
     supabase
       .from("services")
@@ -161,7 +161,7 @@ async function loadCatalog(supabase: SupabaseClient, salonId: string): Promise<C
   return { services: services ?? [], professionals, links: links ?? [] };
 }
 
-function priceAndDuration(c: Catalog, serviceId: string, proId: string) {
+export function priceAndDuration(c: Catalog, serviceId: string, proId: string) {
   const s = c.services.find((x) => x.id === serviceId);
   const l = c.links.find((x) => x.service_id === serviceId && x.professional_id === proId);
   return { price: l?.price_cents ?? s?.price_cents ?? 0, duration: l?.duration_min ?? s?.duration_min ?? 0 };
@@ -170,7 +170,7 @@ function priceAndDuration(c: Catalog, serviceId: string, proId: string) {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HOUR = /^\d{1,2}:\d{2}$/;
 
-async function slotsFor(
+export async function slotsFor(
   supabase: SupabaseClient,
   proId: string,
   serviceId: string,

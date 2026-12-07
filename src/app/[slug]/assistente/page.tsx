@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
-import { LinkButton } from "@/components/ui";
 import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
-import { AssistantChat } from "./chat";
+import { AssistantModes } from "./modes";
+import { vapidPublicKey } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -66,21 +66,12 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="truncate font-display text-xl font-semibold">Assistente do {salon.name}</h1>
-          <p className="text-xs text-stone-500">Marca seu horário em poucos minutos</p>
+          <h1 className="truncate font-display text-xl font-semibold">{salon.name}</h1>
+          <p className="text-xs text-stone-500">Marque seu horário em poucos toques</p>
         </div>
       </div>
 
-      {available ? (
-        <AssistantChat slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
-      ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <p className="text-stone-600 dark:text-stone-300">
-            O assistente deste salão ainda não está disponível. Você pode marcar pela tela de agendamento.
-          </p>
-          <LinkButton href={`/${salon.slug}/agendar`}>Agendar horário</LinkButton>
-        </div>
-      )}
+      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
     </main>
   );
 }

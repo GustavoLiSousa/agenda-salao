@@ -41,7 +41,7 @@ async function saveSubscription(sub: PushSubscription) {
   if (error) throw new Error(error.message);
 }
 
-function usePush(publicKey: string) {
+export function usePush(publicKey: string) {
   const [state, setState] = useState<PushState>("loading");
   const [message, setMessage] = useState("");
 
