@@ -39,7 +39,7 @@ function RichText({ text }: { text: string }) {
   );
 }
 
-function ProposalCard({
+export function ProposalCard({
   slug,
   proposal,
   askPhone,

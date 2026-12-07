@@ -46,9 +46,10 @@ export function WhatsAppAgent({ status, webhookUrl, allowed }: { status: AgentSt
       <div>
         <h2 className="font-display text-lg font-semibold">Atendente no WhatsApp</h2>
         <p className="text-sm text-stone-500">
-          A cliente manda qualquer mensagem para o WhatsApp do salão e recebe na hora uma resposta só, com um link pessoal. O
-          link abre a agenda do salão já com a conta dela, e o assistente ajuda a escolher serviço, profissional e horário até
-          confirmar. Sem conversa fora do assunto. O link vale uma vez, por 30 minutos.
+          A cliente manda qualquer mensagem para o WhatsApp do salão e recebe na hora uma resposta só, com &quot;Bom dia&quot;,
+          &quot;Boa tarde&quot; ou &quot;Boa noite&quot; e um link pessoal. O link abre o salão já com a conta dela e guia passo a
+          passo: serviço, profissional, dia e horário, até confirmar. Sem conversa fora do assunto. O link vale uma vez, por 30
+          minutos. A cliente também pode agendar direto pelo app, como sempre.
         </p>
       </div>
       {!allowed && (

@@ -34,6 +34,12 @@ async function loadConfig(slug: string) {
   return cfg ? { ...s, cfg } : null;
 }
 
+/** "Bom dia", "Boa tarde" ou "Boa noite" pelo horário de Brasília. */
+function greeting() {
+  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  return h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+}
+
 const siteUrl = (req: Request) =>
   (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/$/, "") || new URL(req.url).origin;
 
@@ -110,9 +116,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
         if (!token) continue; // já respondeu este número há pouco
         const first = name?.trim().split(/\s+/)[0];
         const text =
-          `Olá${first ? `, ${first}` : ""}! 👋 Aqui é ${ctx.cfg.name}.\n\n` +
-          `Para ver os horários livres e agendar, toque no link abaixo. Ele já abre com a sua conta e vale por 30 minutos:\n` +
-          `${base}/w/${token}`;
+          `Olá${first ? `, ${first}` : ""}! ${greeting()} 👋\n` +
+          `Aqui é ${ctx.cfg.name}.\n\n` +
+          `Para concluirmos seu agendamento, toque no link a seguir. Lá você escolhe o serviço, o profissional, o dia e o horário, passo a passo:\n\n` +
+          `${base}/w/${token}\n\n` +
+          `O link já abre com a sua conta e vale por 30 minutos.`;
         const sent = await sendMetaText(
           { phone_number_id: ctx.cfg.phone_number_id, access_token: ctx.cfg.access_token },
           m.from,
