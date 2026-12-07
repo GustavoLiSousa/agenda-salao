@@ -2,19 +2,23 @@ import Link from "next/link";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { ADMIN_STATUS_LABEL, CLOSED, TONE_CLASS, fmtWhen, statusOf, supportError, waitingAdmin, type Ticket } from "@/lib/support";
 import { requireAdmin } from "@/lib/session";
+import { FalhasList } from "./falhas-list";
+import { FixText } from "./fix-text";
 
 export const metadata = { title: "Suporte | Administração" };
 
 export default async function AdminSuporte({ searchParams }: { searchParams: Promise<{ tipo?: string; ver?: string }> }) {
   const { tipo, ver } = await searchParams;
-  const kind = tipo === "ideia" ? "ideia" : "problema";
+  const tab = tipo === "ideia" || tipo === "falha" || tipo === "texto" ? tipo : "problema";
+  const kind = tab === "ideia" ? "ideia" : "problema";
   const todos = ver === "todos";
   const { supabase } = await requireAdmin();
   let query = supabase.from("support_tickets").select("*").eq("kind", kind).order("last_message_at", { ascending: false }).limit(200);
   if (!todos) query = query.not("status", "in", `(${CLOSED.join(",")})`);
-  const [{ data, error }, { data: counts }] = await Promise.all([
+  const [{ data, error }, { data: counts }, { count: openErrors }] = await Promise.all([
     query.returns<Ticket[]>(),
     supabase.from("support_tickets").select("kind, status, last_author").returns<Pick<Ticket, "kind" | "status" | "last_author">[]>(),
+    supabase.from("app_errors").select("id", { count: "exact", head: true }).is("resolved_at", null),
   ]);
   const pending = (k: string) =>
     (counts ?? []).filter((t) => t.kind === k && t.last_author === "usuario" && !CLOSED.includes(t.status)).length;
@@ -26,33 +30,38 @@ export default async function AdminSuporte({ searchParams }: { searchParams: Pro
     <main className="flex flex-col gap-4">
       <PageHeader
         title="Suporte"
-        subtitle="Chamados de problemas e ideias enviados por donos, profissionais e clientes."
+        subtitle="Chamados, ideias e falhas do app numa tela só."
         actions={
-          <Link href={href(kind, !todos)} className="text-sm text-brand-700 dark:text-brand-300">
-            {todos ? "Ver só os em aberto" : "Ver também os encerrados"}
-          </Link>
+          tab !== "texto" && (
+            <Link href={href(tab, !todos)} className="text-sm text-brand-700 dark:text-brand-300">
+              {todos ? "Ver só os em aberto" : "Ver também os encerrados"}
+            </Link>
+          )
         }
       />
-      <div className="flex gap-2">
-        {(["problema", "ideia"] as const).map((k) => {
-          const n = pending(k);
+      <div className="flex flex-wrap gap-2">
+        {(["problema", "ideia", "falha", "texto"] as const).map((k) => {
+          const n = k === "falha" ? (openErrors ?? 0) : k === "texto" ? 0 : pending(k);
           return (
             <Link
               key={k}
               href={href(k, todos)}
               className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium ${
-                kind === k
+                tab === k
                   ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900"
                   : "border border-stone-200 text-stone-600 dark:border-stone-700 dark:text-stone-300"
               }`}
             >
-              {k === "problema" ? "Problemas" : "Ideias"}
+              {{ problema: "Problemas", ideia: "Ideias", falha: "Falhas do app", texto: "Texto para correção" }[k]}
               {n > 0 && <span className="rounded-full bg-fuchsia-600 px-1.5 text-xs font-semibold text-white">{n}</span>}
             </Link>
           );
         })}
       </div>
-      {error && <Notice kind="error">{supportError(error.message)}</Notice>}
+      {tab === "falha" && <FalhasList todas={todos} />}
+      {tab === "texto" && <FixText />}
+      {(tab === "problema" || tab === "ideia") && error && <Notice kind="error">{supportError(error.message)}</Notice>}
+      {(tab === "problema" || tab === "ideia") && (
       <Card className="p-0">
         {list.length === 0 ? (
           <p className="px-4 py-6 text-sm text-stone-500">
@@ -86,6 +95,7 @@ export default async function AdminSuporte({ searchParams }: { searchParams: Pro
           </ul>
         )}
       </Card>
+      )}
     </main>
   );
 }

@@ -5,7 +5,8 @@ import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { CYCLES, LICENSE_STATUS, paymentSituation, todayBR } from "@/lib/license";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
-import { FEATURES, featureLabel, type Plan } from "@/lib/plans";
+import { featureLabel, type Plan } from "@/lib/plans";
+import { PlanPicker } from "./plan-picker";
 import { deletePayment, registerPayment, saveLicense, savePlanAssignment, setDomainStatus } from "../actions";
 
 export const metadata = { title: "Salão | Administração" };
@@ -122,14 +123,17 @@ export default async function AdminSalao({
           </p>
           <form action={savePlanAssignment} className="grid gap-3">
             <input type="hidden" name="salon_id" value={s.id} />
-            <Select label="Plano" name="plan_key" defaultValue={s.plan_key ?? ""}>
-              <option value="">Sem plano (tudo liberado)</option>
-              {(plans ?? []).map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.name} · {formatPrice(p.price_month_cents)}/mês{p.active ? "" : " (fora de venda)"}
-                </option>
-              ))}
-            </Select>
+            <PlanPicker
+              plans={(plans ?? []).map((p) => ({
+                key: p.key,
+                name: p.name,
+                price_month_cents: p.price_month_cents,
+                active: p.active,
+                features: p.features,
+              }))}
+              current={s.plan_key ?? null}
+              extras={s.extra_features ?? []}
+            />
             {(() => {
               // valor que o salão paga hoje x preço de tabela do plano escolhido
               const p = (plans ?? []).find((x) => x.key === s.plan_key) ?? null;
@@ -172,19 +176,6 @@ export default async function AdminSalao({
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="setup_waived" defaultChecked={!!s.setup_waived} /> Isentar a implantação (negociado)
             </label>
-            <details className="rounded-xl border border-stone-200 p-3 text-sm dark:border-stone-800">
-              <summary className="cursor-pointer font-medium">
-                Recursos extras liberados à parte{s.extra_features?.length ? ` (${s.extra_features.length})` : ""}
-              </summary>
-              <div className="mt-2 grid gap-1 sm:grid-cols-2">
-                {FEATURES.map((f) => (
-                  <label key={f.key} className="flex items-center gap-2">
-                    <input type="checkbox" name="extra_features" value={f.key} defaultChecked={s.extra_features?.includes(f.key)} />
-                    {f.label}
-                  </label>
-                ))}
-              </div>
-            </details>
             <Button className="justify-self-start">Salvar plano</Button>
           </form>
           {s.extra_features && s.extra_features.length > 0 && (

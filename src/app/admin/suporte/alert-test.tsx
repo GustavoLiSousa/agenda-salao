@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Button, Card } from "@/components/ui";
-import { testAlerts, type AlertTestState } from "./actions";
+import { testAlerts, type AlertTestState } from "./alert-actions";
 
 /** Testa na hora o e-mail, o relatório diário e o WhatsApp de alerta, mostrando o que deu certo. */
 export function AlertTest() {

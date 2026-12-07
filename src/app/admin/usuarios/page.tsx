@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { fmtDate, fmtDateTime, listRpc } from "@/lib/admin";
-import { formatPhone } from "@/lib/format";
+import { maskEmail, maskPhone } from "@/lib/mask";
 import { ROLES, rolesOf, type AdminUser, type Role } from "@/lib/roles";
 import { requireAdmin } from "@/lib/session";
 
@@ -9,8 +9,8 @@ export const metadata = { title: "Usuários | Administração" };
 
 const REQ: Record<string, string> = { pending: "aguardando", approved: "aprovado", declined: "recusado", cancelled: "cancelado" };
 
-export default async function AdminUsuarios({ searchParams }: { searchParams: Promise<{ papel?: string; q?: string }> }) {
-  const { papel = "", q = "" } = await searchParams;
+export default async function AdminUsuarios({ searchParams }: { searchParams: Promise<{ papel?: string; q?: string; apagado?: string }> }) {
+  const { papel = "", q = "", apagado } = await searchParams;
   const { supabase } = await requireAdmin();
   const { data, error } = await listRpc<AdminUser>(supabase, "admin_users");
   const all = (data ?? []).map((u) => ({ u, roles: rolesOf(u) }));
@@ -22,7 +22,8 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
 
   return (
     <main className="flex flex-col gap-4">
-      <PageHeader title="Usuários" subtitle={`${all.length} contas na plataforma. Uma pessoa pode ter mais de um papel.`} />
+      <PageHeader title="Usuários" subtitle={`${all.length} contas na plataforma. E-mail e telefone aparecem escondidos; abra a conta para ver completo (fica registrado).`} />
+      {apagado && <Notice kind="success">Conta apagada.</Notice>}
       {error && <Notice kind="error">Não consegui carregar: {error.message}</Notice>}
       <form className="flex gap-2">
         <input type="hidden" name="papel" value={papel} />
@@ -59,8 +60,10 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
             {rows.map(({ u, roles }) => (
               <li key={u.id} className="flex flex-col gap-1.5 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{u.name || "Sem nome"}</span>
-                  <span className="min-w-0 break-all text-sm text-stone-500">{u.email}</span>
+                  <Link href={`/admin/usuarios/${u.id}`} className="font-medium hover:underline">
+                    {u.name || "Sem nome"}
+                  </Link>
+                  <span className="min-w-0 break-all text-sm text-stone-500">{maskEmail(u.email)}</span>
                   {roles.map((r) => (
                     <Badge key={r} className={ROLES[r].cls}>
                       {ROLES[r].label}
@@ -79,7 +82,7 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
                   {u.client_of.map((c) => (
                     <li key={`c-${c.slug}`}>
                       Cliente do <b>{c.salon}</b>
-                      {c.name ? ` como ${c.name}` : ""} · {formatPhone(c.phone)}
+                      {c.name ? ` como ${c.name}` : ""} · {maskPhone(c.phone)}
                     </li>
                   ))}
                   {u.favorites
@@ -97,8 +100,13 @@ export default async function AdminUsuarios({ searchParams }: { searchParams: Pr
                       </li>
                     ))}
                 </ul>
-                <p className="text-[11px] text-stone-400">
-                  Criada em {fmtDate(u.created_at)} · último acesso {fmtDateTime(u.last_sign_in_at)}
+                <p className="flex flex-wrap items-center gap-x-3 text-[11px] text-stone-400">
+                  <span>
+                    Criada em {fmtDate(u.created_at)} · último acesso {fmtDateTime(u.last_sign_in_at)}
+                  </span>
+                  <Link href={`/admin/usuarios/${u.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand-300">
+                    Ver, ajustar ou apagar ›
+                  </Link>
                 </p>
               </li>
             ))}

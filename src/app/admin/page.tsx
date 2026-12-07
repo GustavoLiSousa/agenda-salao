@@ -63,7 +63,7 @@ export default async function AdminHome() {
         subtitle="O que precisa de você agora, e depois os números de todos os salões."
         actions={
           <Link
-            href="/admin/relatorio"
+            href="/admin/suporte?tipo=texto"
             className="rounded-xl bg-stone-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-stone-100 dark:text-stone-900"
           >
             Gerar relatório para correção
@@ -74,7 +74,7 @@ export default async function AdminHome() {
 
       <h2 className="-mb-2 text-sm font-semibold text-stone-500">Precisa de você agora</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Urgent href="/admin/falhas" label="Falhas abertas" value={errorCount.count ?? 0} hint="Ver falhas" hot={(errorCount.count ?? 0) > 0} />
+        <Urgent href="/admin/suporte?tipo=falha" label="Falhas abertas" value={errorCount.count ?? 0} hint="Ver falhas" hot={(errorCount.count ?? 0) > 0} />
         <Urgent href="/admin/suporte" label="Chamados esperando" value={support.pendingAdmin} hint="Responder" hot={support.pendingAdmin > 0} />
         <Urgent href="/admin/saloes" label="Licenças atrasadas" value={late.length} hint="Cobrar" hot={late.length > 0} />
         <Urgent href="/admin/saloes" label="Vencem em 7 dias" value={soon.length} hint="Avisar" hot={false} />
@@ -120,7 +120,7 @@ export default async function AdminHome() {
       <Card className="p-0">
         <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3 dark:border-stone-800">
           <h2 className="font-display text-lg font-semibold">Últimas falhas</h2>
-          <Link href="/admin/falhas" className="text-sm text-brand-700 dark:text-brand-300">
+          <Link href="/admin/suporte?tipo=falha" className="text-sm text-brand-700 dark:text-brand-300">
             Ver todas ›
           </Link>
         </div>
