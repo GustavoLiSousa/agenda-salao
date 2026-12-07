@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 import { AssistantModes } from "./modes";
+import { vapidPublicKey } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
         </div>
       </div>
 
-      <AssistantModes ai={available} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
+      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
     </main>
   );
 }

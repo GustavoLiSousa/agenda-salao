@@ -1,30 +1,43 @@
 "use server";
 
+import { after } from "next/server";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { loadCatalog, priceAndDuration, slotsFor, type Proposal } from "@/lib/assistant";
+import { loadCatalog, priceAndDuration, slotsFor, type Catalog } from "@/lib/assistant";
+import { claimTokens, rememberBookingToken } from "@/lib/client-area";
+import { deliverAll } from "@/lib/automations";
 import { formatDuration, formatPrice } from "@/lib/format";
+import { accountPhone, cleanPhone, isValidPhone } from "@/lib/phone";
 import { addDays, dayKey, formatLongDate, formatTime, todayIn } from "@/lib/time";
 
-// Atendimento guiado: o cliente toca nas opções (serviço, profissional, dia,
-// hora) e confirma. Não usa IA, então não custa nada e não depende de chave.
+// Atendimento guiado: a cliente toca nas opções (serviços, profissional, dia
+// e hora) como numa conversa. Não usa IA, então não custa nada por mensagem.
 
-const DAYS_SHOWN = 14;
+const DAYS_SHOWN = 21;
 const SEARCH_AHEAD = 30;
+const MAX_SERVICES = 4;
 
 export type GuideService = {
   id: string;
   name: string;
-  description: string | null;
   category: string | null;
   image_url: string | null;
   price_label: string;
   duration_label: string;
 };
 export type GuidePro = { id: string; name: string; photo_url: string | null; service_ids: string[] };
-export type GuideDay = { key: string; label: string };
+export type GuideDay = { key: string; weekday: string; day: string; month: string; today: boolean };
 export type GuideStart = { error?: string; services: GuideService[]; pros: GuidePro[]; days: GuideDay[] };
-export type GuideSlot = { time: string; proposal: Proposal };
-export type GuideSlots = { error?: string; day: string; dayLabel: string; moved: boolean; slots: GuideSlot[] };
+export type GuideItem = { service_id: string; professional_id: string; starts_at: string };
+export type GuideSlot = {
+  time: string;
+  when_label: string;
+  professional_name: string;
+  items: GuideItem[];
+  lines: { name: string; price_label: string }[];
+  total_label: string;
+};
+export type GuideSlots = { error?: string; slots: GuideSlot[]; nextDay: string | null };
 
 async function salonBySlug(slug: string) {
   const supabase = await createClient();
@@ -36,13 +49,16 @@ async function salonBySlug(slug: string) {
   return { supabase, salon };
 }
 
-function dayLabel(day: string, today: string) {
-  if (day === today) return "Hoje";
-  if (day === addDays(today, 1)) return "Amanhã";
-  const d = new Date(`${day}T12:00:00Z`);
-  const wd = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(d).replace(".", "");
-  const dm = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(d);
-  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${dm}`;
+function dayChip(key: string, today: string): GuideDay {
+  const d = new Date(`${key}T12:00:00Z`);
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { ...o, timeZone: "UTC" }).format(d).replace(".", "");
+  return {
+    key,
+    weekday: fmt({ weekday: "short" }).toUpperCase(),
+    day: fmt({ day: "2-digit" }),
+    month: fmt({ month: "short" }).toUpperCase(),
+    today: key === today,
+  };
 }
 
 export async function guideStart(slug: string): Promise<GuideStart> {
@@ -57,7 +73,6 @@ export async function guideStart(slug: string): Promise<GuideStart> {
       .map((s) => ({
         id: s.id,
         name: s.name,
-        description: s.description,
         category: s.category,
         image_url: s.image_url ?? null,
         price_label: formatPrice(s.price_cents),
@@ -69,60 +84,146 @@ export async function guideStart(slug: string): Promise<GuideStart> {
       photo_url: p.photo_url,
       service_ids: c.links.filter((l) => l.professional_id === p.id).map((l) => l.service_id),
     })),
-    days: Array.from({ length: DAYS_SHOWN }, (_, i) => {
-      const key = addDays(today, i);
-      return { key, label: dayLabel(key, today) };
-    }),
+    days: Array.from({ length: DAYS_SHOWN }, (_, i) => dayChip(addDays(today, i), today)),
   };
 }
 
+const doesAll = (c: Catalog, proId: string, serviceIds: string[]) =>
+  serviceIds.every((s) => c.links.some((l) => l.professional_id === proId && l.service_id === s));
+
 /**
- * Horários livres num dia. Sem profissional escolhido, junta os de todos que
- * fazem o serviço. Se o dia estiver cheio, procura o próximo dia com vaga.
+ * Horários de início livres num período. Com mais de um serviço, é o mesmo
+ * profissional fazendo um em seguida do outro: o segundo começa quando o
+ * primeiro termina, e assim por diante.
  */
-export async function guideSlots(slug: string, serviceId: string, proId: string, day: string): Promise<GuideSlots> {
-  const empty = { day, dayLabel: "", moved: false, slots: [] as GuideSlot[] };
+async function freeStarts(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  c: Catalog,
+  tz: string,
+  serviceIds: string[],
+  proIds: string[],
+  from: string,
+  to: string,
+) {
+  const out = new Map<number, GuideSlot>();
+  await Promise.all(
+    proIds.map(async (proId) => {
+      const pro = c.professionals.find((p) => p.id === proId)!;
+      const lists = await Promise.all(serviceIds.map((s) => slotsFor(supabase, proId, s, from, to)));
+      const sets = lists.map((l) => new Set(l.map((s) => Date.parse(s))));
+      const pd = serviceIds.map((s) => priceAndDuration(c, s, proId));
+      for (const start of sets[0]) {
+        if (start <= Date.now()) continue;
+        let cursor = start;
+        const items: GuideItem[] = [];
+        let ok = true;
+        for (let i = 0; i < serviceIds.length; i++) {
+          if (!sets[i].has(cursor)) {
+            ok = false;
+            break;
+          }
+          items.push({ service_id: serviceIds[i], professional_id: proId, starts_at: new Date(cursor).toISOString() });
+          cursor += pd[i].duration * 60_000;
+        }
+        if (!ok) continue;
+        const prev = out.get(start);
+        if (prev) continue; // sem preferência: fica o primeiro que aparecer
+        const total = pd.reduce((sum, x) => sum + x.price, 0);
+        out.set(start, {
+          time: formatTime(new Date(start), tz),
+          when_label: `${formatLongDate(new Date(start), tz)} às ${formatTime(new Date(start), tz)}`,
+          professional_name: pro.name,
+          items,
+          lines: serviceIds.map((s, i) => ({
+            name: c.services.find((x) => x.id === s)?.name ?? "",
+            price_label: formatPrice(pd[i].price),
+          })),
+          total_label: formatPrice(total),
+        });
+      }
+    }),
+  );
+  return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+}
+
+/** Horários livres no dia escolhido; se não houver, diz qual o próximo dia com vaga. */
+export async function guideSlots(slug: string, serviceIds: string[], proId: string, day: string): Promise<GuideSlots> {
   const { supabase, salon } = await salonBySlug(slug);
-  if (!salon) return { ...empty, error: "Salão não encontrado." };
+  if (!salon) return { error: "Salão não encontrado.", slots: [], nextDay: null };
   const tz = salon.timezone;
   const today = todayIn(tz);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today) day = today;
+  const ids = [...new Set(serviceIds)].slice(0, MAX_SERVICES);
 
   const c = await loadCatalog(supabase, salon.id);
-  const service = c.services.find((s) => s.id === serviceId);
-  const pros = c.professionals.filter(
-    (p) => (!proId || p.id === proId) && c.links.some((l) => l.professional_id === p.id && l.service_id === serviceId),
-  );
-  if (!service || !pros.length) return { ...empty, error: "Esse serviço não está disponível agora." };
-
-  // um pedido por profissional cobre o dia escolhido e os seguintes
-  const to = addDays(day, SEARCH_AHEAD);
-  const lists = await Promise.all(pros.map(async (p) => ({ p, starts: await slotsFor(supabase, p.id, serviceId, day, to) })));
-
-  const byTime = new Map<number, GuideSlot>();
-  for (const { p, starts } of lists) {
-    for (const s of starts) {
-      const t = Date.parse(s);
-      if (t <= Date.now() || byTime.has(t)) continue;
-      const pd = priceAndDuration(c, serviceId, p.id);
-      byTime.set(t, {
-        time: formatTime(s, tz),
-        proposal: {
-          service_id: serviceId,
-          service_name: service.name,
-          professional_id: p.id,
-          professional_name: p.name,
-          starts_at: new Date(t).toISOString(),
-          when_label: `${formatLongDate(s, tz)} às ${formatTime(s, tz)}`,
-          price_label: formatPrice(pd.price),
-          duration_label: formatDuration(pd.duration),
-        },
-      });
-    }
+  if (!ids.length || ids.some((s) => !c.services.some((x) => x.id === s))) {
+    return { error: "Esse serviço não está disponível agora.", slots: [], nextDay: null };
   }
-  const all = [...byTime.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
-  const firstDay = all.length ? dayKey(all[0].proposal.starts_at, tz) : null;
-  if (!firstDay) return { ...empty, dayLabel: dayLabel(day, today) };
-  const slots = all.filter((s) => dayKey(s.proposal.starts_at, tz) === firstDay);
-  return { day: firstDay, dayLabel: dayLabel(firstDay, today), moved: firstDay !== day, slots };
+  const pros = c.professionals.filter((p) => (!proId || p.id === proId) && doesAll(c, p.id, ids)).map((p) => p.id);
+  if (!pros.length) return { error: "Nenhum profissional faz tudo isso junto.", slots: [], nextDay: null };
+
+  const slots = await freeStarts(supabase, c, tz, ids, pros, day, day);
+  if (slots.length) return { slots, nextDay: null };
+  const later = await freeStarts(supabase, c, tz, ids, pros, addDays(day, 1), addDays(day, SEARCH_AHEAD));
+  return { slots: [], nextDay: later.length ? dayKey(later[0].items[0].starts_at, tz) : null };
+}
+
+/** Marca o que a cliente escolheu (um serviço ou vários em seguida). */
+export async function guideBook(
+  slug: string,
+  items: GuideItem[],
+  typedName: string,
+  typedPhone: string,
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/assistente`)}`);
+
+  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const name = String(meta.full_name ?? meta.name ?? "").trim() || typedName.trim();
+  let phone = accountPhone(meta) ?? "";
+  if (!phone) {
+    const { data: rows } = await supabase.from("clients").select("phone").eq("user_id", user.id).limit(1);
+    phone = String(rows?.[0]?.phone ?? "") || cleanPhone(typedPhone);
+  }
+  if (!name) return { error: "Informe seu nome." };
+  if (!isValidPhone(cleanPhone(phone))) return { error: "Informe seu WhatsApp com DDD." };
+  phone = cleanPhone(phone);
+
+  const list = (Array.isArray(items) ? items : []).slice(0, MAX_SERVICES).map((i) => ({
+    professional_id: String(i.professional_id),
+    service_id: String(i.service_id),
+    starts_at: String(i.starts_at),
+  }));
+  if (!list.length) return { error: "Escolha um horário." };
+
+  let tokens: string[] = [];
+  if (list.length === 1) {
+    const { data, error } = await supabase.rpc("book_as_guest", {
+      p_professional: list[0].professional_id,
+      p_service: list[0].service_id,
+      p_starts_at: list[0].starts_at,
+      p_name: name,
+      p_phone: phone,
+    });
+    if (error) return { error: error.message.replace(/^.*?ERROR:\s*/, "") };
+    tokens = [String(data)];
+  } else {
+    const { data, error } = await supabase.rpc("book_combo_as_guest", { p_items: list, p_name: name, p_phone: phone });
+    if (error) return { error: error.message.replace(/^.*?ERROR:\s*/, "") };
+    tokens = ((data ?? []) as string[]).map(String);
+  }
+  if (!tokens.length) return { error: "Não foi possível marcar. Tente de novo." };
+
+  after(deliverAll); // avisa o profissional no celular
+  await rememberBookingToken(tokens);
+  await claimTokens(supabase, tokens);
+  // conta sem nome ou sem WhatsApp: guarda o que ela digitou aqui
+  const patch: Record<string, string> = {};
+  if (!String(meta.name ?? "").trim() && typedName.trim()) patch.name = typedName.trim();
+  if (!accountPhone(meta)) patch.phone = phone;
+  if (Object.keys(patch).length) await supabase.auth.updateUser({ data: patch });
+  redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
 }

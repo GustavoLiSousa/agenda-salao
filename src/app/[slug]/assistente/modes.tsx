@@ -8,7 +8,7 @@ import { GuidedBooking } from "./guided";
 type Props = { slug: string; salonName: string; firstName: string | null; askPhone: boolean };
 
 /** Passo a passo (padrão, sem IA) ou conversa escrita com a IA, quando o salão tem. */
-export function AssistantModes({ ai, ...props }: Props & { ai: boolean }) {
+export function AssistantModes({ ai, pushKey, ...props }: Props & { ai: boolean; pushKey: string }) {
   const [mode, setMode] = useState<"guiado" | "ia">("guiado");
   if (mode === "ia") {
     return (
@@ -27,7 +27,7 @@ export function AssistantModes({ ai, ...props }: Props & { ai: boolean }) {
   return (
     <>
       <div className="flex-1 overflow-y-auto py-4">
-        <GuidedBooking {...props} />
+        <GuidedBooking {...props} pushKey={pushKey} />
       </div>
       <p className="border-t border-stone-200 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-center text-xs text-stone-500 dark:border-stone-800">
         {ai && (
