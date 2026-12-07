@@ -181,9 +181,10 @@ export default async function SalonPage({
           <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/20 to-transparent" />
           <Link
             href={`/minha-conta?salao=${salon.slug}`}
-            className="absolute right-4 top-[calc(1rem+env(safe-area-inset-top))] rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-stone-900 shadow-md backdrop-blur transition hover:bg-white"
+            aria-label="Voltar para a Central do cliente"
+            className="absolute left-4 top-[calc(1rem+env(safe-area-inset-top))] flex items-center gap-1 rounded-full bg-white/90 py-2 pl-3 pr-4 text-sm font-semibold text-stone-900 shadow-md backdrop-blur transition hover:bg-white"
           >
-            Central do cliente
+            <span aria-hidden className="text-lg leading-none">‹</span> Central do cliente
           </Link>
         </div>
         <div className="relative mx-auto -mt-16 flex max-w-2xl items-end gap-4 px-5">

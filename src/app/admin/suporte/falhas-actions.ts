@@ -13,5 +13,5 @@ export async function toggleResolved(formData: FormData) {
     .update({ resolved_at: resolved ? new Date().toISOString() : null })
     .eq("id", Number(formData.get("id")));
   revalidatePath("/admin", "layout");
-  redirect(`/admin/falhas${formData.get("ver") === "todas" ? "?ver=todas" : ""}`);
+  redirect(`/admin/suporte?tipo=falha${formData.get("ver") === "todas" ? "&ver=todos" : ""}`);
 }

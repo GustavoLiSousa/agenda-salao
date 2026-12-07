@@ -27,7 +27,7 @@ export async function sendDailyReport() {
     total
       ? "Segue o relatório do dia. Copie o texto abaixo (ou o arquivo anexo) e cole na conversa com o Claude para pedir as correções."
       : "Nenhuma falha aberta, nenhum problema relatado e nenhuma sugestão pendente. 🎉"
-  }</p><p><a href="${siteUrl()}/admin/relatorio">Abrir o relatório no painel</a></p>${
+  }</p><p><a href="${siteUrl()}/admin/suporte?tipo=texto">Abrir o texto para correção no painel</a></p>${
     total ? `<pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(report.text)}</pre>` : ""
   }`;
   const sent = await sendAdminEmailDetailed(
