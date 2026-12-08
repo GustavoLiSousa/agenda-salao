@@ -35,9 +35,9 @@ export function WhatsAppUsage({ usage, action }: { usage: Usage | null; action: 
       <div>
         <h2 className="font-display text-lg font-semibold">Mensagens do mês</h2>
         <p className="text-sm text-stone-500">
-          O WhatsApp funciona de dois jeitos. As respostas do atendente para quem chamou o salão não têm custo na Meta. Já os
-          avisos que o salão dispara (lembretes, vaga, pesquisa, retorno) são cobrados na conta Meta do salão, por isso têm um
-          limite por mês.
+          {usage.official
+            ? "As respostas para quem chamou o salão não têm custo na Meta. Já os avisos que o salão dispara (lembretes, vaga, pesquisa, retorno) são cobrados na conta Meta do salão, por isso têm um limite por mês."
+            : "Os avisos que o salão dispara (lembretes, vaga, pesquisa, retorno) têm um limite por mês. Com o WhatsApp por QR code não há custo por mensagem, mas o limite protege o número: mandar muita mensagem de uma vez pode fazer o WhatsApp bloquear o número."}
         </p>
       </div>
 
@@ -75,7 +75,7 @@ export function WhatsAppUsage({ usage, action }: { usage: Usage | null; action: 
           ? `Estimativa com a tabela da Meta para o Brasil: cerca de ${brl(META_PRICE_BRL.utility)} por mensagem de utilidade e ${brl(
               META_PRICE_BRL.marketing,
             )} por mensagem de marketing. O valor exato aparece na cobrança da Meta.`
-          : "A estimativa em reais aparece quando o salão está conectado pela API oficial do WhatsApp (Meta)."}
+          : "Sem custo por mensagem no WhatsApp por QR code. A estimativa em reais só vale para a API oficial (Meta)."}
       </p>
 
       {(full || usage.skipped > 0) && (

@@ -1,4 +1,5 @@
 import "server-only";
+import { sendQrText, type QrConfig } from "./evolution";
 
 /**
  * Envio de WhatsApp por provedor. Cada salão conecta o próprio número
@@ -7,15 +8,19 @@ import "server-only";
  * "não enviada" no histórico.
  *
  * Provedores (trocáveis; o resto do sistema não sabe qual é):
- *  - meta (PADRÃO): API oficial do WhatsApp (Meta Cloud API). Sem risco de
+ *  - meta: API oficial do WhatsApp (Meta Cloud API). Sem risco de
  *    banimento. Mensagem que a empresa inicia usa modelo aprovado pela Meta:
  *    um modelo "utilidade" (lembretes, vaga, pesquisa, abandonado) e um
  *    "marketing" (campanha de retorno), cada um com um campo de texto {{1}}.
+ *  - qrcode (PADRÃO quando a plataforma tem o servidor): WhatsApp ligado
+ *    lendo um QR code na tela Automações, pela Evolution API (lib/evolution).
+ *    Sem conta no Facebook. Não é oficial: o número pode ser bloqueado se
+ *    mandar mensagem em massa.
  *  - zapi: Z-API (https://z-api.io), opção alternativa. Conecta lendo um
  *    QR Code, como o WhatsApp Web. Não é oficial: o número pode ser banido.
  */
 
-export type WhatsAppProvider = "zapi" | "meta";
+export type WhatsAppProvider = "zapi" | "meta" | "qrcode";
 
 export type ZapiConfig = { instance: string; token: string; client_token?: string };
 export type MetaConfig = {
@@ -29,7 +34,8 @@ export type MetaConfig = {
 };
 export type WhatsAppConnection =
   | { provider: "zapi"; config: ZapiConfig }
-  | { provider: "meta"; config: MetaConfig };
+  | { provider: "meta"; config: MetaConfig }
+  | { provider: "qrcode"; config: QrConfig };
 
 /** Disparos que a Meta cobra como marketing; o resto é utilidade (lembretes, vaga, pesquisa). */
 export const isMarketingKind = (kind: string) => kind === "retorno" || kind === "carrinho";
@@ -104,6 +110,7 @@ export async function sendWhatsApp(
 ): Promise<SendResult> {
   try {
     if (conn.provider === "zapi") return await sendZapi(conn.config, phone, message);
+    if (conn.provider === "qrcode") return await sendQrText(conn.config, phone, message);
     return await sendMeta(conn.config, phone, message, kind);
   } catch (e) {
     return { ok: false, error: `Sem resposta do provedor: ${(e as Error).message}`.slice(0, 250), retry: true };
@@ -154,4 +161,24 @@ export async function sendMetaText(cfg: { phone_number_id: string; access_token:
   } catch (e) {
     return { ok: false, error: `Sem resposta da Meta: ${(e as Error).message}`.slice(0, 250), retry: true };
   }
+}
+
+/** "Bom dia", "Boa tarde" ou "Boa noite" pelo horário de Brasília. */
+export function greeting() {
+  const h = Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()),
+  );
+  return h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+/** Resposta única para quem escreve ao salão: saudação e o link pessoal de agendamento. */
+export function linkReplyText(name: string | null, salonName: string, url: string) {
+  const first = name?.trim().split(/\s+/)[0];
+  return (
+    `Olá${first ? `, ${first}` : ""}! ${greeting()} 👋\n` +
+    `Aqui é ${salonName}.\n\n` +
+    `Para concluirmos seu agendamento, toque no link a seguir. Lá você escolhe o serviço, o profissional, o dia e o horário, passo a passo:\n\n` +
+    `${url}\n\n` +
+    `O link já abre com a sua conta e vale por 30 minutos.`
+  );
 }

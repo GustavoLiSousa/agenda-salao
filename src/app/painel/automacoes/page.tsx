@@ -4,6 +4,8 @@ import { fmtDateTime } from "@/lib/admin";
 import { runAutomations } from "@/lib/automations";
 import { requireOwner } from "@/lib/session";
 import { platformConnection } from "@/lib/whatsapp";
+import { evolutionEnv } from "@/lib/evolution";
+import { QrConnect } from "./qr-connect";
 import { removeWhatsApp, runNow, saveAutomations, saveWhatsApp, saveWhatsAppLimit, sendWhatsAppTest } from "./actions";
 import { WhatsAppUsage, type Usage } from "./whatsapp-usage";
 import { WhatsAppAgent, type AgentStatus } from "./whatsapp-agent";
@@ -94,6 +96,7 @@ export default async function AutomacoesPage({
     `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host") ?? ""}`;
   const notReady = !!waError || s.auto_reminders === undefined;
   const platform = platformConnection();
+  const qrReady = !!evolutionEnv();
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-10">
@@ -130,7 +133,7 @@ export default async function AutomacoesPage({
             celular.
           </p>
         </div>
-        {waStatus ? (
+        {waStatus && waStatus.provider !== "qrcode" ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
             <span>
               ✅ Conectado pela <b>{waStatus.provider === "zapi" ? "Z-API (não oficial)" : "API oficial do WhatsApp"}</b> · {waStatus.label} · desde{" "}
@@ -142,7 +145,7 @@ export default async function AutomacoesPage({
               </button>
             </form>
           </div>
-        ) : platform ? (
+        ) : waStatus ? null : platform ? (
           <Notice>Por enquanto as mensagens saem pelo número da plataforma, com o nome do salão no início. Conecte o seu para sair do seu número.</Notice>
         ) : (
           <Notice>
@@ -151,8 +154,30 @@ export default async function AutomacoesPage({
           </Notice>
         )}
 
-        <details open={!waStatus} className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-          <summary className="cursor-pointer font-medium">Conectar pela API oficial do WhatsApp (Meta) · recomendado</summary>
+        {qrReady && (
+          <div className="flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3 dark:border-brand-900 dark:bg-brand-950/40">
+            <div>
+              <p className="font-medium">Conectar com QR code · recomendado</p>
+              <p className="text-sm text-stone-600 dark:text-stone-400">
+                Como no WhatsApp Web: leia o QR code com o celular do salão e pronto. Não precisa de conta no Facebook. Serve para
+                os lembretes e para responder quem chama o salão com o link de agendamento. Evite mandar promoção em massa: o
+                WhatsApp pode bloquear números que mandam muita mensagem para quem não é cliente.
+              </p>
+            </div>
+            <QrConnect
+              connected={waStatus?.provider === "qrcode" && waStatus.label.startsWith("Número")}
+              label={waStatus?.provider === "qrcode" ? waStatus.label : null}
+            />
+          </div>
+        )}
+
+        <details className="rounded-xl border border-stone-200 p-3 dark:border-stone-800" open={!qrReady && !waStatus}>
+          <summary className="cursor-pointer text-sm font-medium text-stone-500">
+            {qrReady ? "Outras formas de conectar (avançado)" : "Formas de conectar"}
+          </summary>
+          <div className="mt-3 flex flex-col gap-3">
+        <details className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+          <summary className="cursor-pointer text-sm font-medium">API oficial do WhatsApp (Meta) · precisa de conta no Facebook</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-stone-600 dark:text-stone-400">
             <li>
               No Meta Business (business.facebook.com), crie um app do tipo Empresa, adicione o produto WhatsApp e cadastre o
@@ -190,7 +215,7 @@ export default async function AutomacoesPage({
         </details>
 
         <details className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-          <summary className="cursor-pointer text-sm font-medium text-stone-500">Outra opção: Z-API (não oficial)</summary>
+          <summary className="cursor-pointer text-sm font-medium text-stone-500">Z-API (não oficial, paga à parte)</summary>
           <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
             Atenção: a Z-API conecta como se fosse o WhatsApp Web e não é autorizada pelo WhatsApp. Mensagens automáticas por ela
             podem fazer o número do salão ser bloqueado. Use só se aceitar esse risco.
@@ -204,6 +229,9 @@ export default async function AutomacoesPage({
               <Button>Salvar conexão</Button>
             </div>
           </form>
+        </details>
+
+          </div>
         </details>
 
         <form action={sendWhatsAppTest} className="flex flex-wrap items-end gap-2">
@@ -220,6 +248,7 @@ export default async function AutomacoesPage({
         status={agent.error ? null : (agent.data ?? null)}
         webhookUrl={`${origin}/api/whatsapp/${s.slug}`}
         allowed={feature.error ? true : feature.data !== false}
+        qrMode={qrReady && waStatus?.provider !== "meta"}
       />
 
       {/* O que sai sozinho */}

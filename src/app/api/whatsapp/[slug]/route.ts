@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { reportError } from "@/lib/report-error";
 import { supabaseEnv } from "@/lib/supabase/env";
-import { sendMetaText } from "@/lib/whatsapp";
+import { linkReplyText, sendMetaText } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -32,12 +32,6 @@ async function loadConfig(slug: string) {
   const { data } = await s.supabase.rpc("server_wa_config", { p_secret: s.secret, p_slug: slug });
   const cfg = (Array.isArray(data) ? data[0] : data) as Config | undefined;
   return cfg ? { ...s, cfg } : null;
-}
-
-/** "Bom dia", "Boa tarde" ou "Boa noite" pelo horário de Brasília. */
-function greeting() {
-  const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  return h >= 5 && h < 12 ? "Bom dia" : h >= 12 && h < 18 ? "Boa tarde" : "Boa noite";
 }
 
 const siteUrl = (req: Request) =>
@@ -114,13 +108,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
           p_name: name,
         });
         if (!token) continue; // já respondeu este número há pouco
-        const first = name?.trim().split(/\s+/)[0];
-        const text =
-          `Olá${first ? `, ${first}` : ""}! ${greeting()} 👋\n` +
-          `Aqui é ${ctx.cfg.name}.\n\n` +
-          `Para concluirmos seu agendamento, toque no link a seguir. Lá você escolhe o serviço, o profissional, o dia e o horário, passo a passo:\n\n` +
-          `${base}/w/${token}\n\n` +
-          `O link já abre com a sua conta e vale por 30 minutos.`;
+        const text = linkReplyText(name, ctx.cfg.name, `${base}/w/${token}`);
         const sent = await sendMetaText(
           { phone_number_id: ctx.cfg.phone_number_id, access_token: ctx.cfg.access_token },
           m.from,
