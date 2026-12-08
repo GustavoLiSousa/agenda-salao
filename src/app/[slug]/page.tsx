@@ -13,7 +13,6 @@ import type { MyAppointment } from "@/lib/client-area";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
-import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 import { getSalonBrand } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +53,6 @@ export default async function SalonPage({
     data: { user },
   } = await supabase.auth.getUser();
   if (origem === "app" && !user) redirect(loginHref);
-  const hasAssistant = assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
   const brand = await getSalonBrand(salon.slug);
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
@@ -634,7 +632,7 @@ export default async function SalonPage({
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200/80 bg-[#f7f5f2]/90 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-2xl gap-2">
           <Link
-            href={`/${salon.slug}/agendar`}
+            href={`/${salon.slug}/assistente`}
             className={`flex flex-1 items-center justify-center rounded-2xl py-4 text-base font-semibold shadow-lg transition active:scale-[0.99] ${
               brand?.brand_color
                 ? "text-white hover:brightness-110"
@@ -644,15 +642,6 @@ export default async function SalonPage({
           >
             Agendar horário
           </Link>
-          {hasAssistant && (
-            <Link
-              href={`/${salon.slug}/assistente`}
-              aria-label="Agendar com o assistente"
-              className="flex items-center justify-center gap-1.5 rounded-2xl border border-stone-300 bg-white px-4 text-sm font-semibold shadow-lg transition hover:border-stone-500 active:scale-[0.99] dark:border-stone-700 dark:bg-stone-900"
-            >
-              ✨ Assistente
-            </Link>
-          )}
         </div>
       </div>
     </main>
