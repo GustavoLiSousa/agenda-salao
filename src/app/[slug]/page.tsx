@@ -14,6 +14,7 @@ import { formatLongDate, formatTime } from "@/lib/time";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
 import { getSalonBrand } from "@/lib/brand";
+import { amenityItems, paymentItems } from "@/lib/amenities";
 
 export const dynamic = "force-dynamic";
 
@@ -142,13 +143,16 @@ export default async function SalonPage({
   const hasHours = hours.some((d) => d.length > 0);
   const status = hasHours ? openStatus(hours, salon.timezone) : null;
   const mapQuery = salon.address ? encodeURIComponent(`${salon.address}`) : null;
+  const amenities = amenityItems(salon);
+  const payments = paymentItems(salon);
+  const hasExtras = amenities.length > 0 || payments.length > 0 || !!salon.amenities_note;
 
   const sections = [
     { id: "servicos", label: packages.length > 0 ? "Avulsos" : "Serviços" },
     ...(packages.length > 0 ? [{ id: "pacotes", label: "Pacotes" }] : []),
     ...((professionals ?? []).length > 0 ? [{ id: "equipe", label: "Equipe" }] : []),
     { id: "avaliacoes", label: "Avaliações" },
-    ...(salon.address || hasHours || salon.whatsapp ? [{ id: "local", label: "Local e horário" }] : []),
+    ...(salon.address || hasHours || salon.whatsapp || hasExtras ? [{ id: "local", label: "Local e horário" }] : []),
   ];
 
   // agrupa por categoria
@@ -625,6 +629,13 @@ export default async function SalonPage({
                     </ul>
                   </div>
                 )}
+                {hasExtras && (
+                  <div className="flex flex-col gap-4 border-t border-stone-100 pt-4 dark:border-stone-800">
+                    {amenities.length > 0 && <InfoList title="Comodidades" items={amenities} />}
+                    {payments.length > 0 && <InfoList title="Formas de pagamento" items={payments} />}
+                    {salon.amenities_note && <p className="text-sm text-stone-500">{salon.amenities_note}</p>}
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -648,5 +659,24 @@ export default async function SalonPage({
         </div>
       </div>
     </main>
+  );
+}
+
+function InfoList({ title, items }: { title: string; items: { key: string; label: string; icon: string }[] }) {
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold">{title}</p>
+      <ul className="flex flex-wrap gap-2">
+        {items.map((i) => (
+          <li
+            key={i.key}
+            className="flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-sm dark:border-stone-700 dark:bg-stone-800"
+          >
+            <span aria-hidden>{i.icon}</span>
+            {i.label}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

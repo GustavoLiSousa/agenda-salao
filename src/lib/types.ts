@@ -34,6 +34,12 @@ export type Salon = {
   auto_nps?: boolean;
   google_review_url?: string | null;
   auto_recovery?: boolean;
+  // comodidades e formas de pagamento (Ajustes)
+  amenities?: string[] | null;
+  parking?: "nao" | "gratis" | "pago" | null;
+  parking_note?: string | null;
+  payment_methods?: string[] | null;
+  amenities_note?: string | null;
 };
 
 export type Professional = {

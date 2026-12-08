@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { paymentLine, type SalonExtras } from "@/lib/amenities";
 import { notFound } from "next/navigation";
 import { Card, GhostButton, Notice } from "@/components/ui";
 import { calendarEventFor, getAppointmentByToken } from "@/lib/appointment";
@@ -59,9 +60,14 @@ export default async function AgendamentoPage({
   // presença confirmada pelo lembrete e link do Google do salão (só existem depois do SQL das automações)
   const [{ data: confirmedAt }, { data: salonExtra }] = await Promise.all([
     supabase.rpc("confirmation_by_token", { p_token: token }),
-    supabase.from("salons").select("google_review_url").eq("slug", slug).maybeSingle<{ google_review_url: string | null }>(),
+    supabase
+      .from("salons")
+      .select("*")
+      .eq("slug", slug)
+      .maybeSingle<{ google_review_url?: string | null } & SalonExtras>(),
   ]);
   const googleUrl = salonExtra?.google_review_url ?? null;
+  const payLine = salonExtra ? paymentLine(salonExtra) : null;
   const canReview = a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
   // outros serviços da mesma visita (combo) e orientações de preparo
   const { data: visitData } = await supabase.rpc("visit_by_token", { p_token: token });
@@ -117,6 +123,7 @@ export default async function AgendamentoPage({
           Com {a.professional_name} · {formatDuration(minutes)} · {formatPrice(a.price_cents)}
         </p>
         {a.salon_address && <p className="text-sm text-stone-500">{a.salon_address}</p>}
+        {payLine && <p className="text-sm text-stone-500">💳 Pagamento no salão: {payLine}</p>}
       </Card>
 
       {others.length > 0 && (
