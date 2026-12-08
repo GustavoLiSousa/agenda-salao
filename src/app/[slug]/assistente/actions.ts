@@ -29,7 +29,7 @@ export async function askAssistant(slug: string, rawHistory: unknown): Promise<A
 
   const { data: salon } = await supabase
     .from("salons")
-    .select("id, slug, name, timezone, address, cancel_min_hours")
+    .select("*") // "*" para não quebrar se faltar alguma coluna opcional (comodidades)
     .eq("slug", slug)
     .maybeSingle<AssistantSalon>();
   if (!salon) return { error: "Salão não encontrado." };

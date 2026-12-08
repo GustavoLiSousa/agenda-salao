@@ -7,6 +7,7 @@ import { parseIntOrNull } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
 import { uploadImage } from "@/lib/upload";
 import { parseHex } from "@/lib/brand";
+import { parseExtras } from "@/lib/amenities";
 
 export async function saveSettings(formData: FormData) {
   const { supabase, membership } = await requireSalon();
@@ -72,6 +73,17 @@ export async function saveSettings(formData: FormData) {
     })
     .eq("id", membership.salon.id);
   if (error) fail(error.message);
+
+  // Comodidades e pagamento (separado: se o SQL ainda não rodou, o resto já foi salvo)
+  const { error: extrasError } = await supabase.from("salons").update(parseExtras(formData)).eq("id", membership.salon.id);
+  if (extrasError) {
+    revalidatePath("/painel", "layout");
+    fail(
+      /amenities|parking|payment_methods|column/i.test(extrasError.message)
+        ? "Os outros ajustes foram salvos, mas comodidades e pagamento ainda não: falta rodar a atualização do banco (comodidades_e_pagamentos.sql)."
+        : `Os outros ajustes foram salvos, mas comodidades e pagamento não: ${extrasError.message}`,
+    );
+  }
 
   // Ponto no mapa (só mexe se o dono mudou nesta tela)
   if (formData.get("location_changed") === "1") {

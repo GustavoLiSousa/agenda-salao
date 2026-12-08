@@ -9,6 +9,7 @@ import { getSalonPlan, requireOwner } from "@/lib/session";
 import { isValidPoint } from "@/lib/geo";
 import { saveSettings } from "./actions";
 import { LocationPicker } from "./location-picker";
+import { AmenitiesFields } from "./amenities-fields";
 
 export const metadata = { title: "Ajustes | Agenda Inteligente" };
 
@@ -184,6 +185,19 @@ export default async function ConfiguracoesPage({
             hint="Com bairro e cidade fica mais fácil o cliente achar."
           />
           <Field label="Instagram" name="instagram" defaultValue={s.instagram ?? ""} placeholder="@seusalao" />
+        </Section>
+
+        <Section
+          title="Comodidades e pagamento"
+          desc="Aparece na página do salão para o cliente saber o que encontra e como pode pagar. Só aparece o que você marcar."
+        >
+          <AmenitiesFields
+            amenities={s.amenities ?? []}
+            parking={s.parking ?? ""}
+            parkingNote={s.parking_note ?? ""}
+            payments={s.payment_methods ?? []}
+            note={s.amenities_note ?? ""}
+          />
         </Section>
 
         <Section

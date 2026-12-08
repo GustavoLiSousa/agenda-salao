@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { extrasForPrompt, type SalonExtras } from "@/lib/amenities";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MyAppointment } from "./client-area";
 import { formatDuration, formatPrice } from "./format";
@@ -40,7 +41,7 @@ export type AssistantSalon = {
   timezone: string;
   address: string | null;
   cancel_min_hours: number;
-};
+} & SalonExtras;
 
 type Link = { professional_id: string; service_id: string; price_cents: number | null; duration_min: number | null };
 export type Catalog = { services: Service[]; professionals: Professional[]; links: Link[] };
@@ -128,11 +129,11 @@ Regras:
       ? `Cancelamento e remarcação só até ${salon.cancel_min_hours}h antes.`
       : ""
   }
-- Pagamento, sinal ou dúvidas que você não sabe: oriente a falar com o salão.
+- Formas de pagamento e comodidades: responda só com o que está informado abaixo. Sinal ou dúvidas que você não sabe: oriente a falar com o salão.
 
 Hoje é ${formatLongDate(new Date(), salon.timezone)} (${today}), ${now} no horário do salão.${
     salon.address ? `\nEndereço do salão: ${salon.address}.` : ""
-  }${clientName ? `\nNome do cliente: ${clientName}.` : ""}`;
+  }${extrasForPrompt(salon)}${clientName ? `\nNome do cliente: ${clientName}.` : ""}`;
 }
 
 export async function loadCatalog(supabase: SupabaseClient, salonId: string): Promise<Catalog> {
