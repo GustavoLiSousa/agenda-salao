@@ -71,7 +71,7 @@ export function ShareLink({ slug, salonName }: { slug: string; salonName: string
           WhatsApp
         </a>
         <a
-          href={`/${slug}`}
+          href={`/${slug}?pagina=1`}
           target="_blank"
           className={`${btn} border border-stone-300 bg-white text-stone-800 hover:border-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100`}
         >

@@ -69,7 +69,7 @@ export function SalonCard({ s, saved, back = "/minha-conta" }: { s: SalonSummary
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-start gap-2">
-        <Link href={`/${s.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
+        <Link href={`/${s.slug}?pagina=1`} className="flex min-w-0 flex-1 items-center gap-3">
           {s.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={s.logo_url} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
@@ -96,13 +96,13 @@ export function SalonCard({ s, saved, back = "/minha-conta" }: { s: SalonSummary
         <FavoriteButton salonId={s.id} saved={saved} back={back} />
       </div>
       <Link
-        href={`/${s.slug}`}
+        href={`/${s.slug}?pagina=1`}
         className="rounded-xl bg-[linear-gradient(110deg,#c026d3,#f43f5e_60%,#fb923c)] px-4 py-3 text-center text-sm font-semibold text-white shadow-md shadow-fuchsia-900/20 transition hover:opacity-95"
       >
         Abrir salão
       </Link>
       <div className="grid grid-cols-3 gap-2">
-        <SalonAction href={`/${s.slug}/agendar`} icon="calendar" label="Agendar" />
+        <SalonAction href={`/${s.slug}/assistente`} icon="calendar" label="Agendar" />
         {s.address ? (
           <SalonAction
             href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address)}`}

@@ -8,7 +8,7 @@ export function NearbyList({ salons }: { salons: SalonSummary[] }) {
       {salons.map((s) => (
         <li key={s.id}>
           <Link
-            href={`/${s.slug}`}
+            href={`/${s.slug}?pagina=1`}
             className="flex items-center gap-3 px-4 py-3 transition hover:bg-stone-50 dark:hover:bg-stone-800/60"
           >
             {s.logo_url ? (

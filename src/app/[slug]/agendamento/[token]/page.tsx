@@ -92,7 +92,7 @@ export default async function AgendamentoPage({
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 px-5 py-6">
-      <Link href={`/${slug}`} className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
+      <Link href={`/${slug}?pagina=1`} className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
         ‹ {a.salon_name}
       </Link>
 

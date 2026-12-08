@@ -196,7 +196,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
           ) : (
             <span className={`${pill} opacity-40`}>Sem WhatsApp</span>
           )}
-          <Link href={`/${slug}`} className={pill}>
+          <Link href={`/${slug}?pagina=1`} className={pill}>
             Página do salão
           </Link>
         </div>
