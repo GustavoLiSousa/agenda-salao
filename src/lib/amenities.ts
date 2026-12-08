@@ -2,12 +2,12 @@
 // As chaves ficam gravadas em salons.amenities / salons.payment_methods.
 
 export const AMENITIES = [
-  { key: "wifi", label: "Wi-Fi grátis", icon: "📶" },
-  { key: "acessivel", label: "Acessível para PCD", icon: "♿" },
-  { key: "criancas", label: "Atende crianças", icon: "🧒" },
-  { key: "ar", label: "Ar-condicionado", icon: "❄️" },
-  { key: "cafe", label: "Café e água", icon: "☕" },
-  { key: "pets", label: "Aceita pets", icon: "🐾" },
+  { key: "wifi", label: "Wi-Fi grátis", icon: "wifi" },
+  { key: "acessivel", label: "Acessível para PCD", icon: "acessivel" },
+  { key: "criancas", label: "Atende crianças", icon: "criancas" },
+  { key: "ar", label: "Ar-condicionado", icon: "ar" },
+  { key: "cafe", label: "Café e água", icon: "cafe" },
+  { key: "pets", label: "Aceita pets", icon: "pets" },
 ] as const;
 
 export const PARKING = [
@@ -18,12 +18,12 @@ export const PARKING = [
 ] as const;
 
 export const PAYMENT_METHODS = [
-  { key: "pix", label: "PIX", icon: "⚡" },
-  { key: "dinheiro", label: "Dinheiro", icon: "💵" },
-  { key: "debito", label: "Cartão de débito", icon: "💳" },
-  { key: "credito", label: "Cartão de crédito", icon: "💳" },
-  { key: "parcelado", label: "Crédito parcelado", icon: "🗓️" },
-  { key: "vale", label: "Vale-refeição/benefício", icon: "🎟️" },
+  { key: "pix", label: "PIX", icon: "pix" },
+  { key: "dinheiro", label: "Dinheiro", icon: "dinheiro" },
+  { key: "debito", label: "Cartão de débito", icon: "cartao" },
+  { key: "credito", label: "Cartão de crédito", icon: "cartao" },
+  { key: "parcelado", label: "Crédito parcelado", icon: "parcelado" },
+  { key: "vale", label: "Vale-refeição/benefício", icon: "vale" },
 ] as const;
 
 export type SalonExtras = {
@@ -34,20 +34,21 @@ export type SalonExtras = {
   amenities_note?: string | null;
 };
 
+/** icon = nome do ícone em src/components/amenity-icons.tsx */
 export type InfoItem = { key: string; label: string; icon: string };
 
 /** Comodidades marcadas, com o estacionamento no meio, prontas para mostrar. */
 export function amenityItems(s: SalonExtras): InfoItem[] {
   const set = new Set(s.amenities ?? []);
   const items: InfoItem[] = AMENITIES.filter((a) => set.has(a.key)).map((a) => ({ ...a }));
-  if (s.parking === "gratis") items.push({ key: "parking", label: "Estacionamento grátis", icon: "🅿️" });
+  if (s.parking === "gratis") items.push({ key: "parking", label: "Estacionamento grátis", icon: "parking" });
   if (s.parking === "pago")
     items.push({
       key: "parking",
       label: `Estacionamento pago${s.parking_note ? ` (${s.parking_note})` : ""}`,
-      icon: "🅿️",
+      icon: "parking",
     });
-  if (s.parking === "nao") items.push({ key: "parking", label: "Sem estacionamento próprio", icon: "🚗" });
+  if (s.parking === "nao") items.push({ key: "parking", label: "Sem estacionamento próprio", icon: "sem_parking" });
   return items;
 }
 
