@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import { whatsappLink } from "@/lib/format";
 
 /**
- * Link do assistente de IA para o salão mandar no WhatsApp (ou deixar na
- * mensagem automática de saudação do WhatsApp Business).
+ * Link do atendimento passo a passo (com IA opcional) para o salão deixar na
+ * mensagem automática de saudação do WhatsApp Business. Funciona sem IA.
  */
-export function AssistantLink({ slug, salonName }: { slug: string; salonName: string }) {
+export function AssistantLink({ slug, salonName, ai = false }: { slug: string; salonName: string; ai?: boolean }) {
   const [url, setUrl] = useState(`/${slug}/assistente`);
   const [copied, setCopied] = useState<"link" | "msg" | null>(null);
   useEffect(() => setUrl(`${window.location.origin}/${slug}/assistente`), [slug]);
-  const message = `Olá! Que bom falar com você 💇 Para marcar seu horário no ${salonName} na hora, sem esperar resposta, fale com nosso assistente: ${url}`;
+  const message = `Olá! Que bom falar com você 💇 Para marcar seu horário no ${salonName} na hora, sem esperar resposta, toque no link e siga o passo a passo: ${url}`;
 
   async function copy(what: "link" | "msg") {
     await navigator.clipboard.writeText(what === "link" ? url : message);
@@ -29,10 +29,10 @@ export function AssistantLink({ slug, salonName }: { slug: string; salonName: st
           ✨
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold">Assistente de IA do salão</p>
+          <p className="text-sm font-semibold">Link para a saudação do WhatsApp</p>
           <p className="text-xs text-stone-500">
-            Mande este link no WhatsApp. O cliente entra na conta e a IA ajuda a escolher serviço, ver horários e
-            marcar.
+            O cliente entra na conta e é guiado passo a passo: serviço, profissional, dia e horário.
+            {ai && " Se preferir, pode conversar com o assistente de IA."}
           </p>
         </div>
       </div>

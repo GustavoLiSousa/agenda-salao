@@ -59,8 +59,8 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
   const salon = membership.salon;
   const tz = salon.timezone;
   const owner = membership.role === "owner";
-  // link do assistente de IA: só para o dono e só se o plano tiver
-  const showAssistant = owner && assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
+  // link do atendimento passo a passo: sempre para o dono; a IA é extra, se o plano tiver
+  const assistantAi = owner && assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
   // Funcionário sem permissão vê só a própria agenda e não vê valores.
   const onlyMine = !can(membership, "agenda_equipe");
   const myPro = membership.professional_id;
@@ -441,7 +441,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         {/* Coluna lateral */}
         <div className="flex flex-col gap-4">
           <ShareLink slug={salon.slug} salonName={salon.name} />
-          {showAssistant && <AssistantLink slug={salon.slug} salonName={salon.name} />}
+          {owner && <AssistantLink slug={salon.slug} salonName={salon.name} ai={assistantAi} />}
           {/* Atendimentos concluídos no mês */}
           <Card className="p-0">
             <div className="border-b border-stone-100 px-4 py-3 dark:border-stone-800">
