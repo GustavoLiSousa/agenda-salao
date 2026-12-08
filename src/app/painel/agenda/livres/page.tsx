@@ -7,7 +7,9 @@ import { requireSalon } from "@/lib/session";
 import { freeSlots, toRanges } from "@/lib/free-slots";
 import { can } from "@/lib/permissions";
 import { addDays, isValidDay, shortDay, todayIn } from "@/lib/time";
-import { ShareArt } from "./share-art";
+import { listArtBackgrounds } from "@/lib/art-backgrounds";
+import { parseHex } from "@/lib/brand";
+import { ArtStudio } from "./art-studio";
 
 export const metadata = { title: "Horários livres | Agenda Inteligente" };
 
@@ -49,6 +51,9 @@ export default async function LivresPage({
   const hasAny = lines.length > 1;
   lines.push("", `Agende pelo link: ${link}`);
   const text = lines.join("\n");
+
+  const backgrounds = days === 1 ? await listArtBackgrounds(supabase, salon.id) : [];
+  const brand1 = parseHex(salon.brand_color);
 
   const qs = (p: Record<string, string>) => {
     const s = new URLSearchParams({ data: day, dias: String(days), ...(prof ? { prof } : {}), ...p });
@@ -98,10 +103,14 @@ export default async function LivresPage({
       </Card>
 
       {days === 1 && (
-        <ShareArt
-          src={`/painel/agenda/livres/arte?${new URLSearchParams({ data: day, ...(prof ? { prof } : {}) })}`}
+        <ArtStudio
+          query={{ data: day, ...(prof ? { prof } : {}) }}
           fileName={`horarios-livres-${day}.png`}
           caption={text}
+          backgrounds={backgrounds}
+          coverUrl={salon.cover_url ?? null}
+          canUpload={membership.role === "owner"}
+          brandColors={brand1 ? [brand1, parseHex(salon.brand_color_2) ?? brand1] : null}
         />
       )}
 
