@@ -35,7 +35,7 @@ type OutboxRow = {
   body: string;
   link_path: string | null;
   kind: string;
-  provider: "zapi" | "meta" | null;
+  provider: "zapi" | "meta" | "qrcode" | null;
   config: Record<string, string> | null;
 };
 
@@ -57,8 +57,7 @@ export async function deliverWhatsApp() {
 
     let failed = 0;
     let firstError = "";
-    await Promise.all(
-      rows.map(async (r) => {
+    const handle = async (r: OutboxRow) => {
         const own = r.provider && r.config ? ({ provider: r.provider, config: r.config } as unknown as WhatsAppConnection) : null;
         const conn = own ?? fallback;
         if (!conn) {
@@ -86,8 +85,20 @@ export async function deliverWhatsApp() {
           p_error: res.ok ? null : res.error,
           p_provider_id: res.ok ? (res.id ?? null) : null,
         });
+    };
+    // WhatsApp por QR code: uma mensagem de cada vez por salão (parece gente,
+    // não robô, e protege o número); os outros provedores vão juntos.
+    const bySalon = new Map<string, OutboxRow[]>();
+    for (const r of rows) {
+      if (r.provider !== "qrcode") continue;
+      bySalon.set(r.salon_id, [...(bySalon.get(r.salon_id) ?? []), r]);
+    }
+    await Promise.all([
+      ...rows.filter((r) => r.provider !== "qrcode").map(handle),
+      ...[...bySalon.values()].map(async (list) => {
+        for (const r of list) await handle(r);
       }),
-    );
+    ]);
     if (failed) {
       await reportError({
         source: "servidor",

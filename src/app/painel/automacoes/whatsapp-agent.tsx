@@ -2,7 +2,14 @@ import { Button, Card, Field, Notice } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { saveWhatsAppAgent } from "./actions";
 
-export type AgentStatus = { enabled: boolean; verify_token: string; has_app_secret: boolean; meta_connected: boolean };
+export type AgentStatus = {
+  enabled: boolean;
+  verify_token: string;
+  has_app_secret: boolean;
+  meta_connected: boolean;
+  /** só a partir do SQL da fase 10 */
+  provider?: string | null;
+};
 
 function Step({ n, title, done, open, children }: { n: number; title: string; done?: boolean; open?: boolean; children: React.ReactNode }) {
   return (
@@ -40,7 +47,19 @@ function Copy({ label, value }: { label: string; value: string }) {
  * recebe uma resposta só, com o link pessoal que abre o assistente de agenda
  * já com a conta dela. Passo a passo para o dono configurar no app da Meta.
  */
-export function WhatsAppAgent({ status, webhookUrl, allowed }: { status: AgentStatus | null; webhookUrl: string; allowed: boolean }) {
+export function WhatsAppAgent({
+  status,
+  webhookUrl,
+  allowed,
+  qrMode,
+}: {
+  status: AgentStatus | null;
+  webhookUrl: string;
+  allowed: boolean;
+  /** WhatsApp por QR code: só liga/desliga, sem passos na Meta */
+  qrMode: boolean;
+}) {
+  if (qrMode && status) return <QrAgent status={status} allowed={allowed} />;
   return (
     <Card className="flex flex-col gap-4">
       <div>
@@ -123,6 +142,45 @@ export function WhatsAppAgent({ status, webhookUrl, allowed }: { status: AgentSt
             que a cliente mandou nas últimas 24 horas.
           </p>
         </>
+      )}
+    </Card>
+  );
+}
+
+/** Com o WhatsApp ligado por QR code a resposta automática é só um botão. */
+function QrAgent({ status, allowed }: { status: AgentStatus; allowed: boolean }) {
+  const connected = status.provider === "qrcode";
+  return (
+    <Card className="flex flex-col gap-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold">Resposta automática com o link</h2>
+        <p className="text-sm text-stone-500">
+          Quando alguém manda mensagem para o WhatsApp do salão, recebe na hora uma resposta só: &quot;Olá, Fulano! Boa tarde 👋&quot;
+          e um link pessoal que abre o atendimento passo a passo (serviço, profissional, dia e horário). A mesma pessoa só recebe
+          o link de novo depois de 6 horas, e o resto da conversa continua com você, no WhatsApp, normalmente.
+        </p>
+      </div>
+      {!allowed && (
+        <Notice>
+          A resposta automática faz parte dos planos mais completos e pode ser contratada à parte nos outros. Fale com o suporte
+          para liberar.
+        </Notice>
+      )}
+      {!connected ? (
+        <Notice>Conecte o WhatsApp do salão pelo QR code, logo acima, para ligar a resposta automática.</Notice>
+      ) : (
+        <form action={saveWhatsAppAgent} className="flex flex-col gap-3">
+          <label className="flex items-center gap-3 rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+            <input type="checkbox" name="enabled" defaultChecked={status.enabled} className="h-5 w-5 accent-emerald-600" />
+            <span className="font-medium">Responder quem chama o salão com o link de agendamento</span>
+          </label>
+          <div>
+            <Button>Salvar</Button>
+          </div>
+          {status.enabled && (
+            <p className="text-xs text-stone-500">Para testar, mande um &quot;oi&quot; de outro celular para o número do salão.</p>
+          )}
+        </form>
       )}
     </Card>
   );
