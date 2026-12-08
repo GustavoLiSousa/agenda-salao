@@ -30,10 +30,13 @@ export default async function SalonPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ origem?: string }>;
+  searchParams: Promise<{ origem?: string; pagina?: string }>;
 }) {
   const { slug } = await params;
-  const { origem } = await searchParams;
+  const { origem, pagina } = await searchParams;
+  // O link do salão (WhatsApp, Instagram) cai direto no agendamento passo a passo.
+  // A página com fotos, avaliações e endereço fica em /<slug>?pagina=1 (e no app instalado).
+  if (!origem && pagina === undefined) redirect(`/${slug}/assistente`);
 
   if (!isSupabaseConfigured()) {
     return (
@@ -46,7 +49,7 @@ export default async function SalonPage({
   const supabase = await createClient();
   const { data: salon } = await supabase.from("salons").select("*").eq("slug", slug).maybeSingle<Salon>();
   if (!salon) notFound();
-  const loginHref = `/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}`)}`;
+  const loginHref = `/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}?pagina=1`)}`;
 
   // Aberto pelo atalho do celular: primeiro entra na conta, depois vê o salão
   const {
@@ -196,10 +199,10 @@ export default async function SalonPage({
           </div>
           <div className="ml-auto pb-1">
             {user ? (
-              <FavoriteButton salonId={salon.id} saved={!!fav} back={`/${salon.slug}`} />
+              <FavoriteButton salonId={salon.id} saved={!!fav} back={`/${salon.slug}?pagina=1`} />
             ) : (
               <Link
-                href={`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}`)}`}
+                href={`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}?pagina=1`)}`}
                 className="flex flex-col items-center rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
               >
                 <span className="text-lg leading-none">♡</span>
@@ -509,7 +512,7 @@ export default async function SalonPage({
           ) : (
             !user && (
               <Link
-                href={`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}#avaliacoes`)}`}
+                href={`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}?pagina=1#avaliacoes`)}`}
                 className="mb-4 block text-sm text-brand-700 dark:text-brand-300"
               >
                 Já foi atendido aqui? Entre para avaliar ›

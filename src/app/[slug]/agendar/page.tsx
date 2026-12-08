@@ -92,7 +92,7 @@ export default async function AgendarPage({
       <div>
         <div className="flex items-center justify-between gap-3">
           <Link
-            href={`/${salon.slug}`}
+            href={`/${salon.slug}?pagina=1`}
             className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100"
           >
             ‹ {salon.name}

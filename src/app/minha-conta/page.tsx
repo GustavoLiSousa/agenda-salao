@@ -176,7 +176,7 @@ export default async function MinhaContaPage({
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(90%_140%_at_100%_0%,#c026d3_0%,transparent_55%),radial-gradient(80%_120%_at_0%_100%,#f97316_0%,transparent_60%),linear-gradient(135deg,#1e1033,#3b0d3f)]" />
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           {salon ? (
-            <Link href={`/${salon.slug}`} className="truncate text-sm text-white/75 hover:text-white">
+            <Link href={`/${salon.slug}?pagina=1`} className="truncate text-sm text-white/75 hover:text-white">
               ‹ {salon.name}
             </Link>
           ) : (
