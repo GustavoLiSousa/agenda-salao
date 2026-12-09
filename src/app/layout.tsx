@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ErrorReporter } from "@/components/error-reporter";
+import { VersionWatcher } from "@/components/version-watcher";
 import "./globals.css";
 
 // Fontes guardadas no projeto (licença OFL): o build não depende de baixar do Google
@@ -46,6 +47,7 @@ export default function RootLayout({
       <body className={`${inter.variable} ${playfair.variable} font-sans antialiased`}>
         {children}
         <ErrorReporter />
+        <VersionWatcher />
       </body>
     </html>
   );
