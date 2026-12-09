@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   ArrowRight,
   Bell,
   Check,
@@ -29,6 +30,7 @@ import {
   verifyCode,
   type ClientAuthState,
 } from "@/app/minha-conta/entrar/actions";
+import { sendAccessHelp, type AccessHelpState } from "./support-actions";
 
 type AuthView = "login" | "first-access" | "forgot-password";
 
@@ -55,15 +57,12 @@ export function LoginScreen({
   notice,
   salonBrand,
   backHref,
-  supportWhatsapp,
   siteUrl,
 }: {
   next: string;
   notice: LoginNotice | null;
   salonBrand: { name: string; logo_url: string | null } | null;
   backHref: string | null;
-  /** WhatsApp de vendas/suporte (NEXT_PUBLIC_SALES_WHATSAPP). Sem ele, os botões de WhatsApp ficam escondidos. */
-  supportWhatsapp: string | null;
   siteUrl: string | null;
 }) {
   const [view, setView] = useState<AuthView>("login");
@@ -86,9 +85,6 @@ export function LoginScreen({
     setShowPassword(false);
     setFlowKey((k) => k + 1);
   };
-
-  const supportLink = (message: string) =>
-    supportWhatsapp ? `https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(message)}` : null;
 
   const handleCopyReferral = async () => {
     const text = `Conheça a Agenda Inteligente, a agenda online para salões e profissionais da beleza: ${inviteUrl}`;
@@ -268,7 +264,7 @@ export function LoginScreen({
                 className="inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.09] bg-white/[0.04] px-4 py-2 text-[12px] font-medium text-amber-200/90 transition hover:bg-white/[0.08]"
               >
                 <LifeBuoy className="h-3.5 w-3.5 text-amber-300" />
-                <span>{supportWhatsapp ? "Suporte, indicações ou contratar o app" : "Indicações ou contratar o app"}</span>
+                <span>Suporte, indicações ou contratar o app</span>
               </button>
             )}
             <p className="text-[11px] text-white/40">Acesso único para clientes, profissionais e gestores</p>
@@ -309,21 +305,12 @@ export function LoginScreen({
             <p className="mb-4 text-[12.5px] text-white/65">Selecione como podemos ajudar você ou seu negócio hoje:</p>
 
             <div className="space-y-2.5">
-              {supportWhatsapp && (
-                <SupportOption
-                  href={supportLink("Olá! Estou com dificuldades para acessar minha conta no Agenda Inteligente.")!}
-                  icon={<MessageCircle className="h-5 w-5 shrink-0 text-rose-300" />}
-                  title="Problemas com meu acesso"
-                  subtitle="Falar direto com o suporte pelo WhatsApp"
-                />
-              )}
+              <AccessHelp key={String(supportOpen)} email={email} />
               <SupportOption
-                href={
-                  supportLink("Olá! Quero contratar o Agenda Inteligente para organizar meus agendamentos.") ?? "/planos"
-                }
+                href="/planos"
                 icon={<Sparkles className="h-5 w-5 shrink-0 text-amber-300" />}
                 title="Quero contratar o sistema"
-                subtitle={supportWhatsapp ? "Planos para profissionais, estúdios e empresas" : "Veja os planos para profissionais, estúdios e empresas"}
+                subtitle="Veja os planos para profissionais, estúdios e empresas"
               />
               <button
                 type="button"
@@ -479,6 +466,82 @@ function CodeFlow({
       </>
     )}
     </>
+  );
+}
+
+/** "Problemas com meu acesso": o recado chega no e-mail de alertas do administrador. */
+function AccessHelp({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState<AccessHelpState, FormData>(sendAccessHelp, {});
+  const small =
+    "w-full rounded-xl border border-white/[0.1] bg-black/25 px-3.5 py-2.5 text-[14px] text-white placeholder:text-white/35 focus:border-amber-300/60 focus:outline-none";
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.05]">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 rounded-xl p-3.5 text-left transition hover:bg-white/[0.04]"
+      >
+        <MessageCircle className="h-5 w-5 shrink-0 text-rose-300" />
+        <div className="flex-1">
+          <div className="text-[13.5px] font-semibold text-white">Problemas com meu acesso</div>
+          <div className="text-[11.5px] text-white/55">Mande um recado para o suporte por e-mail</div>
+        </div>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open &&
+        (state.ok ? (
+          <p className="mx-3.5 mb-3.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-200">
+            Recebemos seu pedido. O suporte vai responder no e-mail ou no WhatsApp que você informou.
+          </p>
+        ) : (
+          <form key={JSON.stringify(state.values ?? {})} action={action} className="space-y-2.5 px-3.5 pb-3.5">
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+            <input
+              name="email"
+              type="email"
+              required
+              defaultValue={state.values?.email ?? email}
+              autoComplete="email"
+              inputMode="email"
+              placeholder="E-mail da sua conta"
+              aria-label="E-mail da sua conta"
+              className={small}
+            />
+            <input
+              name="phone"
+              type="tel"
+              defaultValue={state.values?.phone}
+              autoComplete="tel-national"
+              inputMode="tel"
+              placeholder="WhatsApp para contato (opcional)"
+              aria-label="WhatsApp para contato"
+              className={small}
+            />
+            <textarea
+              name="message"
+              required
+              rows={3}
+              maxLength={1500}
+              defaultValue={state.values?.message}
+              placeholder="O que está acontecendo? Ex.: o código não chega no e-mail"
+              aria-label="O que está acontecendo"
+              className={`${small} resize-none`}
+            />
+            {state.error && <p className="text-xs text-red-200">{state.error}</p>}
+            <button
+              type="submit"
+              disabled={pending}
+              className="flex h-[42px] w-full items-center justify-center rounded-xl text-[14px] font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+              style={primaryStyle}
+            >
+              {pending ? "Enviando..." : "Enviar para o suporte"}
+            </button>
+          </form>
+        ))}
+    </div>
   );
 }
 

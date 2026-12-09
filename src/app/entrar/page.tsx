@@ -59,8 +59,6 @@ export default async function EntrarPage({
     };
   else if (confirmado) notice = { kind: "success", text: "E-mail confirmado! Agora é só entrar com seu e-mail e senha." };
 
-  // WhatsApp de vendas/suporte da plataforma: sem ele, os botões de WhatsApp não aparecem.
-  const supportWhatsapp = (process.env.NEXT_PUBLIC_SALES_WHATSAPP ?? "").replace(/\D/g, "") || null;
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "") || null;
 
   return (
@@ -70,7 +68,6 @@ export default async function EntrarPage({
         notice={notice}
         salonBrand={salonBrand}
         backHref={salonSlug ? `/${salonSlug}` : null}
-        supportWhatsapp={supportWhatsapp}
         siteUrl={siteUrl}
       />
     </main>
