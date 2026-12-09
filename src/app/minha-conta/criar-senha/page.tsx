@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Criar senha | Meus agendamentos", robots: { index: false } };
 
 export default async function CriarSenhaPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next);
+  // Sem destino, cada conta vai para a sua área depois de salvar (login único).
+  const next = safeNext((await searchParams).next, "");
   if (!isSupabaseConfigured()) redirect("/");
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
@@ -26,7 +27,7 @@ export default async function CriarSenhaPage({ searchParams }: { searchParams: P
         </p>
       </div>
       <CreatePasswordForm next={next} />
-      <Link href={afterLoginStep(data.user.user_metadata, next)} className="text-center text-sm text-stone-500 underline-offset-4 hover:underline">
+      <Link href={next ? afterLoginStep(data.user.user_metadata, next) : "/entrar"} className="text-center text-sm text-stone-500 underline-offset-4 hover:underline">
         Agora não
       </Link>
     </main>
