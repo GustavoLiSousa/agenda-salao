@@ -110,6 +110,8 @@ export default async function MinhaContaPage({
       ? supabase
           .from("salons")
           .select(salonCols)
+          // salão de demonstração não aparece na busca
+          .eq("is_demo", false)
           // pelo nome ou pelo endereço (bairro, cidade, rua)
           .or(`name.ilike."%${query}%",address.ilike."%${query}%"`)
           .order("name")
