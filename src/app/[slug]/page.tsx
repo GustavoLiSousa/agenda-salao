@@ -15,6 +15,7 @@ import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
 import { getSalonBrand } from "@/lib/brand";
 import { amenityItems, paymentItems } from "@/lib/amenities";
+import { AmenityBadge } from "@/components/amenity-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -665,15 +666,12 @@ export default async function SalonPage({
 function InfoList({ title, items }: { title: string; items: { key: string; label: string; icon: string }[] }) {
   return (
     <div>
-      <p className="mb-2 text-sm font-semibold">{title}</p>
-      <ul className="flex flex-wrap gap-2">
+      <p className="mb-3 text-sm font-semibold">{title}</p>
+      <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-4">
         {items.map((i) => (
-          <li
-            key={i.key}
-            className="flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-3 py-1 text-sm dark:border-stone-700 dark:bg-stone-800"
-          >
-            <span aria-hidden>{i.icon}</span>
-            {i.label}
+          <li key={i.key} className="flex flex-col items-center gap-1.5 text-center">
+            <AmenityBadge name={i.icon} />
+            <span className="text-xs leading-tight text-stone-700 dark:text-stone-300">{i.label}</span>
           </li>
         ))}
       </ul>
