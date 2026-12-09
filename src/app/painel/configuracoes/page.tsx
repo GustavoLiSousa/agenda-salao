@@ -15,7 +15,7 @@ export const metadata = { title: "Ajustes | Agenda Inteligente" };
 
 function Section({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return (
-    <Card className="grid gap-4 sm:grid-cols-[220px_1fr] sm:gap-6">
+    <Card className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-6">
       <div>
         <h2 className="font-display text-lg font-semibold">{title}</h2>
         {desc && <p className="mt-1 text-sm text-stone-500">{desc}</p>}

@@ -310,7 +310,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* Escolha do dia */}
           <DayNav day={day} today={today} pattern="/painel?dia=__DIA__" />
@@ -439,7 +439,7 @@ export default async function PainelPage({ searchParams }: { searchParams: Promi
         </div>
 
         {/* Coluna lateral */}
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           <ShareLink slug={salon.slug} salonName={salon.name} />
           {owner && <AssistantLink slug={salon.slug} salonName={salon.name} ai={assistantAi} />}
           {/* Atendimentos concluídos no mês */}

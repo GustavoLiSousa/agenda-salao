@@ -36,6 +36,18 @@
 
 html {
   scroll-behavior: smooth;
+  /* o celular não aumenta o texto sozinho nem deixa a página mais larga que a tela */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Rede de segurança: nada passa da largura da tela (sem rolagem para o lado nem
+   o navegador do celular "afastando o zoom" para caber algo largo). As faixas que
+   rolam de lado (dias, tabelas) continuam rolando dentro delas. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {

@@ -28,7 +28,11 @@ export const metadata: Metadata = {
   },
 };
 
+// Página do tamanho da tela do aparelho, sem zoom inicial. O zoom com os dedos continua
+// liberado (acessibilidade); a largura certa vem do CSS, sem nada maior que a tela.
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
   themeColor: "#1c1917",
 };
 
