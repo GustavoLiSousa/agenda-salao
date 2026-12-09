@@ -1,10 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 import { ErrorReporter } from "@/components/error-reporter";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
-const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: ["500", "600", "700"] });
+// Fontes guardadas no projeto (licença OFL): o build não depende de baixar do Google
+// Fonts, que às vezes falhava na Vercel ("Cannot read properties of null").
+const inter = localFont({
+  src: "../fonts/inter-latin.woff2",
+  variable: "--font-inter",
+  weight: "100 900",
+  display: "swap",
+});
+const playfair = localFont({
+  src: "../fonts/playfair-display-latin.woff2",
+  variable: "--font-playfair",
+  weight: "400 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Agenda Inteligente",
