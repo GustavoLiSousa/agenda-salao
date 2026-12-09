@@ -51,7 +51,7 @@ export default async function AdminChamado({ params }: { params: Promise<{ id: s
         actions={<Badge className={TONE_CLASS[st.tone]}>{ADMIN_STATUS_LABEL[ticket.status] ?? st.label}</Badge>}
       />
 
-      <div className="grid gap-4 md:grid-cols-[1fr_16rem]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
             <SupportThread messages={msgs ?? []} viewer="admin" />
