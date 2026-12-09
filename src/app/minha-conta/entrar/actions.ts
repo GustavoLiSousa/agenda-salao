@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
-import { afterLoginStep } from "@/lib/phone";
+import { afterLoginStep, cleanPhone, isValidPhone } from "@/lib/phone";
 import { homeFor } from "@/lib/landing";
 
 export type ClientAuthState = { error?: string; sentTo?: string };
@@ -73,10 +73,21 @@ export async function sendCode(_: ClientAuthState, formData: FormData): Promise<
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const next = safeNext(String(formData.get("next") ?? ""), "");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Digite um e-mail válido." };
+  // Primeiro acesso: nome e WhatsApp já vão para a conta nova (o Supabase só grava
+  // estes dados quando cria a conta; numa conta que já existe, nada muda).
+  const data: Record<string, string> = {};
+  const name = String(formData.get("name") ?? "").trim().slice(0, 120);
+  if (name) Object.assign(data, { name, full_name: name });
+  if (formData.has("phone")) {
+    const phone = cleanPhone(formData.get("phone"));
+    if (!isValidPhone(phone)) return { error: "Digite seu WhatsApp com DDD, por exemplo (11) 98888-7777." };
+    data.phone = phone;
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
+      ...(Object.keys(data).length ? { data } : {}),
       // "Esqueci minha senha" da gestão não cria conta nova.
       shouldCreateUser: formData.get("recover") !== "1",
       emailRedirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
