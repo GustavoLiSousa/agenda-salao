@@ -52,7 +52,11 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (!user && /^\/(painel|admin)(\/|$)/.test(request.nextUrl.pathname)) {
+  // Botões que salvam (Server Actions) não são desviados aqui: a própria ação confere o
+  // login e manda para /entrar do jeito que o app entende. Desviar aqui devolvia uma
+  // página comum e o app mostrava "An unexpected response was received from the server".
+  const isAction = request.method === "POST" && request.headers.has("next-action");
+  if (!user && !isAction && /^\/(painel|admin)(\/|$)/.test(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = "/entrar";
     login.search = "";
@@ -89,6 +93,6 @@ function isCustomDomain(host: string) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw\\.js$|.*/app\\.webmanifest$|.*/pwa-icon$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|api/versao$|_next/image|favicon.ico|manifest.webmanifest|sw\\.js$|.*/app\\.webmanifest$|.*/pwa-icon$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

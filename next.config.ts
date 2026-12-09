@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // versão desta publicação: a página aberta compara com /api/versao para saber se o app mudou
+  env: {
+    NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || "dev",
+  },
   experimental: {
     // fotos dos serviços/salão (já chegam reduzidas pelo navegador)
     serverActions: { bodySizeLimit: "8mb" },

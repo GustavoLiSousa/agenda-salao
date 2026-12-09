@@ -20,6 +20,10 @@ export async function createSalon(_: NewSalonState, formData: FormData): Promise
     return { error: "WhatsApp inválido. Use DDD + número, ex.: 11 99999-9999." };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/entrar");
   const code = String(formData.get("code") ?? "")
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "");

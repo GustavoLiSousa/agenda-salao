@@ -2,12 +2,19 @@
 
 import { useEffect } from "react";
 import { sendClientError } from "@/components/error-reporter";
+import { classifyError, reloadForNewVersion } from "@/lib/client-errors";
 
 /** Último recurso: quando até o layout principal falha. */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
+    const kind = classifyError(error);
+    if (kind === "versao" && reloadForNewVersion()) return;
+    if (kind === "conexao") {
+      window.addEventListener("online", reset);
+      return () => window.removeEventListener("online", reset);
+    }
     if (!error.digest) sendClientError(error.message, { global: true });
-  }, [error]);
+  }, [error, reset]);
   return (
     <html lang="pt-BR">
       <body style={{ fontFamily: "system-ui, sans-serif", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0, textAlign: "center" }}>
