@@ -2,12 +2,12 @@
 // As chaves ficam gravadas em salons.amenities / salons.payment_methods.
 
 export const AMENITIES = [
-  { key: "wifi", label: "Wi-Fi grátis", icon: "wifi" },
-  { key: "acessivel", label: "Acessível para PCD", icon: "acessivel" },
-  { key: "criancas", label: "Atende crianças", icon: "criancas" },
-  { key: "ar", label: "Ar-condicionado", icon: "ar" },
-  { key: "cafe", label: "Café e água", icon: "cafe" },
-  { key: "pets", label: "Aceita pets", icon: "pets" },
+  { key: "wifi", label: "Wi-Fi grátis", icon: "wifi", short: "Wi-Fi" },
+  { key: "acessivel", label: "Acessível para PCD", icon: "acessivel", short: "Acessível PCD" },
+  { key: "criancas", label: "Atende crianças", icon: "criancas", short: "Crianças" },
+  { key: "ar", label: "Ar-condicionado", icon: "ar", short: "Ar-condicionado" },
+  { key: "cafe", label: "Café e água", icon: "cafe", short: "Café e água" },
+  { key: "pets", label: "Aceita pets", icon: "pets", short: "Pets" },
 ] as const;
 
 export const PARKING = [
@@ -35,20 +35,21 @@ export type SalonExtras = {
 };
 
 /** icon = nome do ícone em src/components/amenity-icons.tsx */
-export type InfoItem = { key: string; label: string; icon: string };
+export type InfoItem = { key: string; label: string; icon: string; short?: string };
 
 /** Comodidades marcadas, com o estacionamento no meio, prontas para mostrar. */
 export function amenityItems(s: SalonExtras): InfoItem[] {
   const set = new Set(s.amenities ?? []);
   const items: InfoItem[] = AMENITIES.filter((a) => set.has(a.key)).map((a) => ({ ...a }));
-  if (s.parking === "gratis") items.push({ key: "parking", label: "Estacionamento grátis", icon: "parking" });
+  if (s.parking === "gratis") items.push({ key: "parking", label: "Estacionamento grátis", icon: "parking", short: "Estacionamento grátis" });
   if (s.parking === "pago")
     items.push({
       key: "parking",
       label: `Estacionamento pago${s.parking_note ? ` (${s.parking_note})` : ""}`,
       icon: "parking",
+      short: "Estacionamento pago",
     });
-  if (s.parking === "nao") items.push({ key: "parking", label: "Sem estacionamento próprio", icon: "sem_parking" });
+  if (s.parking === "nao") items.push({ key: "parking", label: "Sem estacionamento próprio", icon: "sem_parking", short: "Sem estacionamento" });
   return items;
 }
 

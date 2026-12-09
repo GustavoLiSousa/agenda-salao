@@ -14,8 +14,8 @@ import { formatLongDate, formatTime } from "@/lib/time";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
 import { getSalonBrand } from "@/lib/brand";
-import { amenityItems, paymentItems } from "@/lib/amenities";
-import { AmenityBadge } from "@/components/amenity-icons";
+import { amenityItems, paymentItems, paymentLine } from "@/lib/amenities";
+import { AmenityBadge, AmenityIcon } from "@/components/amenity-icons";
 
 export const dynamic = "force-dynamic";
 
@@ -146,7 +146,9 @@ export default async function SalonPage({
   const mapQuery = salon.address ? encodeURIComponent(`${salon.address}`) : null;
   const amenities = amenityItems(salon);
   const payments = paymentItems(salon);
-  const hasExtras = amenities.length > 0 || payments.length > 0 || !!salon.amenities_note;
+  const payLine = paymentLine(salon);
+  // comodidades ficam no topo; aqui embaixo só pagamento e observação
+  const hasExtras = payments.length > 0 || !!salon.amenities_note;
 
   const sections = [
     { id: "servicos", label: packages.length > 0 ? "Avulsos" : "Serviços" },
@@ -255,6 +257,32 @@ export default async function SalonPage({
               </a>
             )}
           </div>
+          {(amenities.length > 0 || payLine) && (
+            <div className="mt-4 flex flex-col gap-2">
+              {amenities.length > 0 && (
+                <ul className="flex flex-wrap gap-2">
+                  {amenities.map((i) => (
+                    <li
+                      key={i.key}
+                      title={i.label}
+                      className="flex shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-white py-1 pl-1 pr-3 text-xs font-medium text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+                    >
+                      <AmenityBadge name={i.icon} size={30} />
+                      {i.short ?? i.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {payLine && (
+                <a href="#local" className="flex items-center gap-1.5 text-sm text-stone-600 dark:text-stone-400">
+                  <AmenityIcon name="cartao" size={16} />
+                  <span>
+                    Aceita <span className="font-medium text-stone-800 dark:text-stone-200">{payLine}</span>
+                  </span>
+                </a>
+              )}
+            </div>
+          )}
           <div className="mt-5 grid grid-cols-4 gap-2">
             {mapQuery && (
               <ShortcutTile
@@ -632,7 +660,6 @@ export default async function SalonPage({
                 )}
                 {hasExtras && (
                   <div className="flex flex-col gap-4 border-t border-stone-100 pt-4 dark:border-stone-800">
-                    {amenities.length > 0 && <InfoList title="Comodidades" items={amenities} />}
                     {payments.length > 0 && <InfoList title="Formas de pagamento" items={payments} />}
                     {salon.amenities_note && <p className="text-sm text-stone-500">{salon.amenities_note}</p>}
                   </div>
