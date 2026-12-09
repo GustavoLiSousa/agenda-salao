@@ -1,4 +1,4 @@
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import { redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/client-area";
@@ -6,7 +6,12 @@ import { LoginScreen, type LoginNotice } from "./login-screen";
 import { getSalonBrand } from "@/lib/brand";
 import { homeFor } from "@/lib/landing";
 
-const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
+const jakarta = localFont({
+  src: "../../fonts/plus-jakarta-sans-latin.woff2",
+  variable: "--font-jakarta",
+  weight: "200 800",
+  display: "swap",
+});
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Entrar | Agenda Inteligente" };
@@ -59,8 +64,6 @@ export default async function EntrarPage({
     };
   else if (confirmado) notice = { kind: "success", text: "E-mail confirmado! Agora é só entrar com seu e-mail e senha." };
 
-  // WhatsApp de vendas/suporte da plataforma: sem ele, os botões de WhatsApp não aparecem.
-  const supportWhatsapp = (process.env.NEXT_PUBLIC_SALES_WHATSAPP ?? "").replace(/\D/g, "") || null;
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "") || null;
 
   return (
@@ -70,7 +73,6 @@ export default async function EntrarPage({
         notice={notice}
         salonBrand={salonBrand}
         backHref={salonSlug ? `/${salonSlug}` : null}
-        supportWhatsapp={supportWhatsapp}
         siteUrl={siteUrl}
       />
     </main>
