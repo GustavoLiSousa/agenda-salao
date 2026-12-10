@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { paymentLine, type SalonExtras } from "@/lib/amenities";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { Card, GhostButton, Notice } from "@/components/ui";
 import { calendarEventFor, getAppointmentByToken } from "@/lib/appointment";
 import { googleCalendarUrl } from "@/lib/calendar";
@@ -96,6 +97,28 @@ export default async function AgendamentoPage({
     `Olá! Sou ${a.client_name ?? "cliente"}. Sobre meu horário de ${a.service_name} com ${a.professional_name} em ${when}.`,
   );
 
+  // Agendou sem conta: botão para avisar o salão pelo WhatsApp do próprio
+  // cliente (sem API, custo zero). A mensagem leva o link do agendamento,
+  // então ele fica guardado na conversa para remarcar ou desmarcar depois.
+  let notifySalon: string | null = null;
+  if (q.novo && !user && a.salon_whatsapp && a.status === "confirmed") {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    const proto = h.get("x-forwarded-proto") ?? "https";
+    const link = host ? `${proto}://${host}/${slug}/agendamento/${token}` : "";
+    const what =
+      visit.length > 1
+        ? `${formatLongDate(a.starts_at, tz)}: ${visit
+            .filter((v) => v.status === "confirmed")
+            .map((v) => `${formatTime(v.starts_at, tz)} ${v.service_name} com ${v.professional_name}`)
+            .join("; ")}`
+        : `${a.service_name} com ${a.professional_name}, ${when}`;
+    notifySalon = whatsappLink(
+      a.salon_whatsapp,
+      `Olá! Acabei de agendar pelo link: ${what}.\nNome: ${a.client_name ?? ""}${link ? `\nMeu agendamento: ${link}` : ""}`,
+    );
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 px-5 py-6">
       <Link href={`/${slug}?pagina=1`} className="text-sm text-stone-500 hover:text-stone-900 dark:hover:text-stone-100">
@@ -106,6 +129,17 @@ export default async function AgendamentoPage({
         <Notice>
           Horário marcado! Guarde este link: é por ele que você vê, remarca ou desmarca o seu horário.
         </Notice>
+      )}
+      {notifySalon && (
+        <a
+          href={notifySalon}
+          target="_blank"
+          rel="noreferrer"
+          className="flex flex-col gap-0.5 rounded-2xl bg-[#1f9d55] p-4 text-center text-white transition hover:bg-[#188247]"
+        >
+          <span className="text-lg font-semibold">Avisar o salão no WhatsApp</span>
+          <span className="text-sm opacity-90">Abre seu WhatsApp com a mensagem pronta. É só tocar em enviar.</span>
+        </a>
       )}
       {q.remarcado && <Notice>Horário remarcado com sucesso!</Notice>}
       {q.desmarcado && <Notice>Horário desmarcado. Esperamos você em outra hora!</Notice>}

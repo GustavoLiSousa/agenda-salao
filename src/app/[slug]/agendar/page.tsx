@@ -2,6 +2,7 @@ import Link from "next/link";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
+import { readGuest } from "@/lib/guest";
 import type { Professional, Salon, Service } from "@/lib/types";
 import { BookingFlow } from "./booking-flow";
 
@@ -27,6 +28,8 @@ export default async function AgendarPage({
   // Para agendar é preciso entrar na conta (inclusive quando a pessoa abre
   // pelo atalho do salão no celular). Só remarcar pelo link do agendamento
   // continua sem login, porque o link já identifica o horário.
+  // Exceção: o salão que ligou "agendar sem login" em Ajustes aceita só
+  // nome e WhatsApp, sem conta.
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -35,7 +38,8 @@ export default async function AgendarPage({
     const { data } = await supabase.rpc("appointment_by_token", { p_token: remarcar }).maybeSingle<Reschedule>();
     if (data?.status === "confirmed") reschedule = data;
   }
-  if (!user && !reschedule) {
+  const guest = !user && !reschedule && salon.guest_booking === true;
+  if (!user && !reschedule && !guest) {
     const back = new URLSearchParams();
     if (servico) back.set("servico", servico);
     if (profissional) back.set("profissional", profissional);
@@ -85,7 +89,12 @@ export default async function AgendarPage({
     if (metaPhone) lockedPhone = metaPhone;
     const name = metaName ?? (here ?? other)?.name ?? null;
     if (name || phone) me = { name, phone };
+  } else if (guest) {
+    // já agendou neste aparelho sem conta: preenche nome e WhatsApp sozinho
+    const saved = await readGuest();
+    if (saved) me = { name: saved.name || null, phone: saved.phone };
   }
+  const here = `/${salon.slug}/agendar${servico ? `?servico=${servico}` : ""}`;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col gap-6 px-5 py-6">
@@ -105,10 +114,23 @@ export default async function AgendarPage({
               Meus horários
             </Link>
           )}
+          {guest && (
+            <Link
+              href={`/entrar?aba=cliente&next=${encodeURIComponent(here)}`}
+              className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+            >
+              Já tenho conta
+            </Link>
+          )}
         </div>
         <h1 className="mt-1 font-display text-3xl font-semibold">
           {reschedule ? "Remarcar horário" : "Agendar horário"}
         </h1>
+        {guest && (
+          <p className="mt-1 text-sm text-stone-500">
+            Sem cadastro: escolha o serviço, o profissional e o horário. No fim pedimos só seu nome e WhatsApp.
+          </p>
+        )}
       </div>
       <BookingFlow
         salon={{ id: salon.id, slug: salon.slug, name: salon.name, timezone: salon.timezone }}
