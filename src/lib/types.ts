@@ -34,6 +34,9 @@ export type Salon = {
   auto_nps?: boolean;
   google_review_url?: string | null;
   auto_recovery?: boolean;
+  // agendar sem login (Ajustes): só nome e WhatsApp
+  guest_booking?: boolean;
+  guest_max_open?: number;
   // comodidades e formas de pagamento (Ajustes)
   amenities?: string[] | null;
   parking?: "nao" | "gratis" | "pago" | null;

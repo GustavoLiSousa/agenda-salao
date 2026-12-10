@@ -57,7 +57,9 @@ export default async function SalonPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (origem === "app" && !user) redirect(loginHref);
+  // (salão que aceita agendar sem login não pede a conta)
+  const guestOk = salon.guest_booking === true;
+  if (origem === "app" && !user && !guestOk) redirect(loginHref);
   const brand = await getSalonBrand(salon.slug);
 
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
@@ -310,7 +312,7 @@ export default async function SalonPage({
         </div>
       </header>
 
-      <AppLoginGate loggedIn={!!user} loginHref={loginHref} />
+      <AppLoginGate loggedIn={!!user || guestOk} loginHref={loginHref} />
       <SectionNav items={sections} />
 
       <div className="mx-auto flex max-w-2xl flex-col gap-10 px-5 pt-8">

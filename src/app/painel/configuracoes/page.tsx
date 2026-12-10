@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ImageInput } from "@/components/image-input";
-import { Badge, Button, Card, Field, Notice, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Field, Notice, PageHeader, Select } from "@/components/ui";
 import { fmtDate } from "@/lib/admin";
 import { LICENSE_STATUS } from "@/lib/license";
 import { FEATURES, hasFeature } from "@/lib/plans";
@@ -225,6 +225,46 @@ export default async function ConfiguracoesPage({
             defaultValue={s.inactive_after_days}
             hint="Quando o cliente e o serviço não têm retorno próprio."
           />
+        </Section>
+
+        <Section
+          title="Agendamento pelo link"
+          desc="Escolha se o cliente precisa criar conta para agendar ou se basta informar nome e WhatsApp."
+        >
+          <input type="hidden" name="guest_section" value="1" />
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="guest_booking" value="0" defaultChecked={!s.guest_booking} className="mt-1" />
+              <span>
+                <b>Exigir cadastro</b>
+                <span className="block text-stone-500">
+                  O cliente entra na conta antes de agendar. Ele acompanha os horários, pacotes e planos dele no app.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="guest_booking" value="1" defaultChecked={!!s.guest_booking} className="mt-1" />
+              <span>
+                <b>Agendar sem cadastro</b>
+                <span className="block text-stone-500">
+                  O link abre direto no agendamento. No fim o cliente informa só nome e WhatsApp, e pode avisar o
+                  salão pelo WhatsApp com um toque. O número reconhece o cliente e junta o histórico dele.
+                </span>
+              </span>
+            </label>
+          </div>
+          <Select
+            label="Horários em aberto por WhatsApp (sem cadastro)"
+            name="guest_max_open"
+            defaultValue={String(s.guest_max_open ?? 2)}
+          >
+            <option value="1">1 horário</option>
+            <option value="2">2 horários</option>
+            <option value="3">3 horários</option>
+          </Select>
+          <p className="self-end text-xs text-stone-500">
+            Evita trote: o mesmo número não segura vários horários sem falar com o salão.
+          </p>
         </Section>
 
         <Section title="Cartão fidelidade" desc="Deixe vazio para desligar.">

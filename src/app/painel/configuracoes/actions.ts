@@ -85,6 +85,23 @@ export async function saveSettings(formData: FormData) {
     );
   }
 
+  // Agendar sem login (separado: se o SQL ainda não rodou, o resto já foi salvo)
+  if (formData.get("guest_section")) {
+    const max = Math.min(3, Math.max(1, parseIntOrNull(formData.get("guest_max_open")) ?? 2));
+    const { error: guestError } = await supabase
+      .from("salons")
+      .update({ guest_booking: formData.get("guest_booking") === "1", guest_max_open: max })
+      .eq("id", membership.salon.id);
+    if (guestError) {
+      revalidatePath("/painel", "layout");
+      fail(
+        /guest_|column/i.test(guestError.message)
+          ? "Os outros ajustes foram salvos, mas o agendamento sem cadastro ainda não: falta rodar a atualização do banco (agendar_sem_login.sql)."
+          : `Os outros ajustes foram salvos, mas o agendamento sem cadastro não: ${guestError.message}`,
+      );
+    }
+  }
+
   // Ponto no mapa (só mexe se o dono mudou nesta tela)
   if (formData.get("location_changed") === "1") {
     const lat = Number(formData.get("latitude"));

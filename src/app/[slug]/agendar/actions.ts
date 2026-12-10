@@ -7,6 +7,7 @@ import { bookingContact, claimTokens, rememberBookingToken } from "@/lib/client-
 import { captchaOk } from "@/lib/captcha";
 import { accountPhone, cleanPhone, isValidPhone } from "@/lib/phone";
 import { deliverAll } from "@/lib/automations";
+import { rememberGuest, serverSecret } from "@/lib/guest";
 
 export type BookState = { error?: string };
 
@@ -34,16 +35,31 @@ export async function bookAction(_: BookState, formData: FormData): Promise<Book
     redirect(`/${slug}/agendamento/${data}?remarcado=1`);
   }
 
-  // novo agendamento só com a conta aberta
+  // novo agendamento com a conta aberta (ou sem login, se o salão permitir)
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) {
-    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/agendar`)}`);
-  }
 
   if (!(await captchaOk(formData))) {
     return { error: "Não conseguimos confirmar que você não é um robô. Tente de novo." };
+  }
+
+  if (!user) {
+    const guest = guestContact(formData);
+    if ("error" in guest) return guest;
+    const { data, error } = await supabase.rpc("book_without_login", {
+      p_secret: serverSecret(),
+      p_professional: String(formData.get("professional_id")),
+      p_service: String(formData.get("service_id")),
+      p_starts_at: startsAt,
+      p_name: guest.name,
+      p_phone: guest.phone,
+    });
+    if (error) return guestError(slug, error);
+    after(deliverAll); // avisa o profissional no celular
+    await rememberBookingToken(String(data));
+    await rememberGuest(guest.name, guest.phone);
+    redirect(`/${slug}/agendamento/${data}?novo=1`);
   }
 
   const contact = bookingContact(user, formData);
@@ -86,16 +102,34 @@ export async function bookComboAction(_: BookState, formData: FormData): Promise
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  const list = items.slice(0, 4).map((i) => ({
+    professional_id: String(i.professional_id),
+    service_id: String(i.service_id),
+    starts_at: String(i.starts_at),
+  }));
+
   if (!user) {
-    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/agendar`)}`);
+    // sem login: só nos salões que permitem
+    const guest = guestContact(formData);
+    if ("error" in guest) return guest;
+    const { data, error } = await supabase.rpc("book_combo_without_login", {
+      p_secret: serverSecret(),
+      p_items: list,
+      p_name: guest.name,
+      p_phone: guest.phone,
+    });
+    if (error) return guestError(slug, error);
+    const tokens = ((data ?? []) as string[]).map(String);
+    if (!tokens.length) return { error: "Não foi possível marcar. Tente de novo." };
+    after(deliverAll);
+    await rememberBookingToken(tokens);
+    await rememberGuest(guest.name, guest.phone);
+    redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
   }
+
   const contact = bookingContact(user, formData);
   const { data, error } = await supabase.rpc("book_combo_as_guest", {
-    p_items: items.slice(0, 4).map((i) => ({
-      professional_id: String(i.professional_id),
-      service_id: String(i.service_id),
-      starts_at: String(i.starts_at),
-    })),
+    p_items: list,
     p_name: contact.name,
     p_phone: contact.phone,
   });
@@ -113,6 +147,27 @@ export async function bookComboAction(_: BookState, formData: FormData): Promise
     }
   }
   redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
+}
+
+/** Nome e WhatsApp digitados por quem agenda sem conta. */
+function guestContact(formData: FormData): { name: string; phone: string } | { error: string } {
+  const name = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  const phone = cleanPhone(formData.get("phone"));
+  if (name.length < 2) return { error: "Informe seu nome." };
+  if (!isValidPhone(phone)) return { error: "Informe seu WhatsApp com DDD, ex.: 11 99999-9999." };
+  return { name: name.slice(0, 80), phone };
+}
+
+/** Salão que pede conta (ou servidor sem o segredo): manda para o login. */
+function guestError(slug: string, error: { message: string; code?: string }): BookState {
+  const msg = cleanError(error.message);
+  if (/entre na sua conta/i.test(msg)) {
+    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/agendar`)}`);
+  }
+  if (error.code === "PGRST202" || /forbidden/i.test(msg)) {
+    return { error: "O agendamento sem cadastro ainda não está pronto neste salão. Entre na sua conta para agendar." };
+  }
+  return { error: msg };
 }
 
 export type WaitlistState = { error?: string; token?: string; day?: string };

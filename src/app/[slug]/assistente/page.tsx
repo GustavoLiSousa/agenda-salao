@@ -21,15 +21,17 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
   const supabase = await createClient();
   const { data: salon } = await supabase
     .from("salons")
-    .select("id, slug, name, logo_url")
+    .select("*")
     .eq("slug", slug)
-    .maybeSingle<{ id: string; slug: string; name: string; logo_url: string | null }>();
+    .maybeSingle<{ id: string; slug: string; name: string; logo_url: string | null; guest_booking?: boolean }>();
   if (!salon) notFound();
 
   // Sempre com a conta aberta: o link costuma chegar pelo WhatsApp
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // salão que aceita agendar sem login: vai direto para escolher o horário
+  if (!user && salon.guest_booking === true) redirect(`/${salon.slug}/agendar`);
   if (!user) redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}/assistente`)}`);
 
   const available = assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
