@@ -991,7 +991,9 @@ export default async function AgendaPage({
             ? "Horário removido. Para voltar, toque em ↺ Desfazer na linha dele."
             : q.ok === "liberado"
               ? "Horário liberado de novo."
-              : "Horário agendado."}
+              : q.ok === "editado"
+                ? "Agendamento alterado."
+                : "Horário agendado."}
         </Notice>
       )}
 
@@ -1375,6 +1377,14 @@ function AppointmentRow({
               </a>
             )}
             {(r.status === "completed" || r.status === "no_show") && action("confirmed", "Desfazer")}
+            {r.status !== "cancelled" && (
+              <Link
+                href={`/painel/agenda/editar/${r.id}?volta=${encodeURIComponent(returnTo)}`}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
+              >
+                ✎ Editar
+              </Link>
+            )}
           </div>
         </div>
       </details>

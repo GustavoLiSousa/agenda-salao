@@ -99,3 +99,96 @@ export async function restoreBlock(formData: FormData) {
   revalidatePath("/painel/agenda");
   back(returnTo, "ok=liberado");
 }
+
+export type EditAppointmentState = { error?: string };
+
+/** Altera um agendamento pela agenda: profissional, serviço, dia, horário e observação. */
+export async function updateAppointment(
+  _: EditAppointmentState,
+  formData: FormData,
+): Promise<EditAppointmentState> {
+  const { supabase, membership } = await requireSalon();
+  const id = String(formData.get("id") ?? "");
+  const pro = String(formData.get("professional_id") ?? "");
+  const service = String(formData.get("service_id") ?? "");
+  const day = String(formData.get("day") ?? "");
+  const time = String(formData.get("time") ?? "");
+  const notes = String(formData.get("notes") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time)) return { error: "Escolha o dia e o horário." };
+
+  const { data: appt } = await supabase
+    .from("appointments")
+    .select("id, salon_id, professional_id, service_id, starts_at, ends_at, price_cents, status")
+    .eq("id", id)
+    .maybeSingle<{
+      id: string;
+      salon_id: string;
+      professional_id: string;
+      service_id: string;
+      starts_at: string;
+      ends_at: string;
+      price_cents: number;
+      status: string;
+    }>();
+  if (!appt || appt.salon_id !== membership.salon.id) return { error: "Agendamento não encontrado." };
+  if (appt.status === "cancelled") return { error: "Este horário foi desmarcado e não pode ser alterado." };
+  // quem não gerencia a agenda da equipe só mexe nos próprios horários
+  const team = membership.role === "owner" || (membership.permissions ?? []).includes("agenda_equipe");
+  if (!team && (appt.professional_id !== membership.professional_id || pro !== membership.professional_id))
+    return { error: "Você só pode mexer na sua própria agenda." };
+
+  const sameService = pro === appt.professional_id && service === appt.service_id;
+  let minutes = Math.round((Date.parse(appt.ends_at) - Date.parse(appt.starts_at)) / 60_000);
+  let price = appt.price_cents;
+  if (!sameService) {
+    const [{ data: svc }, { data: ps }] = await Promise.all([
+      supabase
+        .from("services")
+        .select("duration_min, price_cents")
+        .eq("id", service)
+        .eq("salon_id", membership.salon.id)
+        .maybeSingle<{ duration_min: number; price_cents: number }>(),
+      supabase
+        .from("professional_services")
+        .select("duration_min, price_cents")
+        .eq("professional_id", pro)
+        .eq("service_id", service)
+        .maybeSingle<{ duration_min: number | null; price_cents: number | null }>(),
+    ]);
+    if (!svc) return { error: "Serviço não encontrado." };
+    minutes = ps?.duration_min ?? svc.duration_min;
+    price = ps?.price_cents ?? svc.price_cents;
+  }
+  const start = zonedToDate(day, time, membership.salon.timezone);
+  const changes = {
+    professional_id: pro,
+    service_id: service,
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + minutes * 60_000).toISOString(),
+    price_cents: price,
+    notes: notes || null,
+  };
+  // mudou o horário: os lembretes ao cliente e a confirmação valem de novo para o novo horário
+  const moved = start.toISOString() !== new Date(appt.starts_at).toISOString();
+  let { error } = await supabase
+    .from("appointments")
+    .update(moved ? { ...changes, reminder_24h_at: null, reminder_2h_at: null, client_confirmed_at: null } : changes)
+    .eq("id", id);
+  // banco sem as colunas dos lembretes (SQL das automações não rodou): salva só o essencial
+  if (error && moved && (error.code === "42703" || error.code === "PGRST204"))
+    ({ error } = await supabase.from("appointments").update(changes).eq("id", id));
+  if (error)
+    return {
+      error:
+        error.code === "23P01"
+          ? "Já existe um horário marcado nesse período para este profissional."
+          : error.message,
+    };
+
+  revalidatePath("/painel/agenda");
+  const back = new URL(safeReturn(formData.get("return_to")), "http://x");
+  back.searchParams.set("data", day);
+  back.searchParams.delete("abrir");
+  back.searchParams.set("ok", "editado");
+  redirect(`${back.pathname}${back.search}`);
+}
