@@ -12,7 +12,16 @@ function ServiceForm({ service }: { service?: Service }) {
   return (
     <form action={saveService} className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
       {service && <input type="hidden" name="id" value={service.id} />}
-      <ImageInput name="image" label="Foto" current={service?.image_url} removeName={service ? "remove_image" : undefined} />
+      <div className="mx-auto w-full max-w-[220px]">
+        <ImageInput
+          name="image"
+          label="Foto"
+          current={service?.image_url}
+          aspect="aspect-square"
+          crop={1}
+          removeName={service ? "remove_image" : undefined}
+        />
+      </div>
       <div className="grid content-start gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field label="Nome" name="name" defaultValue={service?.name} placeholder="Escova + hidratação" required />
