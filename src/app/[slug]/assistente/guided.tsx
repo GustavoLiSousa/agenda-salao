@@ -74,12 +74,18 @@ export function GuidedBooking({
   firstName,
   askPhone,
   pushKey,
+  initialPhone,
+  guest,
 }: {
   slug: string;
   salonName: string;
   firstName: string | null;
   askPhone: boolean;
   pushKey: string;
+  /** WhatsApp que ficou guardado neste aparelho (quem agenda sem conta) */
+  initialPhone?: string;
+  /** salão que aceita agendar sem login: sem conta não há avisos no celular */
+  guest?: boolean;
 }) {
   const push = usePush(pushKey);
   const [data, setData] = useState<GuideStart | null>(null);
@@ -93,7 +99,7 @@ export function GuidedBooking({
   const [day, setDay] = useState<string | null>(null);
   const [slots, setSlots] = useState<GuideSlots | null>(null);
   const [slot, setSlot] = useState<GuideSlot | null>(null);
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone ?? "");
   const [error, setError] = useState<string | null>(null);
   const [hello, setHello] = useState("Olá");
   const [loadingSlots, startSlots] = useTransition();
@@ -108,8 +114,9 @@ export function GuidedBooking({
   // avisos já ligados (ou o aparelho não tem): pula a pergunta
   useEffect(() => {
     if (step !== "push") return;
-    if (push.state === "on" || push.state === "unsupported" || push.state === "denied") setStep("services");
-  }, [step, push.state]);
+    if (guest) setStep("services");
+    else if (push.state === "on" || push.state === "unsupported" || push.state === "denied") setStep("services");
+  }, [step, push.state, guest]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -204,7 +211,7 @@ export function GuidedBooking({
       {reached("push") && (
         <>
           {name && <Bot>Como vai, {name.split(/\s+/)[0]}? Tudo bem?</Bot>}
-          {(step === "push" && push.state !== "loading") || pushAnswer ? (
+          {!guest && ((step === "push" && push.state !== "loading") || pushAnswer) ? (
             <>
               <Bot>Para lembrarmos você do horário, ative as notificações tocando abaixo:</Bot>
               {step === "push" ? (
