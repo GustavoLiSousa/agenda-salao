@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       return {
         pro: x.pro,
         times: starts.map((s) => formatTime(s, tz)),
-        ranges: toRanges(starts, x.pro.slot_step_min, x.dur, tz),
+        ranges: toRanges(starts, x.pro.slot_step_min, x.dur, tz, x.until),
       };
     });
 

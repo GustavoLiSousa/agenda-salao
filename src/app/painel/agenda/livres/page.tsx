@@ -31,7 +31,7 @@ export default async function LivresPage({
   const prof = onlyMine ? (membership.professional_id ?? "00000000-0000-0000-0000-000000000000") : (q.prof ?? null);
   const perPro = (await freeSlots(supabase, salon.id, day, last, prof)).map((x) => ({
     pro: x.pro,
-    byDay: new Map([...x.byDay].map(([k, list]) => [k, toRanges(list, x.pro.slot_step_min, x.dur, tz)])),
+    byDay: new Map([...x.byDay].map(([k, list]) => [k, toRanges(list, x.pro.slot_step_min, x.dur, tz, x.until)])),
   }));
 
   const h = await headers();
