@@ -73,7 +73,18 @@ type Item =
 export default async function AgendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; data?: string; prof?: string; ver?: string; erro?: string; ok?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    data?: string;
+    prof?: string;
+    ver?: string;
+    modo?: string;
+    abrir?: string;
+    livre?: string;
+    bloq?: string;
+    erro?: string;
+    ok?: string;
+  }>;
 }) {
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
@@ -101,16 +112,27 @@ export default async function AgendaPage({
     .returns<{ id: string; name: string; photo_url: string | null; slot_step_min: number | null }[]>();
   const proList = pros ?? [];
   // De quem ver: a escolha vale também para o Início (mesmo cookie)
-  const wanted = q.prof ?? (await cookies()).get("painel_ver")?.value ?? "todos";
+  const jar = await cookies();
+  const wanted = q.prof ?? jar.get("painel_ver")?.value ?? "todos";
   const prof = onlyMine ? (myPro ?? NONE) : proList.some((p) => p.id === wanted) ? wanted : "";
   const mine = prof ? { professional_id: prof } : {};
   const isMe = onlyMine || (!!myPro && prof === myPro);
+  // Como ver o dia (a escolha fica guardada): salão todo em lista ou quadro;
+  // uma pessoa com um horário por linha ou manhã e tarde lado a lado
+  const pessoa = !!prof;
+  const modoCookie = pessoa ? "agenda_modo1" : "agenda_modo";
+  const modoRaw = q.modo ?? jar.get(modoCookie)?.value;
+  const modo = pessoa ? (modoRaw === "turnos" ? "turnos" : "linhas") : modoRaw === "quadro" ? "quadro" : "lista";
 
-  const href = (p: Partial<{ data: string; prof: string; view: "dia" | "semana" | "mes"; ver: string }>) => {
+  const href = (
+    p: Partial<{ data: string; prof: string; view: "dia" | "semana" | "mes"; ver: string; modo: string }>,
+  ) => {
     const s = new URLSearchParams({ data: p.data ?? day });
     if (!onlyMine) s.set("prof", (p.prof ?? prof) || "todos");
     const v = p.view ?? view;
     if (v !== "dia") s.set("view", v);
+    // trocando de pessoa, o jeito de ver vem do que ficou guardado para ela
+    else if (p.modo || p.prof === undefined || (p.prof || "") === prof) s.set("modo", p.modo ?? modo);
     const f = p.ver ?? ver;
     if (f !== "todas") s.set("ver", f);
     return `/painel/agenda?${s}`;
@@ -452,11 +474,497 @@ export default async function AgendaPage({
     </>
   );
 
+  // Quadro do dia: uma coluna por profissional, com as horas na lateral (como agenda de papel)
+  const boardCols = proDays.filter((d) => prof || d.periods.length || d.count);
+  const boardStart = (() => {
+    const xs = boardCols.flatMap((d) => [...d.periods.map((x) => x.start), ...d.items.map((i) => i.start)]);
+    return xs.length ? Math.floor(Math.min(...xs) / 60) * 60 : 8 * 60;
+  })();
+  const boardEnd = (() => {
+    const xs = boardCols.flatMap((d) => [...d.periods.map((x) => x.end), ...d.items.map((i) => i.end)]);
+    return xs.length ? Math.min(24 * 60, Math.ceil(Math.max(...xs) / 60) * 60) : 20 * 60;
+  })();
+  const PPM = 1.1; // pixels por minuto
+  const y = (m: number) => Math.round((Math.max(boardStart, Math.min(boardEnd, m)) - boardStart) * PPM);
+  const withParam = (k: string, v: string) => `${href({})}&${k}=${encodeURIComponent(v)}`;
+  const hoursList = Array.from({ length: (boardEnd - boardStart) / 60 + 1 }, (_, i) => boardStart + i * 60);
+  const board = (
+    <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900">
+      <div className="overflow-x-auto">
+        <div style={{ minWidth: 36 + boardCols.length * 78 }}>
+          {/* nomes */}
+          <div className="sticky top-0 z-10 flex border-b border-stone-100 bg-white dark:border-stone-800 dark:bg-stone-900">
+            <span className="w-9 shrink-0" />
+            {boardCols.map((d) => (
+              <Link
+                key={d.p.id}
+                href={href({ prof: d.p.id, modo: "lista" })}
+                className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2"
+              >
+                <Avatar name={d.p.name} src={d.p.photo_url} size={24} />
+                <span className="max-w-full truncate text-xs font-semibold">
+                  {d.p.id === myPro && !onlyMine ? "Eu" : d.p.name.split(" ")[0]}
+                </span>
+                <span className="text-[10px] text-stone-500">
+                  {d.periods.length ? `${d.count} marc. · ${d.freeCount} livre${d.freeCount === 1 ? "" : "s"}` : "folga"}
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="relative flex" style={{ height: y(boardEnd) + 8 }}>
+            {/* horas */}
+            <div className="relative w-9 shrink-0">
+              {hoursList.map((m) => (
+                <span
+                  key={m}
+                  className="absolute right-1 -translate-y-1/2 text-[10px] tabular-nums text-stone-400"
+                  style={{ top: y(m) + 4 }}
+                >
+                  {fromMin(m)}
+                </span>
+              ))}
+            </div>
+            {hoursList.map((m) => (
+              <span
+                key={`l${m}`}
+                className="pointer-events-none absolute left-9 right-0 border-t border-stone-100 dark:border-stone-800"
+                style={{ top: y(m) + 4 }}
+              />
+            ))}
+            {day === today && nowMin > boardStart && nowMin < boardEnd && (
+              <span
+                className="pointer-events-none absolute left-8 right-0 z-[5] border-t-2 border-red-500"
+                style={{ top: y(nowMin) + 4 }}
+              />
+            )}
+            {boardCols.map((d) => (
+              <div key={d.p.id} className="relative min-w-0 flex-1 border-l border-stone-100 dark:border-stone-800">
+                {/* fora do expediente fica cinza */}
+                {d.periods.length === 0 && <div className="absolute inset-0 bg-stone-50 dark:bg-stone-950/40" />}
+                {d.items.map((i) => {
+                  const top = y(i.start) + 5;
+                  const h = Math.max(14, y(i.end) - y(i.start) - 2);
+                  if (i.kind === "appt") {
+                    const past = i.r.status === "completed" || (i.r.status === "confirmed" && i.end <= nowMin);
+                    const tone =
+                      i.r.status === "no_show"
+                        ? "border-amber-500 bg-amber-50 dark:bg-amber-950/60"
+                        : past
+                          ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60"
+                          : "border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-950/60";
+                    return (
+                      <Link
+                        key={i.r.id}
+                        href={withParam("abrir", i.r.id)}
+                        scroll={false}
+                        className={`absolute inset-x-0.5 overflow-hidden rounded-md border-l-[3px] px-1 py-0.5 text-[10px] leading-tight ${tone}`}
+                        style={{ top, height: h }}
+                      >
+                        <b className="tabular-nums">{fromMin(i.start)}</b>{" "}
+                        <span className="font-medium">{(i.r.client?.name ?? "Cliente").split(" ")[0]}</span>
+                        {h > 34 && <span className="block truncate text-stone-500">{i.r.service?.name}</span>}
+                      </Link>
+                    );
+                  }
+                  if (i.kind === "block")
+                    return (
+                      <Link
+                        key={`b${i.start}`}
+                        href={withParam("bloq", `${d.p.id}_${i.b.id}`)}
+                        scroll={false}
+                        className="absolute inset-x-0.5 overflow-hidden rounded-md bg-[repeating-linear-gradient(45deg,#e7e5e4,#e7e5e4_4px,#f5f5f4_4px,#f5f5f4_8px)] px-1 py-0.5 text-[10px] text-stone-500 dark:bg-[repeating-linear-gradient(45deg,#292524,#292524_4px,#1c1917_4px,#1c1917_8px)]"
+                        style={{ top, height: h }}
+                      >
+                        {i.b.reason === "Horário removido da agenda" ? "Removido" : "Bloqueado"}
+                      </Link>
+                    );
+                  return i.slots.map((s) => (
+                    <Link
+                      key={`f${s.start}`}
+                      href={withParam("livre", `${d.p.id}_${fromMin(s.start)}_${fromMin(s.end)}`)}
+                      scroll={false}
+                      className="absolute inset-x-0.5 flex items-center justify-center rounded-md border border-dashed border-emerald-300 text-[10px] text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900 dark:text-emerald-300"
+                      style={{ top: y(s.start) + 5, height: Math.max(12, y(s.end) - y(s.start) - 2) }}
+                    >
+                      + {fromMin(s.start)}
+                    </Link>
+                  ));
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <p className="border-t border-stone-100 px-3 py-2 text-[11px] text-stone-500 dark:border-stone-800">
+        Verde = atendido · Rosa = marcado · Tracejado = livre · Linha vermelha = agora. Toque num horário para ver as
+        ações.
+      </p>
+    </section>
+  );
+
+  // Painel que abre embaixo ao tocar num horário, numa vaga livre ou num bloqueio do quadro
+  const closeHref = href({});
+  const openAppt = q.abrir ? list.find((r) => r.id === q.abrir) : undefined;
+  const [livrePro, livreStart, livreEnd] = (q.livre ?? "").split("_");
+  const livreDay = livrePro ? proDays.find((d) => d.p.id === livrePro) : undefined;
+  const [bloqPro, bloqId] = (q.bloq ?? "").split("_");
+  const bloqDay = bloqPro ? proDays.find((d) => d.p.id === bloqPro) : undefined;
+  const bloqItem = bloqDay?.items.find((i) => i.kind === "block" && i.b.id === bloqId) as
+    | Extract<Item, { kind: "block" }>
+    | undefined;
+  const sheetBody = openAppt ? (
+    <ol>
+      <AppointmentRow r={openAppt} {...rowProps} showPro open />
+    </ol>
+  ) : livreDay && /^\d\d:\d\d$/.test(livreStart ?? "") && /^\d\d:\d\d$/.test(livreEnd ?? "") ? (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold">
+        Livre às {livreStart} · {livreDay.p.name}
+      </p>
+      <Link
+        href={`/painel/agenda/novo?data=${day}&prof=${livreDay.p.id}&hora=${livreStart}`}
+        className="rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-semibold text-white"
+      >
+        + Agendar aqui
+      </Link>
+      {livreDay.canEditDay && (
+        <form action={removeFreeSlot}>
+          <input type="hidden" name="professional_id" value={livreDay.p.id} />
+          <input type="hidden" name="day" value={day} />
+          <input type="hidden" name="start" value={livreStart} />
+          <input type="hidden" name="end" value={livreEnd} />
+          <input type="hidden" name="return_to" value={returnTo} />
+          <button className="w-full rounded-xl border border-stone-300 px-4 py-3 text-sm font-medium text-red-600 dark:border-stone-700">
+            ✕ Tirar este horário da agenda
+          </button>
+        </form>
+      )}
+    </div>
+  ) : bloqItem && bloqDay ? (
+    <div className="flex flex-col gap-3">
+      <p className="font-semibold">
+        {bloqItem.b.reason === "Horário removido da agenda" ? "Horário removido" : "Bloqueado"} ·{" "}
+        {fromMin(bloqItem.start)} até {fromMin(Math.min(bloqItem.end, 1439))}
+      </p>
+      <p className="text-sm text-stone-500">
+        {bloqDay.p.name}
+        {bloqItem.b.reason && bloqItem.b.reason !== "Horário removido da agenda" ? ` · ${bloqItem.b.reason}` : ""}
+      </p>
+      {bloqDay.canEditDay && (
+        <form action={restoreBlock}>
+          <input type="hidden" name="block_id" value={bloqItem.b.id} />
+          <input type="hidden" name="return_to" value={returnTo} />
+          <button className="w-full rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-brand-700 dark:border-stone-700 dark:text-brand-300">
+            ↺ Desfazer e liberar de novo
+          </button>
+        </form>
+      )}
+    </div>
+  ) : null;
+  const sheet = sheetBody && (
+    <div className="fixed inset-0 z-40">
+      <Link href={closeHref} scroll={false} aria-label="Fechar" className="absolute inset-0 bg-black/40" />
+      <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 md:rounded-3xl dark:bg-stone-900">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="mx-auto h-1 w-10 rounded-full bg-stone-300 dark:bg-stone-700" aria-hidden />
+        </div>
+        {sheetBody}
+        <Link
+          href={closeHref}
+          scroll={false}
+          className="mt-3 block rounded-xl py-2.5 text-center text-sm font-medium text-stone-500"
+        >
+          Fechar
+        </Link>
+      </div>
+    </div>
+  );
+
+  const lista = (
+    <>
+  {/* Filtro: todas as vagas, só livres ou só ocupadas */}
+  <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1 text-center text-sm dark:bg-stone-800">
+    {(["todas", "livres", "ocupadas"] as const).map((v) => (
+      <Link
+        key={v}
+        href={href({ ver: v })}
+        replace
+        scroll={false}
+        className={`rounded-lg py-1.5 transition ${
+          v === ver ? "bg-white font-semibold shadow-sm dark:bg-stone-950" : "text-stone-600 dark:text-stone-400"
+        }`}
+      >
+        {v === "todas" ? "Todas" : v === "livres" ? "Livres" : "Ocupadas"}
+      </Link>
+    ))}
+  </div>
+
+  {/* O dia de cada profissional */}
+  <div className="flex flex-col gap-4">
+    {proDays.map((d) => {
+      // Na visão do salão todo, quem está de folga e sem horários fica de fora
+      if (!prof && !d.periods.length && !d.count) return null;
+      const shown = d.items.filter(filterItem);
+      const empty = (
+        <p className="mx-3 mb-3 rounded-xl bg-stone-100 px-3 py-3 text-center text-sm text-stone-500 dark:bg-stone-900">
+          {!d.periods.length
+            ? "Não atende neste dia."
+            : ver === "ocupadas"
+              ? "Nenhum horário ocupado."
+              : "Sem vagas livres restantes."}
+        </p>
+      );
+      const listOf = (items: Item[]) => (
+        <ol className="flex flex-col gap-1.5 px-3 pb-3">{items.map((i) => renderItem(i, d))}</ol>
+      );
+      // o que já passou fica recolhido; aparecem os próximos
+      const firstNext = shown.findIndex((i) => i.end > nowMin);
+      const from = firstNext < 0 ? Math.max(0, shown.length - 2) : firstNext;
+      const bar = d.bar && (
+        <div className="mx-4 mb-3 flex h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
+          <span className="h-full bg-emerald-500" style={{ width: `${d.bar.done}%` }} />
+          <span className="h-full bg-brand-400" style={{ width: `${d.bar.booked}%` }} />
+        </div>
+      );
+      const info = d.worked
+        ? `${d.count} ocupado${d.count === 1 ? "" : "s"} · ${d.freeCount} livre${d.freeCount === 1 ? "" : "s"} · ${d.worked}`
+        : "Folga neste dia";
+
+      if (!prof) {
+        // salão todo: cartão por profissional com os próximos horários e o dia todo ao tocar
+        const preview = shown.slice(from, from + 3);
+        return (
+          <section
+            key={d.p.id}
+            className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+          >
+            <Link href={href({ prof: d.p.id })} className="flex items-center gap-2.5 px-4 pb-2 pt-3">
+              <Avatar name={d.p.name} src={d.p.photo_url} size={34} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold leading-tight">{d.p.name}</p>
+                <p className="truncate text-xs text-stone-500">{info}</p>
+              </div>
+              <span className="text-stone-400" aria-hidden>
+                ›
+              </span>
+            </Link>
+            {bar}
+            {shown.length === 0 ? (
+              empty
+            ) : shown.length <= preview.length + 1 ? (
+              listOf(shown)
+            ) : (
+              <DayExpander preview={listOf(preview)} more={`Ver o dia todo de ${d.p.name.split(" ")[0]}`}>
+                {listOf(shown)}
+              </DayExpander>
+            )}
+          </section>
+        );
+      }
+
+      // uma pessoa: um horário por linha (padrão) ou manhã e tarde lado a lado
+      const rows = shown.flatMap((i): Item[] =>
+        i.kind === "free"
+          ? i.slots.map((s) => ({ kind: "free" as const, start: s.start, end: s.end, slots: [s] }))
+          : [i],
+      );
+      const isNow = (i: Item) => day === today && i.start <= nowMin && nowMin < i.end;
+      const openHref = (i: Item) =>
+        i.kind === "appt"
+          ? withParam("abrir", i.r.id)
+          : i.kind === "block"
+            ? withParam("bloq", `${d.p.id}_${i.b.id}`)
+            : withParam("livre", `${d.p.id}_${fromMin(i.start)}_${fromMin(i.end)}`);
+      const tone = (i: Item) => {
+        if (i.kind === "free")
+          return "border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200";
+        if (i.kind === "block")
+          return "bg-[repeating-linear-gradient(45deg,#f5f5f4,#f5f5f4_5px,#fafaf9_5px,#fafaf9_10px)] text-stone-400 dark:bg-[repeating-linear-gradient(45deg,#292524,#292524_5px,#1c1917_5px,#1c1917_10px)]";
+        const past = i.r.status === "completed" || (i.r.status === "confirmed" && i.end <= nowMin);
+        return `border-l-4 ${
+          i.r.status === "no_show"
+            ? "border-amber-500 bg-amber-50 dark:bg-amber-950/50"
+            : past
+              ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50"
+              : "border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-950/40"
+        } ${isNow(i) ? "ring-2 ring-red-500" : ""}`;
+      };
+      const blockLabel = (i: Extract<Item, { kind: "block" }>) =>
+        `${i.b.reason === "Horário removido da agenda" ? "Removido" : "Bloqueado"}${
+          i.b.reason && i.b.reason !== "Horário removido da agenda" ? ` · ${i.b.reason}` : ""
+        }`;
+      const header = (
+        <div className="px-4 pb-2 pt-3">
+          <p className="text-xs text-stone-500">
+            {isMe ? (d.worked ? `Seu expediente: ${d.worked}` : "Folga neste dia") : `${d.p.name} · ${info}`}
+          </p>
+        </div>
+      );
+
+      if (modo === "turnos") {
+        const split = 13 * 60;
+        const half = (title: string, items: Item[]) => (
+          <div className="min-w-0">
+            <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">{title}</p>
+            {items.length === 0 ? (
+              <p className="rounded-xl bg-stone-100 px-2 py-4 text-center text-xs text-stone-500 dark:bg-stone-800">
+                Nada neste período
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-1.5">
+                {items.map((i) => (
+                  <li key={`${i.kind}${i.start}${i.kind === "appt" ? i.r.id : ""}`}>
+                    <Link
+                      href={openHref(i)}
+                      scroll={false}
+                      className={`flex min-h-16 flex-col justify-center rounded-xl px-2.5 py-2 ${tone(i)} ${i.kind === "free" ? "items-center" : ""}`}
+                    >
+                      <span className="text-xs font-bold tabular-nums">{fromMin(i.start)}</span>
+                      {i.kind === "appt" ? (
+                        <>
+                          <span className="truncate text-sm font-semibold">{i.r.client?.name ?? "Cliente"}</span>
+                          <span className="truncate text-[11px] text-stone-500">{i.r.service?.name}</span>
+                        </>
+                      ) : i.kind === "block" ? (
+                        <span className="truncate text-xs">{blockLabel(i)}</span>
+                      ) : (
+                        <span className="text-sm">+ Agendar</span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        );
+        return (
+          <section
+            key={d.p.id}
+            className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+          >
+            {header}
+            {bar}
+            {shown.length === 0 ? (
+              empty
+            ) : (
+              <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+                {half("Manhã", rows.filter((i) => i.start < split))}
+                {half("Tarde", rows.filter((i) => i.start >= split))}
+              </div>
+            )}
+          </section>
+        );
+      }
+
+      return (
+        <section
+          key={d.p.id}
+          className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
+        >
+          {header}
+          {bar}
+          {shown.length === 0 ? (
+            empty
+          ) : (
+            <ol className="divide-y divide-stone-100 dark:divide-stone-800">
+              {rows.map((i) => (
+                <li key={`${i.kind}${i.start}${i.kind === "appt" ? i.r.id : ""}`} className="flex gap-2 py-1.5 pr-3">
+                  <span className="w-12 shrink-0 pl-3 pt-2 text-xs tabular-nums text-stone-500">{fromMin(i.start)}</span>
+                  <div className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl px-2.5 py-1.5 ${tone(i)}`}>
+                    <Link href={openHref(i)} scroll={false} className="min-w-0 flex-1">
+                      {i.kind === "appt" ? (
+                        <>
+                          <span className="block truncate font-semibold">{i.r.client?.name ?? "Cliente"}</span>
+                          <span className="block truncate text-xs text-stone-500">
+                            {i.r.service?.name} · até {fromMin(Math.min(i.end, 1439))}
+                            {i.r.status === "completed"
+                              ? " · atendido"
+                              : i.r.status === "no_show"
+                                ? " · faltou"
+                                : confirmedIds.has(i.r.id)
+                                  ? " · ✓ confirmou"
+                                  : ""}
+                          </span>
+                          {i.r.status === "confirmed" && i.r.prefs && (
+                            <span className="mt-0.5 block">
+                              <PrefsBadges p={i.r.prefs} compact />
+                            </span>
+                          )}
+                        </>
+                      ) : i.kind === "block" ? (
+                        <span className="block text-sm">
+                          {blockLabel(i)} · até {fromMin(Math.min(i.end, 1439))}
+                        </span>
+                      ) : (
+                        <span className="block text-sm">Livre</span>
+                      )}
+                    </Link>
+                    {i.kind === "free" && (
+                      <Link
+                        href={`/painel/agenda/novo?data=${day}&prof=${d.p.id}&hora=${fromMin(i.start)}`}
+                        className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        + Agendar
+                      </Link>
+                    )}
+                    {i.kind === "appt" && i.r.client?.phone && (
+                      <a
+                        href={whatsappLink(
+                          i.r.client.phone,
+                          `Olá ${i.r.client.name ?? ""}! Passando para lembrar do seu horário de ${i.r.service?.name} às ${fromMin(i.start)} no ${salon.name}. Te esperamos!`,
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="WhatsApp"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1f9d55] text-white"
+                      >
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                          <path d="M4 20l1.3-4A8 8 0 1 1 8.4 19L4 20Zm5-11.5c0 3.5 3 6.5 6.5 6.5l1.5-1.5-2-1-1 1c-1.2-.5-2.5-1.8-3-3l1-1-1-2L9 8.5Z" />
+                        </svg>
+                      </a>
+                    )}
+                    {i.kind === "appt" && i.r.status === "confirmed" && (
+                      <form action={setStatus}>
+                        <input type="hidden" name="id" value={i.r.id} />
+                        <input type="hidden" name="status" value="completed" />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <button
+                          aria-label="Marcar como atendido"
+                          title="Atendido"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-300 bg-white text-emerald-700 dark:border-emerald-800 dark:bg-stone-900 dark:text-emerald-300"
+                        >
+                          ✓
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      );
+    })}
+    {/* horários de profissionais que não estão na lista (ex.: excluídos) */}
+    {list.some((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled") && !prof && (
+      <ol className="flex flex-col gap-1.5">
+        {list
+          .filter((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled")
+          .map((r) => (
+            <AppointmentRow key={r.id} r={r} {...rowProps} showPro />
+          ))}
+      </ol>
+    )}
+  </div>
+    </>
+  );
+
   const WD = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       {!onlyMine && <RememberView value={prof || "todos"} />}
+      {view === "dia" && <RememberView name={modoCookie} value={modo} />}
       {/* Topo: título e ações principais */}
       <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-3xl font-semibold">Agenda</h1>
@@ -704,139 +1212,28 @@ export default async function AgendaPage({
 
           {avisos}
 
-          {/* Filtro: todas as vagas, só livres ou só ocupadas */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1 text-center text-sm dark:bg-stone-800">
-            {(["todas", "livres", "ocupadas"] as const).map((v) => (
+          {/* Lista ou quadro do dia */}
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1 text-center text-sm dark:bg-stone-800">
+            {(pessoa ? (["linhas", "turnos"] as const) : (["lista", "quadro"] as const)).map((m) => (
               <Link
-                key={v}
-                href={href({ ver: v })}
+                key={m}
+                href={href({ modo: m })}
                 replace
                 scroll={false}
                 className={`rounded-lg py-1.5 transition ${
-                  v === ver ? "bg-white font-semibold shadow-sm dark:bg-stone-950" : "text-stone-600 dark:text-stone-400"
+                  m === modo ? "bg-white font-semibold shadow-sm dark:bg-stone-950" : "text-stone-600 dark:text-stone-400"
                 }`}
               >
-                {v === "todas" ? "Todas" : v === "livres" ? "Livres" : "Ocupadas"}
+                {m === "lista" ? "☰ Lista" : m === "quadro" ? "▦ Quadro do dia" : m === "linhas" ? "☰ Um por linha" : "◫ Manhã e tarde"}
               </Link>
             ))}
           </div>
 
-          {/* O dia de cada profissional */}
-          <div className="flex flex-col gap-4">
-            {proDays.map((d) => {
-              // Na visão do salão todo, quem está de folga e sem horários fica de fora
-              if (!prof && !d.periods.length && !d.count) return null;
-              const shown = d.items.filter(filterItem);
-              const empty = (
-                <p className="mx-3 mb-3 rounded-xl bg-stone-100 px-3 py-3 text-center text-sm text-stone-500 dark:bg-stone-900">
-                  {!d.periods.length
-                    ? "Não atende neste dia."
-                    : ver === "ocupadas"
-                      ? "Nenhum horário ocupado."
-                      : "Sem vagas livres restantes."}
-                </p>
-              );
-              const listOf = (items: Item[]) => (
-                <ol className="flex flex-col gap-1.5 px-3 pb-3">{items.map((i) => renderItem(i, d))}</ol>
-              );
-              // o que já passou fica recolhido; aparecem os próximos
-              const firstNext = shown.findIndex((i) => i.end > nowMin);
-              const from = firstNext < 0 ? Math.max(0, shown.length - 2) : firstNext;
-              const bar = d.bar && (
-                <div className="mx-4 mb-3 flex h-1.5 overflow-hidden rounded-full bg-stone-100 dark:bg-stone-800">
-                  <span className="h-full bg-emerald-500" style={{ width: `${d.bar.done}%` }} />
-                  <span className="h-full bg-brand-400" style={{ width: `${d.bar.booked}%` }} />
-                </div>
-              );
-              const info = d.worked
-                ? `${d.count} ocupado${d.count === 1 ? "" : "s"} · ${d.freeCount} livre${d.freeCount === 1 ? "" : "s"} · ${d.worked}`
-                : "Folga neste dia";
-
-              if (!prof) {
-                // salão todo: cartão por profissional com os próximos horários e o dia todo ao tocar
-                const preview = shown.slice(from, from + 3);
-                return (
-                  <section
-                    key={d.p.id}
-                    className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
-                  >
-                    <Link href={href({ prof: d.p.id })} className="flex items-center gap-2.5 px-4 pb-2 pt-3">
-                      <Avatar name={d.p.name} src={d.p.photo_url} size={34} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold leading-tight">{d.p.name}</p>
-                        <p className="truncate text-xs text-stone-500">{info}</p>
-                      </div>
-                      <span className="text-stone-400" aria-hidden>
-                        ›
-                      </span>
-                    </Link>
-                    {bar}
-                    {shown.length === 0 ? (
-                      empty
-                    ) : shown.length <= preview.length + 1 ? (
-                      listOf(shown)
-                    ) : (
-                      <DayExpander preview={listOf(preview)} more={`Ver o dia todo de ${d.p.name.split(" ")[0]}`}>
-                        {listOf(shown)}
-                      </DayExpander>
-                    )}
-                  </section>
-                );
-              }
-
-              // uma pessoa: o dia inteiro, com o que já passou recolhido
-              const past = shown.slice(0, from);
-              const rest = shown.slice(from);
-              return (
-                <section
-                  key={d.p.id}
-                  className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900"
-                >
-                  <div className="px-4 pb-2 pt-3">
-                    <p className="text-xs text-stone-500">
-                      {isMe ? (d.worked ? `Seu expediente: ${d.worked}` : "Folga neste dia") : `${d.p.name} · ${info}`}
-                    </p>
-                  </div>
-                  {bar}
-                  {shown.length === 0 ? (
-                    empty
-                  ) : (
-                    <>
-                      {past.length > 2 ? (
-                        <details className="group/past px-3 pb-1.5">
-                          <summary className="cursor-pointer list-none rounded-xl py-1.5 text-center text-sm text-stone-500 [&::-webkit-details-marker]:hidden">
-                            <span className="group-open/past:hidden">
-                              {past.length} horário{past.length === 1 ? "" : "s"} que já passaram ▾
-                            </span>
-                            <span className="hidden group-open/past:inline">Esconder os que já passaram ▴</span>
-                          </summary>
-                          <ol className="flex flex-col gap-1.5">{past.map((i) => renderItem(i, d))}</ol>
-                        </details>
-                      ) : (
-                        past.length > 0 && (
-                          <ol className="flex flex-col gap-1.5 px-3 pb-1.5">{past.map((i) => renderItem(i, d))}</ol>
-                        )
-                      )}
-                      {rest.length > 0 && listOf(rest)}
-                    </>
-                  )}
-                </section>
-              );
-            })}
-            {/* horários de profissionais que não estão na lista (ex.: excluídos) */}
-            {list.some((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled") && !prof && (
-              <ol className="flex flex-col gap-1.5">
-                {list
-                  .filter((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled")
-                  .map((r) => (
-                    <AppointmentRow key={r.id} r={r} {...rowProps} showPro />
-                  ))}
-              </ol>
-            )}
-          </div>
-
+          {modo === "quadro" ? board : lista}
         </>
       )}
+
+      {sheet}
 
       {view !== "dia" && avisos}
 
@@ -869,7 +1266,9 @@ function AppointmentRow({
   showMoney,
   showPro = false,
   confirmedIds,
+  open = false,
 }: {
+  open?: boolean;
   confirmedIds?: Set<string>;
   r: Row;
   tz: string;
@@ -895,8 +1294,9 @@ function AppointmentRow({
   );
 
   return (
-    <li>
+    <li className="list-none">
       <details
+        open={open}
         className={`group overflow-hidden rounded-xl border border-stone-200 bg-white open:shadow-sm dark:border-stone-800 dark:bg-stone-900 ${
           r.status === "cancelled" ? "opacity-60" : ""
         }`}
