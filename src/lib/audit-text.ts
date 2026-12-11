@@ -279,6 +279,16 @@ export function describe(l: AuditLog, tz: string, maps: NameMaps): { text: strin
     case "professional_commissions":
     case "service_commissions":
       return { text: `${who} ${l.action === "apagou" ? "tirou" : "definiu"} a comissão de ${pro ?? "profissional"}${servico ? ` para ${servico}` : ""}`, extra: changes(l, tz) };
+    case "commission_adjustments": {
+      const k = row.kind === "bonus" ? "bônus" : row.kind === "desconto" ? "desconto" : "vale";
+      return {
+        text: `${who} ${l.action === "apagou" ? "desfez" : "lançou"} ${k} de ${money(row.amount_cents)} para ${pro ?? "profissional"}`,
+        extra: row.note ? [`obs.: ${row.note}`] : [],
+      };
+    }
+    case "salon_commission_settings":
+    case "house_service_commissions":
+      return { text: `${who} ajustou a regra de comissão da casa${servico ? ` para ${servico}` : ""}`, extra: changes(l, tz) };
     case "products":
       if (l.action === "criou") return { text: `${who} cadastrou o produto ${q(name)}`, extra };
       if (l.action === "apagou") return { text: `${who} excluiu o produto ${q(name)}`, extra };

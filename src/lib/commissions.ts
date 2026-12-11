@@ -5,17 +5,40 @@ import type { AppointmentStatus, Salon } from "@/lib/types";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
 
-/** Como a comissão é calculada: % do valor do serviço ou valor fixo por atendimento. */
-export type Rule = { mode: "pct" | "fixed"; pct: number | null; fixed_cents: number | null };
-export type ProRule = Rule & { product_pct: number | null };
+/**
+ * Como a comissão é calculada: % do valor, valor fixo por atendimento ou os dois somados (misto).
+ * `source` diz de onde veio a regra (para mostrar no extrato).
+ */
+export type RuleMode = "pct" | "fixed" | "mixed";
+export type RuleSource = "pro_service" | "pro" | "house_service" | "house" | "courtesy";
+export type Rule = { mode: RuleMode; pct: number | null; fixed_cents: number | null; source?: RuleSource };
+/** Regra geral do profissional. `mode` vazio = sem regra própria nos serviços (usa a da casa). */
+export type ProRule = { mode: RuleMode | null; pct: number | null; fixed_cents: number | null; product_pct: number | null };
+export type HouseSettings = {
+  mode: RuleMode | null;
+  pct: number | null;
+  fixed_cents: number | null;
+  product_pct: number | null;
+  product_base: "price" | "margin";
+  courtesy_cents: number;
+};
 
 export type Rules = {
   byPro: Map<string, ProRule>;
   /** chave `${professional_id}:${service_id}` */
   byService: Map<string, Rule>;
+  house: HouseSettings | null;
+  /** regra da casa por serviço, chave service_id */
+  houseByService: Map<string, Rule>;
 };
 
 const num = (v: unknown) => (v == null ? null : Number(v));
+const toRule = (r: { mode: RuleMode; pct: unknown; fixed_cents: unknown }, source?: RuleSource): Rule => ({
+  mode: r.mode,
+  pct: num(r.pct),
+  fixed_cents: num(r.fixed_cents),
+  ...(source ? { source } : {}),
+});
 
 export async function loadRules(supabase: Supa, salonId: string, professionalId?: string): Promise<Rules> {
   let a = supabase
@@ -30,46 +53,118 @@ export async function loadRules(supabase: Supa, salonId: string, professionalId?
     a = a.eq("professional_id", professionalId);
     b = b.eq("professional_id", professionalId);
   }
-  const [{ data: pros }, { data: svcs }] = await Promise.all([
+  const [{ data: pros }, { data: svcs }, { data: house }, { data: houseSvcs }] = await Promise.all([
     a.returns<(ProRule & { professional_id: string })[]>(),
     b.returns<(Rule & { professional_id: string; service_id: string })[]>(),
+    supabase
+      .from("salon_commission_settings")
+      .select("mode, pct, fixed_cents, product_pct, product_base, courtesy_cents")
+      .eq("salon_id", salonId)
+      .maybeSingle<HouseSettings>(),
+    supabase
+      .from("house_service_commissions")
+      .select("service_id, mode, pct, fixed_cents")
+      .eq("salon_id", salonId)
+      .returns<(Rule & { service_id: string })[]>(),
   ]);
   return {
     byPro: new Map(
       (pros ?? []).map((r) => [
         r.professional_id,
-        { mode: r.mode ?? "pct", pct: num(r.pct), fixed_cents: num(r.fixed_cents), product_pct: num(r.product_pct) },
+        { mode: r.mode ?? null, pct: num(r.pct), fixed_cents: num(r.fixed_cents), product_pct: num(r.product_pct) },
       ]),
     ),
-    byService: new Map(
-      (svcs ?? []).map((r) => [
-        `${r.professional_id}:${r.service_id}`,
-        { mode: r.mode, pct: num(r.pct), fixed_cents: num(r.fixed_cents) },
-      ]),
-    ),
+    byService: new Map((svcs ?? []).map((r) => [`${r.professional_id}:${r.service_id}`, toRule(r, "pro_service")])),
+    house: house
+      ? {
+          mode: house.mode ?? null,
+          pct: num(house.pct),
+          fixed_cents: num(house.fixed_cents),
+          product_pct: num(house.product_pct),
+          product_base: house.product_base === "margin" ? "margin" : "price",
+          courtesy_cents: Number(house.courtesy_cents ?? 0),
+        }
+      : null,
+    houseByService: new Map((houseSvcs ?? []).map((r) => [r.service_id, toRule(r, "house_service")])),
   };
 }
 
-/** Regra que vale para este profissional neste serviço (a exceção do serviço vence a regra padrão). */
+/** A regra geral do profissional, se ele tiver uma própria para serviços. */
+export function proRule(rules: Rules, professionalId: string): Rule | null {
+  const r = rules.byPro.get(professionalId);
+  return r?.mode ? { mode: r.mode, pct: r.pct, fixed_cents: r.fixed_cents, source: "pro" } : null;
+}
+
+/** A regra padrão da casa, se o salão tiver uma. */
+export function houseRule(rules: Rules): Rule | null {
+  const h = rules.house;
+  return h?.mode ? { mode: h.mode, pct: h.pct, fixed_cents: h.fixed_cents, source: "house" } : null;
+}
+
+/**
+ * Regra que vale para este profissional neste serviço, da mais específica para a mais geral:
+ * 1º regra dele para o serviço, 2º regra geral dele, 3º regra da casa para o serviço, 4º padrão da casa.
+ * (A mesma ordem do banco, em _commission_rule.)
+ */
 export function ruleFor(rules: Rules, professionalId: string, serviceId: string): Rule | null {
-  return rules.byService.get(`${professionalId}:${serviceId}`) ?? rules.byPro.get(professionalId) ?? null;
+  return (
+    rules.byService.get(`${professionalId}:${serviceId}`) ??
+    proRule(rules, professionalId) ??
+    rules.houseByService.get(serviceId) ??
+    houseRule(rules)
+  );
+}
+
+/** % de produtos do profissional (a dele, ou a padrão da casa). */
+export function productPctFor(rules: Rules, professionalId: string): number | null {
+  return rules.byPro.get(professionalId)?.product_pct ?? rules.house?.product_pct ?? null;
 }
 
 export function applyRule(rule: Rule | null, priceCents: number): number | null {
   if (!rule) return null;
+  const pct = Math.round((priceCents * (rule.pct ?? 0)) / 100);
   if (rule.mode === "fixed") return rule.fixed_cents ?? 0;
-  return Math.round((priceCents * (rule.pct ?? 0)) / 100);
+  if (rule.mode === "mixed") return (rule.fixed_cents ?? 0) + pct;
+  return pct;
 }
+
+const pctStr = (n: number | null | undefined) => `${String(n ?? 0).replace(".", ",")}%`;
 
 export function ruleLabel(rule: Rule | null | undefined) {
   if (!rule) return "sem comissão definida";
+  if (rule.source === "courtesy") return `cortesia (${formatPrice(rule.fixed_cents ?? 0)})`;
   if (rule.mode === "fixed") return `${formatPrice(rule.fixed_cents ?? 0)} por atendimento`;
-  return `${String(rule.pct ?? 0).replace(".", ",")}% do valor`;
+  if (rule.mode === "mixed") return `${formatPrice(rule.fixed_cents ?? 0)} + ${pctStr(rule.pct)} do valor`;
+  return `${pctStr(rule.pct)} do valor`;
 }
 
 export function shortRule(rule: Rule | null | undefined) {
   if (!rule) return "—";
-  return rule.mode === "fixed" ? `${formatPrice(rule.fixed_cents ?? 0)} fixo` : `${String(rule.pct ?? 0).replace(".", ",")}%`;
+  if (rule.source === "courtesy") return "cortesia";
+  if (rule.mode === "fixed") return `${formatPrice(rule.fixed_cents ?? 0)} fixo`;
+  if (rule.mode === "mixed") return `${formatPrice(rule.fixed_cents ?? 0)} + ${pctStr(rule.pct)}`;
+  return pctStr(rule.pct);
+}
+
+export const SOURCE_LABEL: Record<RuleSource, string> = {
+  pro_service: "regra dele no serviço",
+  pro: "regra dele",
+  house_service: "regra da casa no serviço",
+  house: "padrão da casa",
+  courtesy: "cortesia",
+};
+
+/** Comissão de uma venda de produto: % sobre o preço de venda ou sobre o lucro (venda − custo). */
+export function productCommission(
+  pct: number | null,
+  base: "price" | "margin",
+  qty: number,
+  unitPrice: number,
+  unitCost: number,
+) {
+  if (pct == null) return 0;
+  const per = base === "margin" ? Math.max(0, unitPrice - unitCost) : unitPrice;
+  return Math.round((Math.abs(qty) * per * pct) / 100);
 }
 
 export const isDone = (r: { status: AppointmentStatus; ends_at: string }, nowIso = new Date().toISOString()) =>
@@ -83,6 +178,10 @@ type ApptRow = {
   price_cents: number;
   professional_id: string;
   service_id: string;
+  courtesy: boolean | null;
+  commission_cents: number | null;
+  commission_rule: Rule | null;
+  commission_frozen_at: string | null;
   service: { name: string } | null;
   client: { name: string | null } | null;
 };
@@ -93,7 +192,9 @@ type SaleRow = {
   product_name: string;
   quantity: number;
   unit_price_cents: number | null;
+  unit_cost_cents: number | null;
   professional_id: string | null;
+  commission_cents: number | null;
 };
 
 export type PayoutRow = {
@@ -107,6 +208,21 @@ export type PayoutRow = {
   paid_at: string;
 };
 
+export type AdjustmentKind = "vale" | "desconto" | "bonus";
+export const ADJUSTMENT_LABEL: Record<AdjustmentKind, string> = {
+  vale: "Vale / adiantamento",
+  desconto: "Desconto / estorno",
+  bonus: "Bônus",
+};
+export type AdjustmentRow = {
+  id: string;
+  professional_id: string;
+  day: string;
+  kind: AdjustmentKind;
+  amount_cents: number;
+  note: string | null;
+};
+
 export type StatementLine = {
   id: string;
   starts_at: string;
@@ -115,6 +231,9 @@ export type StatementLine = {
   client: string;
   priceCents: number;
   byPackage: boolean;
+  courtesy: boolean;
+  /** valor gravado quando o atendimento terminou (não muda se a regra mudar) */
+  frozen: boolean;
   rule: Rule | null;
   commissionCents: number | null;
 };
@@ -124,14 +243,22 @@ export type ProSummary = {
   name: string;
   photo_url: string | null;
   rule: ProRule | null;
+  /** % de produtos que vale para ele (a dele ou a da casa) */
+  productPct: number | null;
+  productBase: "price" | "margin";
   count: number;
   byPackage: number;
+  courtesyCount: number;
   producedCents: number;
   serviceCommissionCents: number;
   productSalesCents: number;
   productCommissionCents: number;
   earnedCents: number;
   salonCents: number;
+  /** vales e descontos (tiram do saldo) */
+  deductionsCents: number;
+  /** bônus (somam ao saldo) */
+  bonusCents: number;
   paidCents: number;
   balanceCents: number;
   missingRule: number;
@@ -139,13 +266,23 @@ export type ProSummary = {
   upcomingCommissionCents: number;
   lines: StatementLine[];
   sales: (SaleRow & { totalCents: number; commissionCents: number })[];
+  adjustments: AdjustmentRow[];
   payouts: PayoutRow[];
 };
 
 /**
+ * Grava a comissão dos atendimentos que já terminaram (e das vendas) com a regra de agora.
+ * Depois disso o valor não muda mais, mesmo que a regra mude.
+ */
+export async function freezeCommissions(supabase: Supa, salonId: string) {
+  const { error } = await supabase.rpc("freeze_commissions", { p_salon: salonId });
+  if (error) console.error("freeze_commissions", error.message);
+}
+
+/**
  * Extrato de comissões do período (datas inclusivas, no fuso do salão).
  * Ganho do profissional = comissão dos serviços feitos + % dos produtos que ele vendeu.
- * "Já pago" = pagamentos registrados para um período dentro deste.
+ * Saldo = ganho + bônus − vales/descontos − pagamentos registrados para um período dentro deste.
  */
 export async function loadCommissions(
   supabase: Supa,
@@ -159,46 +296,58 @@ export async function loadCommissions(
   const only = professionalId ? { professional_id: professionalId } : {};
   const nowIso = new Date().toISOString();
 
+  await freezeCommissions(supabase, salon.id);
+
   let pros = supabase.from("professionals").select("id, name, photo_url, active").eq("salon_id", salon.id);
   if (professionalId) pros = pros.eq("id", professionalId);
 
-  const [rules, { data: proRows }, { data: appts }, { data: sales }, { data: payouts }] = await Promise.all([
-    loadRules(supabase, salon.id, professionalId),
-    pros.returns<{ id: string; name: string; photo_url: string | null; active: boolean }[]>(),
-    supabase
-      .from("appointments")
-      .select(
-        "id, starts_at, ends_at, status, price_cents, professional_id, service_id, service:services(name), client:clients(name)",
-      )
-      .eq("salon_id", salon.id)
-      .match(only)
-      .in("status", ["confirmed", "completed"])
-      .gte("starts_at", iso(from))
-      .lt("starts_at", iso(addDays(to, 1)))
-      .order("starts_at")
-      .limit(5000)
-      .returns<ApptRow[]>(),
-    supabase
-      .from("stock_movements")
-      .select("id, created_at, product_name, quantity, unit_price_cents, professional_id")
-      .eq("salon_id", salon.id)
-      .eq("kind", "venda")
-      .not("professional_id", "is", null)
-      .match(only)
-      .gte("created_at", iso(from))
-      .lt("created_at", iso(addDays(to, 1)))
-      .order("created_at")
-      .returns<SaleRow[]>(),
-    supabase
-      .from("commission_payouts")
-      .select("id, professional_id, period_from, period_to, amount_cents, method, note, paid_at")
-      .eq("salon_id", salon.id)
-      .match(only)
-      .gte("period_from", from)
-      .lte("period_to", to)
-      .order("paid_at")
-      .returns<PayoutRow[]>(),
-  ]);
+  const [rules, { data: proRows }, { data: appts }, { data: sales }, { data: payouts }, { data: adjustments }] =
+    await Promise.all([
+      loadRules(supabase, salon.id, professionalId),
+      pros.returns<{ id: string; name: string; photo_url: string | null; active: boolean }[]>(),
+      supabase
+        .from("appointments")
+        .select(
+          "id, starts_at, ends_at, status, price_cents, professional_id, service_id, courtesy, commission_cents, commission_rule, commission_frozen_at, service:services(name), client:clients(name)",
+        )
+        .eq("salon_id", salon.id)
+        .match(only)
+        .in("status", ["confirmed", "completed"])
+        .gte("starts_at", iso(from))
+        .lt("starts_at", iso(addDays(to, 1)))
+        .order("starts_at")
+        .limit(5000)
+        .returns<ApptRow[]>(),
+      supabase
+        .from("stock_movements")
+        .select("id, created_at, product_name, quantity, unit_price_cents, unit_cost_cents, professional_id, commission_cents")
+        .eq("salon_id", salon.id)
+        .eq("kind", "venda")
+        .not("professional_id", "is", null)
+        .match(only)
+        .gte("created_at", iso(from))
+        .lt("created_at", iso(addDays(to, 1)))
+        .order("created_at")
+        .returns<SaleRow[]>(),
+      supabase
+        .from("commission_payouts")
+        .select("id, professional_id, period_from, period_to, amount_cents, method, note, paid_at")
+        .eq("salon_id", salon.id)
+        .match(only)
+        .gte("period_from", from)
+        .lte("period_to", to)
+        .order("paid_at")
+        .returns<PayoutRow[]>(),
+      supabase
+        .from("commission_adjustments")
+        .select("id, professional_id, day, kind, amount_cents, note")
+        .eq("salon_id", salon.id)
+        .match(only)
+        .gte("day", from)
+        .lte("day", to)
+        .order("day")
+        .returns<AdjustmentRow[]>(),
+    ]);
 
   // Sessões de pacote: entram na comissão pelo preço do serviço (o cliente já pagou no pacote).
   const doneIds = (appts ?? []).filter((r) => isDone(r, nowIso)).map((r) => r.id);
@@ -213,6 +362,14 @@ export async function loadCommissions(
     for (const r of data ?? []) pkg.add(r.appointment_id);
   }
 
+  const courtesyRule = (): Rule => ({
+    mode: "fixed",
+    pct: null,
+    fixed_cents: rules.house?.courtesy_cents ?? 0,
+    source: "courtesy",
+  });
+  const productBase = rules.house?.product_base ?? "price";
+
   const map = new Map<string, ProSummary>();
   const get = (id: string, name = "Profissional", photo: string | null = null) => {
     let p = map.get(id);
@@ -222,14 +379,19 @@ export async function loadCommissions(
         name,
         photo_url: photo,
         rule: rules.byPro.get(id) ?? null,
+        productPct: productPctFor(rules, id),
+        productBase,
         count: 0,
         byPackage: 0,
+        courtesyCount: 0,
         producedCents: 0,
         serviceCommissionCents: 0,
         productSalesCents: 0,
         productCommissionCents: 0,
         earnedCents: 0,
         salonCents: 0,
+        deductionsCents: 0,
+        bonusCents: 0,
         paidCents: 0,
         balanceCents: 0,
         missingRule: 0,
@@ -237,6 +399,7 @@ export async function loadCommissions(
         upcomingCommissionCents: 0,
         lines: [],
         sales: [],
+        adjustments: [],
         payouts: [],
       };
       map.set(id, p);
@@ -247,8 +410,16 @@ export async function loadCommissions(
 
   for (const a of appts ?? []) {
     const p = get(a.professional_id);
-    const rule = ruleFor(rules, a.professional_id, a.service_id);
-    const c = applyRule(rule, a.price_cents);
+    const courtesy = !!a.courtesy;
+    const frozen = a.commission_frozen_at != null && a.commission_cents != null;
+    const rule = frozen
+      ? a.commission_rule
+        ? toRule(a.commission_rule, a.commission_rule.source)
+        : null
+      : courtesy
+        ? courtesyRule()
+        : ruleFor(rules, a.professional_id, a.service_id);
+    const c = frozen ? a.commission_cents : applyRule(rule, a.price_cents);
     if (!isDone(a, nowIso)) {
       p.upcomingCount += 1;
       p.upcomingCommissionCents += c ?? 0;
@@ -257,7 +428,8 @@ export async function loadCommissions(
     const byPackage = pkg.has(a.id);
     p.count += 1;
     if (byPackage) p.byPackage += 1;
-    p.producedCents += a.price_cents;
+    if (courtesy) p.courtesyCount += 1;
+    else p.producedCents += a.price_cents;
     p.serviceCommissionCents += c ?? 0;
     if (c == null) p.missingRule += 1;
     p.lines.push({
@@ -268,6 +440,8 @@ export async function loadCommissions(
       client: a.client?.name ?? "Cliente",
       priceCents: a.price_cents,
       byPackage,
+      courtesy,
+      frozen,
       rule,
       commissionCents: c,
     });
@@ -277,10 +451,19 @@ export async function loadCommissions(
     if (!s.professional_id) continue;
     const p = get(s.professional_id);
     const total = Math.abs(s.quantity) * (s.unit_price_cents ?? 0);
-    const c = Math.round((total * (p.rule?.product_pct ?? 0)) / 100);
+    const c =
+      s.commission_cents ??
+      productCommission(p.productPct, productBase, s.quantity, s.unit_price_cents ?? 0, s.unit_cost_cents ?? 0);
     p.productSalesCents += total;
     p.productCommissionCents += c;
     p.sales.push({ ...s, totalCents: total, commissionCents: c });
+  }
+
+  for (const adj of adjustments ?? []) {
+    const p = get(adj.professional_id);
+    if (adj.kind === "bonus") p.bonusCents += adj.amount_cents;
+    else p.deductionsCents += adj.amount_cents;
+    p.adjustments.push(adj);
   }
 
   for (const pay of payouts ?? []) {
@@ -292,7 +475,7 @@ export async function loadCommissions(
   for (const p of map.values()) {
     p.earnedCents = p.serviceCommissionCents + p.productCommissionCents;
     p.salonCents = p.producedCents - p.serviceCommissionCents;
-    p.balanceCents = p.earnedCents - p.paidCents;
+    p.balanceCents = p.earnedCents + p.bonusCents - p.deductionsCents - p.paidCents;
   }
 
   return [...map.values()].sort((a, b) => b.earnedCents - a.earnedCents || b.count - a.count || a.name.localeCompare(b.name));
@@ -307,6 +490,6 @@ export async function loadExceptions(supabase: Supa, professionalId: string) {
     .returns<(Rule & { service: { name: string } | null })[]>();
   return (data ?? []).map((r) => ({
     service: r.service?.name ?? "Serviço",
-    rule: { mode: r.mode, pct: num(r.pct), fixed_cents: num(r.fixed_cents) } as Rule,
+    rule: toRule(r),
   }));
 }
