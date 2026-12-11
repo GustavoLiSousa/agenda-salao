@@ -13,7 +13,7 @@ import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, 
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
-import { removeFreeSlot, restoreBlock, setStatus } from "./actions";
+import { removeFreeSlot, removeWalkIn, restoreBlock, setStatus } from "./actions";
 
 export const metadata = { title: "Agenda | Agenda Inteligente" };
 
@@ -257,6 +257,22 @@ export default async function AgendaPage({
     for (const r of list) r.prefs = r.client_id ? byId.get(r.client_id) ?? null : null;
   }
   const active = list.filter((r) => r.status !== "cancelled");
+  // Encaixes do dia: atendidos sem horário marcado. Contam no dia, mas ficam fora
+  // da linha do tempo e não ocupam vaga. (Se o SQL do encaixe não rodou, só não aparece.)
+  const walkInIds = new Set<string>();
+  if (active.length) {
+    const { data: wi } = await supabase
+      .from("appointments")
+      .select("id")
+      .in("id", active.map((r) => r.id))
+      .eq("walk_in", true)
+      .returns<{ id: string }[]>();
+    for (const w of wi ?? []) walkInIds.add(w.id);
+  }
+  const walkIns = active
+    .filter((r) => walkInIds.has(r.id))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const timelineList = list.filter((r) => !walkInIds.has(r.id));
   const cancelledToday = list.filter((r) => r.status === "cancelled");
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -305,7 +321,7 @@ export default async function AgendaPage({
       .filter((x) => x.professional_id === p.id)
       .map((x) => ({ start: toMin(x.start_time), end: toMin(x.end_time) }));
     const busy: Busy<Ref>[] = [
-      ...list
+      ...timelineList
         .filter((r) => r.professional_id === p.id && r.status !== "cancelled")
         .map((r) => ({
           kind: "appt" as const,
@@ -340,7 +356,7 @@ export default async function AgendaPage({
         }
     }
     const freeCount = items.reduce((n, i) => n + (i.kind === "free" ? i.slots.length : 0), 0);
-    const count = busy.filter((b) => b.kind === "appt").length;
+    const count = busy.filter((b) => b.kind === "appt").length + walkIns.filter((r) => r.professional_id === p.id).length;
     // barrinha do dia: atendido (verde), marcado (rosa) e o resto do expediente
     const total = periods.reduce((n, x) => n + Math.max(0, x.end - x.start), 0);
     let doneMin = 0;
@@ -456,6 +472,53 @@ export default async function AgendaPage({
   })();
   const avisos = (
     <>
+      {/* Encaixes do dia */}
+      {view === "dia" && walkIns.length > 0 && ver !== "livres" && (
+        <details className="group rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 dark:border-violet-900 dark:bg-violet-950" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-violet-900 dark:text-violet-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              ⚡ <b>{walkIns.length}</b> {walkIns.length === 1 ? "encaixe" : "encaixes"} neste dia
+              {showMoney ? ` · ${formatPrice(walkIns.reduce((n, r) => n + r.price_cents, 0))}` : ""}
+            </span>
+            <span className="transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <p className="mt-2 text-xs text-violet-900/80 dark:text-violet-200/80">
+            Atendidos sem horário marcado. Já contam no dia e na comissão, e não ocupam vaga.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {walkIns.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-stone-900"
+              >
+                <span className="min-w-0">
+                  <b>{r.client?.name ?? "Cliente"}</b> · {r.service?.name}
+                  <span className="block text-xs text-stone-500">
+                    {r.professional?.name}
+                    {showMoney ? ` · ${formatPrice(r.price_cents)}` : ""}
+                    {dayKey(r.starts_at, tz) === today ? ` · lançado às ${formatTime(r.starts_at, tz)}` : ""}
+                    {r.notes ? ` · Obs.: ${r.notes}` : ""}
+                  </span>
+                </span>
+                {(membership.role === "owner" || !onlyMine || r.professional_id === myPro) && (
+                  <form action={removeWalkIn}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="return_to" value={returnTo} />
+                    <button
+                      title="Apagar este encaixe (lançado errado)"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:border-stone-700 dark:hover:bg-red-950/40"
+                    >
+                      Apagar
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {/* Desmarcados neste dia */}
       {view === "dia" && cancelledToday.length > 0 && ver !== "livres" && (
         <details className="group rounded-2xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900">
@@ -700,7 +763,7 @@ export default async function AgendaPage({
     | undefined;
   const sheetBody = openAppt ? (
     <ol>
-      <AppointmentRow r={openAppt} {...rowProps} showPro open />
+      <AppointmentRow r={openAppt} {...rowProps} showPro open walkIn={walkInIds.has(openAppt.id)} />
     </ol>
   ) : livreDay && /^\d\d:\d\d$/.test(livreStart ?? "") && /^\d\d:\d\d$/.test(livreEnd ?? "") ? (
     <div className="flex flex-col gap-3">
@@ -1032,9 +1095,9 @@ export default async function AgendaPage({
       );
     })}
     {/* horários de profissionais que não estão na lista (ex.: excluídos) */}
-    {list.some((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled") && !prof && (
+    {timelineList.some((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled") && !prof && (
       <ol className="flex flex-col gap-1.5">
-        {list
+        {timelineList
           .filter((r) => !proIds.includes(r.professional_id) && r.status !== "cancelled")
           .map((r) => (
             <AppointmentRow key={r.id} r={r} {...rowProps} showPro />
@@ -1062,6 +1125,13 @@ export default async function AgendaPage({
             Ausências
           </Link>
           <Link
+            href={`/painel/agenda/encaixe?data=${day <= today ? day : today}${prof && !onlyMine ? `&prof=${prof}` : ""}`}
+            title="Lançar um cliente atendido sem horário marcado"
+            className="rounded-xl border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200"
+          >
+            + Encaixe
+          </Link>
+          <Link
             href={`/painel/agenda/novo?data=${day}${prof && !onlyMine ? `&prof=${prof}` : ""}`}
             className="rounded-xl bg-stone-900 px-3.5 py-2 text-sm font-semibold text-white dark:bg-brand-300 dark:text-stone-950"
           >
@@ -1079,7 +1149,11 @@ export default async function AgendaPage({
               ? "Horário liberado de novo."
               : q.ok === "editado"
                 ? "Agendamento alterado."
-                : "Horário agendado."}
+                : q.ok === "encaixe"
+                  ? "Encaixe lançado. Ele já conta no dia e na comissão."
+                  : q.ok === "encaixe_apagado"
+                    ? "Encaixe apagado."
+                    : "Horário agendado."}
         </Notice>
       )}
 
@@ -1355,8 +1429,11 @@ function AppointmentRow({
   showPro = false,
   confirmedIds,
   open = false,
+  walkIn = false,
 }: {
   open?: boolean;
+  /** Encaixe: atendido sem horário. Não volta para "marcado" nem muda de horário. */
+  walkIn?: boolean;
   confirmedIds?: Set<string>;
   r: Row;
   tz: string;
@@ -1424,7 +1501,7 @@ function AppointmentRow({
           <p className="text-xs text-stone-500">
             {r.professional?.name}
             {showMoney ? ` · ${formatPrice(r.price_cents)}` : ""}
-            {r.source === "salon" ? " · marcado no salão" : " · marcado pelo cliente"}
+            {walkIn ? " · encaixe (sem horário)" : r.source === "salon" ? " · marcado no salão" : " · marcado pelo cliente"}
             {r.notes ? ` · Obs.: ${r.notes}` : ""}
           </p>
           <PrefsBadges p={r.prefs} />
@@ -1462,8 +1539,17 @@ function AppointmentRow({
                 ★ Pedir avaliação
               </a>
             )}
-            {(r.status === "completed" || r.status === "no_show") && action("confirmed", "Desfazer")}
-            {r.status !== "cancelled" && (
+            {!walkIn && (r.status === "completed" || r.status === "no_show") && action("confirmed", "Desfazer")}
+            {walkIn && (
+              <form action={removeWalkIn}>
+                <input type="hidden" name="id" value={r.id} />
+                <input type="hidden" name="return_to" value={returnTo} />
+                <button className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-red-600 dark:border-stone-700 dark:bg-stone-900">
+                  Apagar encaixe
+                </button>
+              </form>
+            )}
+            {!walkIn && r.status !== "cancelled" && (
               <Link
                 href={`/painel/agenda/editar/${r.id}?volta=${encodeURIComponent(returnTo)}`}
                 className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
