@@ -44,6 +44,7 @@ export function buildComboOptions({
   dayOf,
   endBy,
   keepOrder = false,
+  extra = [],
 }: {
   services: string[];
   prosFor: (serviceId: string) => string[];
@@ -51,9 +52,18 @@ export function buildComboOptions({
   dayOf: (ms: number) => string;
   endBy?: ((day: string) => number) | null;
   keepOrder?: boolean;
+  /** Visitas já prontas (mesmo profissional, um serviço logo após o outro), na ordem escolhida. */
+  extra?: ComboOption[];
 }): Map<string, ComboOption[]> {
   const orders = keepOrder ? [services] : permutations(services);
   const found = new Map<string, ComboOption & { orderIdx: number }>();
+
+  for (const o of extra) {
+    const day = dayOf(o.start);
+    if (dayOf(o.end - 1) !== day) continue;
+    if (endBy && o.end > endBy(day)) continue;
+    if (!found.has(`${o.start}`)) found.set(`${o.start}`, { ...o, gapMin: 0, orderIdx: 0 });
+  }
 
   orders.forEach((order, orderIdx) => {
     const [first, ...rest] = order;

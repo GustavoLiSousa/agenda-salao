@@ -62,6 +62,7 @@ export function ComboFlow({
   const [endBy, setEndBy] = useState("");
   const [keepOrder, setKeepOrder] = useState(false);
   const [table, setTable] = useState<SlotTable | null>(null);
+  const [visits, setVisits] = useState<ComboOption[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [option, setOption] = useState<ComboOption | null>(null);
@@ -87,6 +88,7 @@ export function ComboFlow({
   const pairsKey = picked.map((s) => `${s}:${prosFor(s).join(",")}`).join(";");
   useEffect(() => {
     setTable(null);
+    setVisits([]);
     setLoadError(null);
     setDay(null);
     setOption(null);
@@ -94,6 +96,28 @@ export function ComboFlow({
     let cancelled = false;
     const supabase = createClient();
     const pairs = picked.flatMap((s) => prosFor(s).map((p) => ({ s, p })));
+    // Profissional que faz tudo: pergunta ao banco onde a visita inteira cabe,
+    // um serviço logo depois do outro (mesmo fora da grade de horários dele).
+    const allInOne = prosFor(picked[0]).filter((p) => picked.every((s) => prosFor(s).includes(p)));
+    Promise.all(
+      allInOne.map((p) =>
+        supabase
+          .rpc("available_visit_slots", { p_professional: p, p_services: picked, p_from: todayIn(tz), p_to: todayIn(tz, DAYS_AHEAD) })
+          .then(({ data, error }) => {
+            if (error) return [] as ComboOption[]; // banco ainda sem a função: fica só o jeito antigo
+            return ((data ?? []) as { starts_at: string }[]).map((r) => {
+              let cursor = Date.parse(r.starts_at);
+              const items = picked.map((s) => {
+                const dur = (linkOf(p, s)?.duration_min ?? svc(s).duration_min) * 60_000;
+                const it = { serviceId: s, professionalId: p, start: cursor, end: cursor + dur };
+                cursor += dur;
+                return it;
+              });
+              return { items, start: items[0].start, end: cursor, gapMin: 0 };
+            });
+          }),
+      ),
+    ).then((lists) => !cancelled && setVisits(lists.flat()));
     Promise.all(
       pairs.map(({ s, p }) =>
         supabase
@@ -130,9 +154,10 @@ export function ComboFlow({
       dayOf: (ms) => dayKey(new Date(ms), tz),
       endBy: endBy ? (d) => zonedToDate(d, endBy, tz).getTime() : null,
       keepOrder,
+      extra: visits,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table, endBy, keepOrder, pairsKey, tz]);
+  }, [table, visits, endBy, keepOrder, pairsKey, tz]);
 
   useEffect(() => {
     setOption(null);
