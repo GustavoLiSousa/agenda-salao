@@ -192,3 +192,52 @@ export async function updateAppointment(
   back.searchParams.set("ok", "editado");
   redirect(`${back.pathname}${back.search}`);
 }
+
+export type WalkInState = { error?: string };
+
+/**
+ * Lança um cliente encaixe: atendimento combinado direto com o profissional,
+ * sem horário marcado. Já entra como atendido e não ocupa vaga do link.
+ */
+export async function logWalkIn(_: WalkInState, formData: FormData): Promise<WalkInState> {
+  const { supabase } = await requireSalon();
+  const day = String(formData.get("day") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Escolha o dia." };
+  if (!String(formData.get("phone") ?? "").trim())
+    return { error: "Escolha um cliente da lista ou cadastre um novo." };
+  // aceita "35", "35,50", "1.234,50" e "35.50"
+  let rawPrice = String(formData.get("price") ?? "").trim().replace(/[R$\s]/g, "");
+  if (rawPrice.includes(",")) rawPrice = rawPrice.replace(/\./g, "").replace(",", ".");
+  const price = rawPrice ? Math.round(Number(rawPrice) * 100) : null;
+  if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: "Valor inválido." };
+
+  const { error } = await supabase.rpc("log_walk_in", {
+    p_professional: String(formData.get("professional_id")),
+    p_service: String(formData.get("service_id")),
+    p_day: day,
+    p_name: String(formData.get("name") ?? ""),
+    p_phone: String(formData.get("phone") ?? ""),
+    p_price_cents: price,
+    p_notes: String(formData.get("notes") ?? ""),
+  });
+  if (error)
+    return {
+      error:
+        error.code === "PGRST202"
+          ? "Falta rodar o SQL do encaixe no banco (cliente_encaixe.sql)."
+          : error.message,
+    };
+
+  revalidatePath("/painel/agenda");
+  redirect(`/painel/agenda?data=${day}&ok=encaixe`);
+}
+
+/** Apaga um encaixe lançado errado. */
+export async function removeWalkIn(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const { error } = await supabase.rpc("remove_walk_in", { p_appointment: String(formData.get("id") ?? "") });
+  if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/painel/agenda");
+  back(returnTo, "ok=encaixe_apagado");
+}
