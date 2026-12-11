@@ -28,6 +28,10 @@ type Row = {
   source: string;
   professional_id: string;
   client_id: string | null;
+  /** Serviço acrescentado com horário estendido: id do atendimento original. */
+  extraOf?: string | null;
+  /** Serviços acrescentados dentro do mesmo horário (somados no card do original). */
+  extras?: { name: string; price_cents: number }[];
   /** Carteira de preferências do cliente (bebida, conversa, ar, alergias). */
   prefs?: ClientPrefs | null;
   client: { name: string | null; phone: string } | null;
@@ -244,7 +248,35 @@ export default async function AgendaPage({
         ])
       : [{ data: [] }, { data: [] }];
 
-  const list = rows ?? [];
+  let list = rows ?? [];
+  // Serviços acrescentados no atendimento (ex.: marcou corte e pediu barba).
+  // Os feitos dentro do mesmo horário somem da lista e entram no card do
+  // original (nome + valor somados). Os que estenderam o horário ficam como
+  // um card próprio, ligado ao original. (Se o SQL não rodou, só não aparece.)
+  if (list.length) {
+    const { data: ex } = await supabase
+      .from("appointments")
+      .select("id, extra_of, extra_inside")
+      .in("id", list.map((r) => r.id))
+      .not("extra_of", "is", null)
+      .returns<{ id: string; extra_of: string; extra_inside: boolean }[]>();
+    const inside = new Set<string>();
+    const byId = new Map(list.map((r) => [r.id, r]));
+    for (const e of ex ?? []) {
+      const r = byId.get(e.id);
+      const parent = byId.get(e.extra_of);
+      if (!r) continue;
+      if (e.extra_inside && parent) {
+        inside.add(e.id);
+        parent.extras = [...(parent.extras ?? []), { name: r.service?.name ?? "Serviço", price_cents: r.price_cents }];
+        parent.price_cents += r.price_cents;
+      } else r.extraOf = e.extra_of;
+    }
+    if (inside.size) list = list.filter((r) => !inside.has(r.id));
+    for (const r of list)
+      if (r.extras?.length && r.service)
+        r.service = { name: [r.service.name, ...r.extras.map((x) => x.name)].join(" + ") };
+  }
   // Preferências dos clientes do dia (se a coluna ainda não existir no banco, só não mostra)
   const clientIds = [...new Set(list.map((r) => r.client_id).filter((x): x is string => !!x))];
   if (clientIds.length && view === "dia") {
@@ -288,7 +320,8 @@ export default async function AgendaPage({
     d.setUTCMonth(d.getUTCMonth() + dir);
     return d.toISOString().slice(0, 10);
   };
-  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds };
+  const canAddService = can(membership, "acrescentar_servico");
+  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds, canAddService };
 
   // Lista de espera do dia: quem pediu aviso se abrir vaga. O salão pode
   // mandar a mensagem à mão pelo WhatsApp (vale mesmo sem WhatsApp automático).
@@ -1153,7 +1186,11 @@ export default async function AgendaPage({
                   ? "Encaixe lançado. Ele já conta no dia e na comissão."
                   : q.ok === "encaixe_apagado"
                     ? "Encaixe apagado."
-                    : "Horário agendado."}
+                    : q.ok === "servico_extra"
+                      ? "Serviço acrescentado. Ele já conta no valor e na comissão."
+                      : q.ok === "servico_tirado"
+                        ? "Serviço acrescentado foi tirado."
+                        : "Horário agendado."}
         </Notice>
       )}
 
@@ -1430,8 +1467,11 @@ function AppointmentRow({
   confirmedIds,
   open = false,
   walkIn = false,
+  canAddService = false,
 }: {
   open?: boolean;
+  /** Pode acrescentar serviço no atendimento (dono ou permissão liberada). */
+  canAddService?: boolean;
   /** Encaixe: atendido sem horário. Não volta para "marcado" nem muda de horário. */
   walkIn?: boolean;
   confirmedIds?: Set<string>;
@@ -1501,7 +1541,16 @@ function AppointmentRow({
           <p className="text-xs text-stone-500">
             {r.professional?.name}
             {showMoney ? ` · ${formatPrice(r.price_cents)}` : ""}
-            {walkIn ? " · encaixe (sem horário)" : r.source === "salon" ? " · marcado no salão" : " · marcado pelo cliente"}
+            {r.extraOf
+              ? " · serviço acrescentado (horário estendido)"
+              : walkIn
+                ? " · encaixe (sem horário)"
+                : r.source === "salon"
+                  ? " · marcado no salão"
+                  : " · marcado pelo cliente"}
+            {showMoney && r.extras?.length
+              ? ` (${r.extras.map((x) => `+ ${x.name} ${formatPrice(x.price_cents)}`).join(", ")}, no mesmo horário)`
+              : ""}
             {r.notes ? ` · Obs.: ${r.notes}` : ""}
           </p>
           <PrefsBadges p={r.prefs} />
@@ -1519,7 +1568,7 @@ function AppointmentRow({
                 WhatsApp
               </a>
             )}
-            {r.status === "confirmed" && (
+            {r.status === "confirmed" && !r.extraOf && (
               <>
                 {action("completed", "✓ Atendido", "text-emerald-700 dark:text-emerald-300")}
                 {action("no_show", "Faltou")}
@@ -1539,8 +1588,8 @@ function AppointmentRow({
                 ★ Pedir avaliação
               </a>
             )}
-            {!walkIn && (r.status === "completed" || r.status === "no_show") && action("confirmed", "Desfazer")}
-            {walkIn && (
+            {!walkIn && !r.extraOf && (r.status === "completed" || r.status === "no_show") && action("confirmed", "Desfazer")}
+            {walkIn && !r.extraOf && (
               <form action={removeWalkIn}>
                 <input type="hidden" name="id" value={r.id} />
                 <input type="hidden" name="return_to" value={returnTo} />
@@ -1549,7 +1598,15 @@ function AppointmentRow({
                 </button>
               </form>
             )}
-            {!walkIn && r.status !== "cancelled" && (
+            {canAddService && r.status !== "cancelled" && (
+              <Link
+                href={`/painel/agenda/servico/${r.extraOf ?? r.id}?volta=${encodeURIComponent(returnTo)}`}
+                className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"
+              >
+                {r.extraOf ? "Serviços acrescentados" : "+ Serviço"}
+              </Link>
+            )}
+            {!walkIn && !r.extraOf && r.status !== "cancelled" && (
               <Link
                 href={`/painel/agenda/editar/${r.id}?volta=${encodeURIComponent(returnTo)}`}
                 className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium dark:border-stone-700 dark:bg-stone-900"

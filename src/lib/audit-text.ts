@@ -45,6 +45,7 @@ const PERM: Record<string, string> = {
   pacotes: "vender pacotes",
   estoque: "estoque",
   clientes_editar: "editar e excluir clientes",
+  acrescentar_servico: "acrescentar serviço no atendimento",
 };
 
 const FIELD: Record<string, string> = {
@@ -98,6 +99,8 @@ const SKIP = new Set([
   "balance_after",
   "push_state",
   "group_id",
+  "extra_of",
+  "extra_inside",
   "avatar_url",
   "manage_token",
 ]);
@@ -165,6 +168,16 @@ export function describe(l: AuditLog, tz: string, maps: NameMaps): { text: strin
       const what = `${servico ?? "horário"}${para}${com}`;
       const dia = ap ? ` · ${when(ap.starts_at, tz)}` : "";
       const deQuem = `o horário de ${cliente ?? "cliente"}: ${servico ?? "serviço"}${com}`;
+      if (l.action === "criou" && row.extra_of)
+        return {
+          text: `${who} acrescentou ${servico ?? "um serviço"} no atendimento de ${cliente ?? "cliente"}${com} · ${when(row.starts_at, tz)}`,
+          extra: [
+            row.extra_inside ? "feito dentro do mesmo horário" : `horário estendido até ${when(row.ends_at, tz).slice(-5)}`,
+            money(row.price_cents),
+          ].filter(Boolean),
+        };
+      if (l.action === "apagou" && row.extra_of)
+        return { text: `${who} tirou ${servico ?? "o serviço acrescentado"} do atendimento de ${cliente ?? "cliente"} (${when(row.starts_at, tz)})`, extra };
       if (l.action === "criou") return { text: `${who} agendou ${what} · ${when(row.starts_at, tz)}`, extra: notes(row) };
       if (l.action === "apagou") return { text: `${who} apagou o horário de ${cliente ?? "cliente"} (${when(row.starts_at, tz)})`, extra };
       // marcas internas (combo, confirmação do cliente): não viram registro
