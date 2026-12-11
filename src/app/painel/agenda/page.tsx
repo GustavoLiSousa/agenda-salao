@@ -6,7 +6,7 @@ import { DayStrip } from "@/components/day-strip";
 import { DayExpander } from "@/components/day-expander";
 import { RememberView } from "@/components/remember-view";
 import { Avatar, Notice } from "@/components/ui";
-import { formatPrice, whatsappLink } from "@/lib/format";
+import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
@@ -30,6 +30,15 @@ type Row = {
   client_id: string | null;
   /** Carteira de preferências do cliente (bebida, conversa, ar, alergias). */
   prefs?: ClientPrefs | null;
+  client: { name: string | null; phone: string } | null;
+  service: { name: string } | null;
+  professional: { name: string } | null;
+};
+
+type WaitRow = {
+  id: string;
+  professional_id: string | null;
+  created_at: string;
   client: { name: string | null; phone: string } | null;
   service: { name: string } | null;
   professional: { name: string } | null;
@@ -265,6 +274,31 @@ export default async function AgendaPage({
   };
   const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds };
 
+  // Lista de espera do dia: quem pediu aviso se abrir vaga. O salão pode
+  // mandar a mensagem à mão pelo WhatsApp (vale mesmo sem WhatsApp automático).
+  // Se o SQL das automações não rodou, a consulta falha e a parte só não aparece.
+  const { data: waitRows } =
+    view === "dia"
+      ? await (() => {
+          let wq = supabase
+            .from("waitlist_entries")
+            .select("id, professional_id, created_at, client:clients(name, phone), service:services(name), professional:professionals(name)")
+            .eq("salon_id", salon.id)
+            .eq("day", day)
+            .eq("status", "waiting")
+            .order("created_at");
+          // de uma pessoa só: quem pediu essa pessoa ou "qualquer profissional"
+          if (prof) wq = wq.or(`professional_id.eq.${prof},professional_id.is.null`);
+          return wq.returns<WaitRow[]>();
+        })()
+      : { data: [] as WaitRow[] };
+  const waiting = waitRows ?? [];
+  const dayWords = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
+  const waitText = (first: string, service: string) =>
+    `Oi${first ? `, ${first}` : ""}! Aqui é do ${salon.name}. Abriu uma vaga ${day === today ? "hoje" : `para ${dayWords}`} e você está na nossa lista de espera${service ? ` de ${service}` : ""}. Quem agendar primeiro garante o horário: ${salonUrl}`;
+
   // O dia de cada profissional: horários, bloqueios e vagas livres (vagas seguidas viram um trecho só)
   const proDays = shownPros.map((p) => {
     const periods = (hours ?? [])
@@ -439,6 +473,58 @@ export default async function AgendaPage({
               <AppointmentRow key={r.id} r={r} {...rowProps} showPro={!prof} />
             ))}
           </ol>
+        </details>
+      )}
+      {/* Lista de espera do dia */}
+      {view === "dia" && waiting.length > 0 && (
+        <details className="group rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 dark:border-sky-900 dark:bg-sky-950" open={waiting.length <= 3}>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-sky-900 dark:text-sky-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              🔔 <b>{waiting.length}</b> {waiting.length === 1 ? "pessoa" : "pessoas"} na lista de espera deste dia
+            </span>
+            <span className="transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <p className="mt-2 text-xs text-sky-900/80 dark:text-sky-200/80">
+            Abriu vaga? Toque em WhatsApp para mandar o aviso pronto, ou copie a mensagem. Por ordem de chegada na lista.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {waiting.map((w) => {
+              const first = String(w.client?.name ?? "").trim().split(/\s+/)[0] ?? "";
+              const text = waitText(first, w.service?.name ?? "");
+              return (
+                <li
+                  key={w.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-stone-900"
+                >
+                  <span className="min-w-0">
+                    <b>{w.client?.name ?? "Cliente"}</b> · {w.service?.name}
+                    <span className="block text-xs text-stone-500">
+                      {formatPhone(w.client?.phone)} · {w.professional?.name ? `com ${w.professional.name}` : "qualquer profissional"}
+                    </span>
+                  </span>
+                  <span className="flex gap-1.5">
+                    <a
+                      href={whatsappLink(w.client?.phone, text)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                    >
+                      WhatsApp
+                    </a>
+                    <CopyButton text={text} label="Copiar" />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {waiting.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200 pt-3 text-xs text-sky-900 dark:border-sky-900 dark:text-sky-200">
+              <span>Mensagem igual para todos (sem o nome), para colar onde quiser:</span>
+              <CopyButton text={waitText("", "")} label="Copiar mensagem" />
+            </div>
+          )}
         </details>
       )}
       {/* Vagas que clientes liberaram */}
