@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIntOrNull, parsePriceToCents } from "@/lib/parse";
 import { requireSalon } from "@/lib/session";
+import { can } from "@/lib/permissions";
+import { planDurationChange } from "@/lib/service-duration";
 import { uploadImage } from "@/lib/upload";
 
 function fail(message: string): never {
@@ -50,6 +52,15 @@ export async function saveService(formData: FormData) {
     ? await supabase.from("services").update(row).eq("id", id).select("id").single()
     : await supabase.from("services").insert(row).select("id").single();
   if (error) fail(error.message);
+
+  // Mudou o tempo: se há horários futuros com o tempo antigo, pergunta se quer ajustar
+  if (id && data) {
+    const plan = await planDurationChange(supabase, membership.salon.id, id).catch(() => null);
+    if (plan?.changes.length) {
+      revalidatePath("/painel/servicos");
+      redirect(`/painel/servicos?ok=1&ajustar=${id}`);
+    }
+  }
 
   // Novo serviço: já libera para todos os profissionais ativos
   if (!id && data) {
@@ -173,4 +184,40 @@ export async function moveCategory(formData: FormData) {
   await saveOrder(supabase, groups);
   revalidatePath("/painel/servicos");
   revalidatePath(`/${membership.salon.slug}`);
+}
+
+/**
+ * Leva o tempo atual do serviço para os horários já marcados daqui para frente.
+ * Os que já passaram não mudam. Os que encostariam em outro atendimento ficam como estão.
+ */
+export async function applyDurationToFuture(formData: FormData) {
+  const { supabase, membership } = await requireSalon();
+  const id = String(formData.get("id") ?? "");
+  if (!can(membership, "agenda_equipe"))
+    fail("Só o dono (ou quem mexe na agenda da equipe) pode ajustar os horários já marcados.");
+  const plan = await planDurationChange(supabase, membership.salon.id, id);
+  if (!plan) fail("Serviço não encontrado.");
+
+  let done = 0;
+  let kept = 0;
+  for (const c of plan.changes) {
+    if (c.clash) {
+      kept++;
+      continue;
+    }
+    const { data, error } = await supabase
+      .from("appointments")
+      .update({ ends_at: c.new_ends_at })
+      .eq("id", c.id)
+      .eq("status", "confirmed")
+      .select("id");
+    if (error || !data?.length) kept++;
+    else done++;
+  }
+
+  revalidatePath("/painel/servicos");
+  revalidatePath("/painel/agenda");
+  revalidatePath("/painel");
+  // sobrou algum: mostra de novo só esses, para a pessoa resolver na agenda
+  redirect(`/painel/servicos?ok=ajustado&n=${done}&ficou=${kept}${kept ? `&ajustar=${id}` : ""}`);
 }

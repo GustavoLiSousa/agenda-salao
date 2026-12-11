@@ -1,10 +1,21 @@
 import { ImageInput } from "@/components/image-input";
+import Link from "next/link";
 import { Button, Card, Field, GhostButton, inputClass, Notice, PageHeader } from "@/components/ui";
 import { formatDuration, formatPrice } from "@/lib/format";
 import { centsToInput } from "@/lib/parse";
+import { can } from "@/lib/permissions";
+import { planDurationChange, type DurationChange } from "@/lib/service-duration";
 import { requirePermission } from "@/lib/session";
+import { formatDateTime, formatTime } from "@/lib/time";
 import type { Service } from "@/lib/types";
-import { deleteService, moveCategory, moveService, saveService, toggleService } from "./actions";
+import {
+  applyDurationToFuture,
+  deleteService,
+  moveCategory,
+  moveService,
+  saveService,
+  toggleService,
+} from "./actions";
 
 export const metadata = { title: "Serviços | Agenda Inteligente" };
 
@@ -110,12 +121,127 @@ function Arrow({
   );
 }
 
+/** Revisão antes de levar o tempo novo do serviço para os horários já marcados. */
+function DurationReview({
+  service,
+  changes,
+  timeZone,
+  canApply,
+}: {
+  service: { id: string; name: string; duration_min: number };
+  changes: DurationChange[];
+  timeZone: string;
+  canApply: boolean;
+}) {
+  const ok = changes.filter((c) => !c.clash);
+  const clash = changes.filter((c) => c.clash);
+  return (
+    <Card className="flex min-w-0 flex-col gap-3 border-brand-300 dark:border-brand-800">
+      <div>
+        <p className="font-semibold">Ajustar os horários já marcados?</p>
+        <p className="text-sm text-stone-600 dark:text-stone-400">
+          <b>{service.name}</b> agora leva <b>{formatDuration(service.duration_min)}</b>, mas{" "}
+          {changes.length === 1 ? "1 horário marcado daqui para frente ainda está" : `${changes.length} horários marcados daqui para frente ainda estão`}{" "}
+          com o tempo antigo. Os atendimentos que já passaram não mudam.
+        </p>
+      </div>
+      <ul className="flex min-w-0 flex-col divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm dark:divide-stone-800 dark:border-stone-800">
+        {changes.map((c) => (
+          <li key={c.id} className="flex min-w-0 flex-col gap-0.5 px-3 py-2">
+            <span className="flex min-w-0 flex-wrap justify-between gap-x-2">
+              <span className="font-medium capitalize">{formatDateTime(c.starts_at, timeZone)}</span>
+              <span className="whitespace-nowrap text-stone-500">
+                termina {formatTime(c.old_ends_at, timeZone)} →{" "}
+                <b className={c.clash ? "line-through" : "text-stone-900 dark:text-stone-100"}>{formatTime(c.new_ends_at, timeZone)}</b>
+              </span>
+            </span>
+            <span className="truncate text-stone-500">
+              {c.client_name ?? "Cliente"}
+              {c.professional_name ? ` · com ${c.professional_name}` : ""}
+            </span>
+            {c.clash && (
+              <span className="text-xs text-red-700 dark:text-red-400">
+                Encostaria no horário das {formatTime(c.clash.starts_at, timeZone)}
+                {c.clash.client_name ? ` (${c.clash.client_name})` : ""}. Fica como está: mude pela agenda se precisar.
+              </span>
+            )}
+            {!c.clash && c.hitsBlock && (
+              <span className="text-xs text-amber-700 dark:text-amber-400">
+                Passa a entrar num intervalo/bloqueio do profissional.
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {clash.length > 0 && (
+        <p className="text-xs text-stone-500">
+          Nada é mudado de lugar sozinho: {clash.length === 1 ? "o horário em vermelho fica" : `os ${clash.length} horários em vermelho ficam`} com
+          o tempo antigo.
+        </p>
+      )}
+      {canApply ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {ok.length > 0 && (
+            <form action={applyDurationToFuture}>
+              <input type="hidden" name="id" value={service.id} />
+              <Button className="w-full sm:w-auto">
+                {ok.length === 1 ? "Ajustar 1 horário" : `Ajustar ${ok.length} horários`}
+              </Button>
+            </form>
+          )}
+          <Link
+            href="/painel/servicos"
+            className="rounded-xl border border-stone-200 px-4 py-2.5 text-center text-sm font-medium text-stone-700 hover:border-stone-400 dark:border-stone-700 dark:text-stone-300"
+          >
+            {ok.length ? "Agora não" : "Fechar"}
+          </Link>
+        </div>
+      ) : (
+        <p className="text-sm text-stone-500">Peça ao dono do salão para ajustar esses horários.</p>
+      )}
+    </Card>
+  );
+}
+
+/** Quantos horários futuros de cada serviço ainda estão com um tempo diferente do serviço. */
+async function pendingByService(
+  supabase: Awaited<ReturnType<typeof requirePermission>>["supabase"],
+  salonId: string,
+  services: Service[],
+) {
+  const [{ data: appts }, { data: own }] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("service_id, professional_id, starts_at, ends_at")
+      .eq("salon_id", salonId)
+      .eq("status", "confirmed")
+      .gt("starts_at", new Date().toISOString())
+      .limit(2000)
+      .returns<{ service_id: string; professional_id: string; starts_at: string; ends_at: string }[]>(),
+    supabase
+      .from("professional_services")
+      .select("professional_id, service_id")
+      .not("duration_min", "is", null)
+      .returns<{ professional_id: string; service_id: string }[]>(),
+  ]);
+  const ownTime = new Set((own ?? []).map((o) => `${o.professional_id}:${o.service_id}`));
+  const minutes = new Map(services.map((s) => [s.id, s.duration_min]));
+  const count = new Map<string, number>();
+  for (const a of appts ?? []) {
+    const m = minutes.get(a.service_id);
+    if (!m || ownTime.has(`${a.professional_id}:${a.service_id}`)) continue;
+    if (Date.parse(a.ends_at) - Date.parse(a.starts_at) === m * 60_000) continue;
+    count.set(a.service_id, (count.get(a.service_id) ?? 0) + 1);
+  }
+  return services.filter((s) => count.has(s.id)).map((s) => ({ service: s, count: count.get(s.id)! }));
+}
+
 export default async function ServicosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string; ok?: string }>;
+  searchParams: Promise<{ erro?: string; ok?: string; ajustar?: string; n?: string; ficou?: string }>;
 }) {
-  const { erro, ok } = await searchParams;
+  const { erro, ok, ajustar, n, ficou } = await searchParams;
   const { supabase, membership } = await requirePermission("precos");
   const { data: services } = await supabase
     .from("services")
@@ -134,11 +260,58 @@ export default async function ServicosPage({
   }
   const groups = [...groupMap.entries()];
 
+  const tz = membership.salon.timezone;
+  const review = ajustar ? await planDurationChange(supabase, membership.salon.id, ajustar).catch(() => null) : null;
+  const pending = (await pendingByService(supabase, membership.salon.id, list).catch(() => [])).filter(
+    (p) => p.service.id !== review?.service.id,
+  );
+
   return (
     <main className="flex min-w-0 flex-col gap-5 overflow-x-hidden">
       <PageHeader title="Serviços" subtitle="O que aparece para o cliente escolher no link do salão." />
       {erro && <Notice kind="error">{erro}</Notice>}
-      {ok && <Notice kind="success">{ok === "excluido" ? "Serviço excluído." : "Serviço salvo."}</Notice>}
+      {ok && (
+        <Notice kind="success">
+          {ok === "excluido"
+            ? "Serviço excluído."
+            : ok === "ajustado"
+              ? `Pronto: ${n === "1" ? "1 horário ajustado" : `${n ?? 0} horários ajustados`} para o tempo novo.` +
+                (ficou && ficou !== "0" ? ` ${ficou === "1" ? "1 ficou" : `${ficou} ficaram`} como estava${ficou === "1" ? "" : "m"} (veja abaixo).` : "")
+              : "Serviço salvo."}
+        </Notice>
+      )}
+
+      {review && review.changes.length > 0 && (
+        <DurationReview
+          service={review.service}
+          changes={review.changes}
+          timeZone={tz}
+          canApply={can(membership, "agenda_equipe")}
+        />
+      )}
+
+      {pending.length > 0 && (
+        <Card className="flex min-w-0 flex-col gap-2 border-amber-200 dark:border-amber-900">
+          <p className="text-sm">
+            <b>Horários já marcados com o tempo antigo.</b> Você mudou o tempo destes serviços depois que os horários foram marcados:
+          </p>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {pending.map((p) => (
+              <li key={p.service.id} className="flex min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  {p.service.name} <span className="text-stone-500">· {p.count} horário{p.count === 1 ? "" : "s"}</span>
+                </span>
+                <Link
+                  href={`/painel/servicos?ajustar=${p.service.id}`}
+                  className="shrink-0 rounded-lg border border-stone-200 px-3 py-1 text-xs font-medium text-brand-700 hover:border-stone-400 dark:border-stone-700 dark:text-brand-300"
+                >
+                  Revisar
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <details open={list.length === 0} className="group rounded-2xl border border-stone-200/80 bg-white dark:border-stone-800 dark:bg-stone-900">
         <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 font-medium sm:px-5">
