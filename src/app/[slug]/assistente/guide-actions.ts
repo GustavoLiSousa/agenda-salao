@@ -1,5 +1,7 @@
 "use server";
 
+import { rememberGuest, serverSecret } from "@/lib/guest";
+
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -179,7 +181,7 @@ export async function guideBook(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/assistente`)}`);
+  if (!user) return guideBookGuest(supabase, slug, items, typedName, typedPhone);
 
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const name = String(meta.full_name ?? meta.name ?? "").trim() || typedName.trim();
@@ -225,5 +227,60 @@ export async function guideBook(
   if (!String(meta.name ?? "").trim() && typedName.trim()) patch.name = typedName.trim();
   if (!accountPhone(meta)) patch.phone = phone;
   if (Object.keys(patch).length) await supabase.auth.updateUser({ data: patch });
+  redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
+}
+
+/** Sem conta (salão com "agendar sem cadastro" ligado): só nome e WhatsApp. */
+async function guideBookGuest(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  slug: string,
+  items: GuideItem[],
+  typedName: string,
+  typedPhone: string,
+): Promise<{ error?: string }> {
+  const name = typedName.trim().replace(/\s+/g, " ").slice(0, 80);
+  const phone = cleanPhone(typedPhone);
+  if (name.length < 2) return { error: "Informe seu nome." };
+  if (!isValidPhone(phone)) return { error: "Informe seu WhatsApp com DDD, ex.: 11 99999-9999." };
+  const list = (Array.isArray(items) ? items : []).slice(0, MAX_SERVICES).map((i) => ({
+    professional_id: String(i.professional_id),
+    service_id: String(i.service_id),
+    starts_at: String(i.starts_at),
+  }));
+  if (!list.length) return { error: "Escolha um horário." };
+
+  let tokens: string[] = [];
+  const { data, error } =
+    list.length === 1
+      ? await supabase.rpc("book_without_login", {
+          p_secret: serverSecret(),
+          p_professional: list[0].professional_id,
+          p_service: list[0].service_id,
+          p_starts_at: list[0].starts_at,
+          p_name: name,
+          p_phone: phone,
+        })
+      : await supabase.rpc("book_combo_without_login", {
+          p_secret: serverSecret(),
+          p_items: list,
+          p_name: name,
+          p_phone: phone,
+        });
+  if (error) {
+    const msg = error.message.replace(/^.*?ERROR:\s*/, "");
+    if (/entre na sua conta/i.test(msg)) {
+      redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${slug}/assistente`)}`);
+    }
+    if (error.code === "PGRST202" || /forbidden/i.test(msg)) {
+      return { error: "O agendamento sem cadastro ainda não está pronto neste salão. Entre na sua conta para agendar." };
+    }
+    return { error: msg };
+  }
+  tokens = (Array.isArray(data) ? data : [data]).filter(Boolean).map(String);
+  if (!tokens.length) return { error: "Não foi possível marcar. Tente de novo." };
+
+  after(deliverAll); // avisa o profissional no celular
+  await rememberBookingToken(tokens);
+  await rememberGuest(name, phone);
   redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
 }

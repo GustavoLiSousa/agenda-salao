@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AssistantChat } from "./chat";
 import { GuidedBooking } from "./guided";
 
-type Props = { slug: string; salonName: string; firstName: string | null; askPhone: boolean };
+type Props = { slug: string; salonName: string; firstName: string | null; askPhone: boolean; initialPhone?: string; guest?: boolean };
 
 /** Passo a passo (padrão, sem IA) ou conversa escrita com a IA, quando o salão tem. */
 export function AssistantModes({ ai, pushKey, ...props }: Props & { ai: boolean; pushKey: string }) {

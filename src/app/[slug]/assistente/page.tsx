@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 import { AssistantModes } from "./modes";
 import { vapidPublicKey } from "@/lib/push";
+import { readGuest } from "@/lib/guest";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,29 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  // salão que aceita agendar sem login: vai direto para escolher o horário
-  if (!user && salon.guest_booking === true) redirect(`/${salon.slug}/agendar`);
-  if (!user) redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}/assistente`)}`);
+  if (!user && salon.guest_booking !== true) {
+    redirect(`/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}/assistente`)}`);
+  }
+
+  // Salão que aceita agendar sem login: o mesmo passo a passo, sem conta.
+  // No fim pede nome e WhatsApp (ou usa os que ficaram neste aparelho).
+  if (!user) {
+    const saved = await readGuest();
+    return (
+      <AssistantShell salon={salon} guest>
+        <AssistantModes
+          ai={false}
+          pushKey=""
+          slug={salon.slug}
+          salonName={salon.name}
+          firstName={saved?.name || null}
+          askPhone={!saved}
+          initialPhone={saved?.phone ?? ""}
+          guest
+        />
+      </AssistantShell>
+    );
+  }
 
   const available = assistantConfigured() && (await salonHasAssistant(supabase, salon.id));
 
@@ -46,6 +67,22 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
   const firstName = String(user.user_metadata?.name ?? "").trim().split(/\s+/)[0] || null;
 
   return (
+    <AssistantShell salon={salon}>
+      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
+    </AssistantShell>
+  );
+}
+
+function AssistantShell({
+  salon,
+  guest,
+  children,
+}: {
+  salon: { slug: string; name: string; logo_url: string | null };
+  guest?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
     <main className="mx-auto flex h-dvh max-w-md flex-col px-4 pt-4">
       <header className="flex items-center justify-between gap-3 pb-3">
         <Link
@@ -54,8 +91,11 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
         >
           ‹ {salon.name}
         </Link>
-        <Link href="/minha-conta" className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-          Meus horários
+        <Link
+          href={guest ? `/entrar?aba=cliente&next=${encodeURIComponent(`/${salon.slug}/assistente`)}` : "/minha-conta"}
+          className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300"
+        >
+          {guest ? "Já tenho conta" : "Meus horários"}
         </Link>
       </header>
       <div className="flex items-center gap-3 border-b border-stone-200 pb-3 dark:border-stone-800">
@@ -72,8 +112,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
           <p className="text-xs text-stone-500">Marque seu horário em poucos toques</p>
         </div>
       </div>
-
-      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
+      {children}
     </main>
   );
 }
