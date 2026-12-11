@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Field } from "@/components/ui";
+import { TimePicker } from "@/components/time-picker";
 import { addAbsence } from "./actions";
 
 const REASONS = ["Folga", "Médico", "Curso", "Férias", "Imprevisto"];
@@ -51,8 +52,8 @@ export function AbsenceForm({ professionalId, today }: { professionalId: string;
         )}
         {kind === "horas" && (
           <>
-            <Field label="Das" name="start_time" type="time" step={900} defaultValue="09:00" required />
-            <Field label="Até" name="end_time" type="time" step={900} defaultValue="12:00" required />
+            <TimePicker label="Das" name="start_time" defaultValue="09:00" />
+            <TimePicker label="Até" name="end_time" defaultValue="12:00" />
           </>
         )}
       </div>

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Button, Field, Notice, Select } from "@/components/ui";
+import { TimePicker } from "@/components/time-picker";
 import { createClient } from "@/lib/supabase/client";
 import { formatTime } from "@/lib/time";
 import { bookByStaff, type StaffBookState } from "../actions";
@@ -65,29 +66,8 @@ export function StaffBookingForm({ tz, day: initialDay, professionals, services,
           ))}
         </Select>
         <Field label="Dia" name="day" type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
-        <Field label="Horário" name="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
       </div>
-      <div className="text-sm">
-        <p className="mb-1 text-stone-500">Horários livres neste dia (toque para escolher):</p>
-        {free === null ? (
-          <p className="text-stone-400">Carregando...</p>
-        ) : free.length === 0 ? (
-          <p className="text-stone-400">Nenhum livre pelas regras da agenda. Você ainda pode encaixar digitando o horário.</p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {free.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTime(t)}
-                className={`rounded-lg border px-2 py-1 text-xs ${t === time ? "border-stone-900 bg-stone-900 dark:border-stone-100 text-white dark:bg-stone-100 dark:text-stone-900" : "border-stone-300 dark:border-stone-700"}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <TimePicker name="time" label="Horário" value={time} onChange={setTime} free={free} />
       <ClientPicker clients={clients} initialName={initialName} initialPhone={initialPhone} />
       <Field label="Observação (opcional)" name="notes" />
       {state.error && <Notice kind="error">{state.error}</Notice>}
