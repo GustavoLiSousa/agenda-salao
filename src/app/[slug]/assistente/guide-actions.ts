@@ -287,3 +287,55 @@ async function guideBookGuest(
   await rememberGuest(name, phone);
   redirect(`/${slug}/agendamento/${tokens[0]}?novo=1`);
 }
+
+/** Dia cheio: entra na lista de espera e é avisada se alguém desmarcar. */
+export async function guideWaitlist(
+  slug: string,
+  serviceId: string,
+  proId: string | null,
+  day: string,
+  typedName: string,
+  typedPhone: string,
+): Promise<{ error?: string; token?: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Escolha o dia." };
+  const { supabase, salon } = await salonBySlug(slug);
+  if (!salon) return { error: "Salão não encontrado." };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let name = typedName.trim().replace(/\s+/g, " ").slice(0, 80);
+  let phone = cleanPhone(typedPhone);
+  if (user) {
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    name = String(meta.full_name ?? meta.name ?? "").trim() || name;
+    let own = accountPhone(meta) ?? "";
+    if (!own) {
+      const { data: rows } = await supabase.from("clients").select("phone").eq("user_id", user.id).limit(1);
+      own = String(rows?.[0]?.phone ?? "");
+    }
+    if (own) phone = cleanPhone(own);
+  }
+  if (name.length < 2) return { error: "Informe seu nome." };
+  if (!isValidPhone(phone)) return { error: "Informe seu WhatsApp com DDD, ex.: 11 99999-9999." };
+
+  const { data, error } = await supabase.rpc("join_waitlist", {
+    p_salon: salon.id,
+    p_service: serviceId,
+    p_professional: proId || null,
+    p_day: day,
+    p_name: name,
+    p_phone: phone,
+  });
+  if (error) {
+    if (error.code === "PGRST202") return { error: "A lista de espera ainda não está ativa neste salão." };
+    return { error: error.message.replace(/^.*?ERROR:\s*/, "") };
+  }
+  if (!user) await rememberGuest(name, phone);
+  return { token: String(data) };
+}
+
+export async function guideLeaveWaitlist(token: string) {
+  const supabase = await createClient();
+  await supabase.rpc("leave_waitlist", { p_token: token });
+}

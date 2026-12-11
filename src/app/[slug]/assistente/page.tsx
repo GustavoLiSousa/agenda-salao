@@ -5,6 +5,7 @@ import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
 import { AssistantModes } from "./modes";
 import { vapidPublicKey } from "@/lib/push";
 import { readGuest } from "@/lib/guest";
+import { salonSendsWhatsApp } from "@/lib/waitlist";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,14 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
     .from("salons")
     .select("*")
     .eq("slug", slug)
-    .maybeSingle<{ id: string; slug: string; name: string; logo_url: string | null; guest_booking?: boolean }>();
+    .maybeSingle<{
+      id: string;
+      slug: string;
+      name: string;
+      logo_url: string | null;
+      guest_booking?: boolean;
+      auto_waitlist?: boolean;
+    }>();
   if (!salon) notFound();
 
   // Sempre com a conta aberta: o link costuma chegar pelo WhatsApp
@@ -37,8 +45,13 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
 
   // Salão que aceita agendar sem login: o mesmo passo a passo, sem conta.
   // No fim pede nome e WhatsApp (ou usa os que ficaram neste aparelho).
+  // Lista de espera no dia cheio: com conta o aviso chega no celular (e no
+  // WhatsApp, se o salão manda); sem conta, só existe aviso por WhatsApp.
+  const waitlistOn = salon.auto_waitlist !== false;
+
   if (!user) {
     const saved = await readGuest();
+    const waitlist = waitlistOn && (await salonSendsWhatsApp(supabase, salon.id));
     return (
       <AssistantShell salon={salon} guest>
         <AssistantModes
@@ -49,6 +62,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
           firstName={saved?.name || null}
           askPhone={!saved}
           initialPhone={saved?.phone ?? ""}
+          waitlist={waitlist}
           guest
         />
       </AssistantShell>
@@ -68,7 +82,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
 
   return (
     <AssistantShell salon={salon}>
-      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
+      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} waitlist={waitlistOn} />
     </AssistantShell>
   );
 }

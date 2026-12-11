@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { usePush } from "@/components/avisos";
 import {
   guideBook,
+  guideLeaveWaitlist,
   guideSlots,
+  guideWaitlist,
   guideStart,
   type GuidePro,
   type GuideService,
@@ -16,6 +18,14 @@ import {
 type Step = "name" | "push" | "services" | "pro" | "when" | "phone" | "done";
 
 const MAX_SERVICES = 4;
+
+type WaitState = { open: boolean; token?: string; day?: string; error?: string; left?: boolean };
+
+function dayText(k: string) {
+  return new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${k}T12:00:00Z`),
+  );
+}
 
 function greeting() {
   const h = new Date().getHours();
@@ -76,6 +86,7 @@ export function GuidedBooking({
   pushKey,
   initialPhone,
   guest,
+  waitlist,
 }: {
   slug: string;
   salonName: string;
@@ -86,6 +97,8 @@ export function GuidedBooking({
   initialPhone?: string;
   /** salão que aceita agendar sem login: sem conta não há avisos no celular */
   guest?: boolean;
+  /** dia cheio: oferece entrar na lista de espera */
+  waitlist?: boolean;
 }) {
   const push = usePush(pushKey);
   const [data, setData] = useState<GuideStart | null>(null);
@@ -102,7 +115,10 @@ export function GuidedBooking({
   const [phone, setPhone] = useState(initialPhone ?? "");
   const [error, setError] = useState<string | null>(null);
   const [hello, setHello] = useState("Olá");
+  const [wait, setWait] = useState<WaitState>({ open: false });
+  const [anyPro, setAnyPro] = useState(false);
   const [loadingSlots, startSlots] = useTransition();
+  const [waiting, startWaiting] = useTransition();
   const [booking, startBooking] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -129,6 +145,7 @@ export function GuidedBooking({
     setDay(key);
     setSlot(null);
     setSlots(null);
+    setWait({ open: false });
     startSlots(async () => setSlots(await guideSlots(slug, ids, who?.id ?? "", key)));
   }
 
@@ -158,6 +175,15 @@ export function GuidedBooking({
     startBooking(async () => {
       const res = await guideBook(slug, slot.items, name, phone);
       if (res?.error) setError(res.error);
+    });
+  }
+
+  function joinWaitlist() {
+    if (!day || !chosen.length) return;
+    setWait((w) => ({ ...w, error: undefined }));
+    startWaiting(async () => {
+      const res = await guideWaitlist(slug, chosen[0].id, anyPro ? null : (pro?.id ?? null), day, name, phone);
+      setWait(res.token ? { open: true, token: res.token, day } : { open: true, error: res.error ?? "Não deu certo. Tente de novo." });
     });
   }
 
@@ -414,6 +440,31 @@ export function GuidedBooking({
                   )}
                 </div>
               )}
+              {waitlist && day && slots && !slots.error && !slots.slots.length && (
+                <WaitlistOffer
+                  state={wait}
+                  serviceName={chosen[0]?.name ?? ""}
+                  more={chosen.length > 1}
+                  dayLabel={dayText(day)}
+                  needPhone={askPhone}
+                  phoneValue={phone}
+                  onPhone={setPhone}
+                  proName={pro && pros.length > 1 ? pro.name : null}
+                  anyPro={anyPro}
+                  onAnyPro={setAnyPro}
+                  guest={!!guest}
+                  pushOff={!guest && push.state !== "on" && push.state !== "unsupported" && push.state !== "loading" && push.state !== "ios-install" && push.state !== "denied"}
+                  onPush={() => push.enable()}
+                  saving={waiting}
+                  onOpen={() => setWait({ open: true })}
+                  onJoin={joinWaitlist}
+                  onLeave={() => {
+                    const t = wait.token;
+                    setWait({ open: false, left: true });
+                    if (t) startWaiting(() => guideLeaveWaitlist(t));
+                  }}
+                />
+              )}
               {slots && slots.slots.length > 0 && (
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {slots.slots.map((s) => {
@@ -537,5 +588,93 @@ export function GuidedBooking({
       )}
       <div ref={endRef} />
     </div>
+  );
+}
+
+/** Dia cheio: "Me avise se abrir vaga". */
+function WaitlistOffer(p: {
+  state: WaitState;
+  serviceName: string;
+  more: boolean;
+  dayLabel: string;
+  needPhone: boolean;
+  phoneValue: string;
+  onPhone: (v: string) => void;
+  proName: string | null;
+  anyPro: boolean;
+  onAnyPro: (v: boolean) => void;
+  guest: boolean;
+  pushOff: boolean;
+  onPush: () => void;
+  saving: boolean;
+  onOpen: () => void;
+  onJoin: () => void;
+  onLeave: () => void;
+}) {
+  const { state } = p;
+  if (state.token) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950 ring-1 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-100 dark:ring-emerald-900">
+        <p className="font-semibold">Pronto! Você está na lista de espera ✅</p>
+        <p>
+          Se alguém desmarcar <b>{p.serviceName}</b> em {p.dayLabel}, a gente avisa{" "}
+          {p.guest ? "no seu WhatsApp" : "no seu celular"}. Quem marcar primeiro garante o horário.
+        </p>
+        {p.pushOff && (
+          <button type="button" onClick={p.onPush} className={primary}>
+            Ativar notificações para ser avisado
+          </button>
+        )}
+        <button type="button" onClick={p.onLeave} className="self-start text-xs font-medium underline">
+          Sair da lista de espera
+        </button>
+      </div>
+    );
+  }
+  if (!state.open) {
+    return (
+      <div className="flex flex-col gap-2">
+        {state.left && <p className="text-center text-xs text-stone-500">Você saiu da lista de espera.</p>}
+        <button type="button" onClick={p.onOpen} className={secondary}>
+          🔔 Me avise se abrir vaga neste dia
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-xl bg-white p-4 text-sm ring-1 ring-stone-200 dark:bg-stone-900 dark:ring-stone-700"
+      onSubmit={(e) => {
+        e.preventDefault();
+        p.onJoin();
+      }}
+    >
+      <p className="font-semibold">Lista de espera</p>
+      <p className="text-stone-500">
+        Se alguém desmarcar {p.serviceName}
+        {p.more ? " (o primeiro serviço que você escolheu)" : ""} em {p.dayLabel}, você
+        recebe um aviso {p.guest ? "no WhatsApp" : "no celular"}.
+      </p>
+      {p.needPhone && (
+        <input
+          value={p.phoneValue}
+          onChange={(e) => p.onPhone(e.target.value)}
+          placeholder="Seu WhatsApp com DDD"
+          inputMode="tel"
+          autoComplete="tel"
+          className={input}
+        />
+      )}
+      {p.proName && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={p.anyPro} onChange={(e) => p.onAnyPro(e.target.checked)} className="h-4 w-4" />
+          Pode ser com qualquer profissional (não só {p.proName})
+        </label>
+      )}
+      {state.error && <p className="rounded-lg bg-red-50 p-2 text-red-700 dark:bg-red-950 dark:text-red-200">{state.error}</p>}
+      <button type="submit" disabled={p.saving || (p.needPhone && p.phoneValue.replace(/\D/g, "").length < 10)} className={primary}>
+        {p.saving ? "Entrando…" : "Entrar na lista de espera"}
+      </button>
+    </form>
   );
 }
