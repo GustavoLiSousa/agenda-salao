@@ -24,7 +24,14 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
     .from("salons")
     .select("*")
     .eq("slug", slug)
-    .maybeSingle<{ id: string; slug: string; name: string; logo_url: string | null; guest_booking?: boolean }>();
+    .maybeSingle<{
+      id: string;
+      slug: string;
+      name: string;
+      logo_url: string | null;
+      guest_booking?: boolean;
+      auto_waitlist?: boolean;
+    }>();
   if (!salon) notFound();
 
   // Sempre com a conta aberta: o link costuma chegar pelo WhatsApp
@@ -37,6 +44,11 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
 
   // Salão que aceita agendar sem login: o mesmo passo a passo, sem conta.
   // No fim pede nome e WhatsApp (ou usa os que ficaram neste aparelho).
+  // Lista de espera no dia cheio, com ou sem conta. O aviso vai pelo celular
+  // (quem tem conta), pelo WhatsApp automático (quando o salão conecta) ou o
+  // salão manda à mão pela Agenda.
+  const waitlistOn = salon.auto_waitlist !== false;
+
   if (!user) {
     const saved = await readGuest();
     return (
@@ -49,6 +61,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
           firstName={saved?.name || null}
           askPhone={!saved}
           initialPhone={saved?.phone ?? ""}
+          waitlist={waitlistOn}
           guest
         />
       </AssistantShell>
@@ -68,7 +81,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
 
   return (
     <AssistantShell salon={salon}>
-      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} />
+      <AssistantModes ai={available} pushKey={vapidPublicKey()} slug={salon.slug} salonName={salon.name} firstName={firstName} askPhone={!hasPhone} waitlist={waitlistOn} />
     </AssistantShell>
   );
 }
