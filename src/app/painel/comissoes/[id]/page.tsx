@@ -10,7 +10,14 @@ import { ProHeader, Statement } from "../statement";
 
 export const metadata = { title: "Extrato de comissão | Agenda Inteligente" };
 
-const OK: Record<string, string> = { pago: "Pagamento registrado.", desfeito: "Pagamento desfeito." };
+const OK: Record<string, string> = {
+  pago: "Pagamento registrado.",
+  desfeito: "Pagamento desfeito.",
+  vale: "Lançamento registrado.",
+  vale_desfeito: "Lançamento desfeito.",
+  cortesia: "Atendimento marcado como cortesia.",
+  sem_cortesia: "Cortesia retirada: a comissão volta para a regra atual.",
+};
 
 export default async function ExtratoPage({
   params,

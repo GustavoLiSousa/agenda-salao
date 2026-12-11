@@ -9,7 +9,7 @@ import { requireOwner } from "@/lib/session";
 import { HOLIDAY_KIND, upcomingHolidays } from "@/lib/holidays";
 import { dayKey, formatDateTime, todayIn } from "@/lib/time";
 import type { Professional, Service } from "@/lib/types";
-import { loadRules } from "@/lib/commissions";
+import { houseRule, loadRules } from "@/lib/commissions";
 import { CommissionRulesCard } from "../../comissoes/rules-card";
 import { AccessCard } from "../team-access";
 import { addTimeBlock, deleteProfessional, removeTimeBlock, saveProfessional, saveWorkingHours } from "../actions";
@@ -209,6 +209,7 @@ export default async function ProfissionalPage({
             [...rules.byService.entries()].map(([k, v]) => [k.split(":")[1], v]),
           )
         }
+        house={{ rule: houseRule(rules), productPct: rules.house?.product_pct ?? null }}
       />
       <p className="-mt-3 text-right text-xs">
         <Link href={`/painel/comissoes/${pro.id}`} className="text-brand-700 underline dark:text-brand-300">

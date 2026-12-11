@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PeriodPicker, periodQuery, rangeLabel } from "@/components/period-picker";
-import { Avatar, Card, Stat } from "@/components/ui";
+import { Avatar, Card, LinkButton, Stat } from "@/components/ui";
 import { loadCommissions, shortRule } from "@/lib/commissions";
 import { formatPrice } from "@/lib/format";
 import { resolvePeriod, type ReportQuery } from "@/lib/reports";
@@ -21,11 +21,12 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
   const sum = (f: (p: (typeof list)[number]) => number) => list.reduce((t, p) => t + f(p), 0);
   const earned = sum((p) => p.earnedCents);
   const paid = sum((p) => p.paidCents);
+  const toPay = sum((p) => Math.max(0, p.balanceCents));
   const produced = sum((p) => p.producedCents);
   const products = sum((p) => p.productSalesCents);
   // o que sobra para o estabelecimento depois de pagar todas as comissões (serviços + produtos)
   const salonKeeps = produced + products - earned;
-  const noRule = list.filter((p) => !p.rule && p.count > 0);
+  const noRule = list.filter((p) => p.missingRule > 0);
 
   return (
     <main className="flex flex-col gap-5">
@@ -34,7 +35,8 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
           <h1 className="font-display text-3xl font-semibold">Comissões</h1>
           <p className="text-sm text-stone-500">{rangeLabel(period.from, period.to)} · quanto cada profissional ganhou</p>
         </div>
-        <div className="print:hidden">
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {owner && <LinkButton href="/painel/comissoes/regras">Regras da casa</LinkButton>}
           <PrintButton />
         </div>
       </div>
@@ -47,7 +49,7 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
         <Stat label="Já pago" value={formatPrice(paid)} />
         <Stat
           label="Falta pagar"
-          value={<span className="text-fuchsia-700 dark:text-fuchsia-300">{formatPrice(Math.max(0, earned - paid))}</span>}
+          value={<span className="text-fuchsia-700 dark:text-fuchsia-300">{formatPrice(toPay)}</span>}
         />
       </div>
 
@@ -68,8 +70,11 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
 
       {owner && noRule.length > 0 && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Sem comissão definida: {noRule.map((p) => p.name).join(", ")}. Defina na página de cada profissional, em
-          Equipe.
+          Atendimentos sem regra de comissão: {noRule.map((p) => p.name).join(", ")}. Defina um padrão em{" "}
+          <Link href="/painel/comissoes/regras" className="underline">
+            Regras da casa
+          </Link>{" "}
+          ou na página de cada profissional, em Equipe.
         </p>
       )}
 
@@ -96,8 +101,10 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
                       <span>
                         <span className="block font-medium underline-offset-2 hover:underline">{p.name}</span>
                         <span className="block text-[11px] text-stone-500">
-                          {p.rule ? shortRule(p.rule) : "sem regra"}
-                          {p.rule?.product_pct != null ? ` · produtos ${String(p.rule.product_pct).replace(".", ",")}%` : ""}
+                          {p.rule?.mode
+                            ? shortRule({ mode: p.rule.mode, pct: p.rule.pct, fixed_cents: p.rule.fixed_cents })
+                            : "regra da casa"}
+                          {p.productPct != null ? ` · produtos ${String(p.productPct).replace(".", ",")}%` : ""}
                         </span>
                       </span>
                     </Link>
@@ -131,7 +138,7 @@ export default async function ComissoesPage({ searchParams }: { searchParams: Pr
       </Card>
       <p className="text-xs text-stone-500 print:hidden">
         Toque no nome para ver o extrato completo, salvar em PDF para o profissional e registrar o pagamento. Sessões de
-        pacote entram pelo preço do serviço. Cada profissional vê o próprio extrato em &quot;Relatórios › Meus ganhos&quot;.
+        pacote entram pelo preço do serviço. O valor de cada atendimento fica gravado quando ele termina. Cada profissional vê o próprio extrato em &quot;Relatórios › Meus ganhos&quot;.
       </p>
     </main>
   );
