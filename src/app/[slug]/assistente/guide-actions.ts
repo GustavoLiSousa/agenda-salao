@@ -5,7 +5,7 @@ import { rememberGuest, serverSecret } from "@/lib/guest";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { loadCatalog, priceAndDuration, slotsFor, type Catalog } from "@/lib/assistant";
+import { loadCatalog, priceAndDuration, slotsFor, visitSlotsFor, type Catalog } from "@/lib/assistant";
 import { claimTokens, rememberBookingToken } from "@/lib/client-area";
 import { deliverAll } from "@/lib/automations";
 import { formatDuration, formatPrice } from "@/lib/format";
@@ -111,16 +111,19 @@ async function freeStarts(
   await Promise.all(
     proIds.map(async (proId) => {
       const pro = c.professionals.find((p) => p.id === proId)!;
-      const lists = await Promise.all(serviceIds.map((s) => slotsFor(supabase, proId, s, from, to)));
-      const sets = lists.map((l) => new Set(l.map((s) => Date.parse(s))));
       const pd = serviceIds.map((s) => priceAndDuration(c, s, proId));
+      // Vários serviços: o banco diz onde a visita inteira cabe, mesmo que o
+      // segundo serviço comece fora da grade (ex.: grade de 1h e Corte de 30 min).
+      const visit = serviceIds.length > 1 ? await visitSlotsFor(supabase, proId, serviceIds, from, to) : null;
+      const lists = visit ? [visit] : await Promise.all(serviceIds.map((s) => slotsFor(supabase, proId, s, from, to)));
+      const sets = lists.map((l) => new Set(l.map((s) => Date.parse(s))));
       for (const start of sets[0]) {
         if (start <= Date.now()) continue;
         let cursor = start;
         const items: GuideItem[] = [];
         let ok = true;
         for (let i = 0; i < serviceIds.length; i++) {
-          if (!sets[i].has(cursor)) {
+          if (!visit && !sets[i].has(cursor)) {
             ok = false;
             break;
           }

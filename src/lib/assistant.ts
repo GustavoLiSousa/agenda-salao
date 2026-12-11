@@ -187,6 +187,28 @@ export async function slotsFor(
   return ((data ?? []) as { starts_at: string }[]).map((r) => r.starts_at);
 }
 
+/**
+ * Inícios (na grade do profissional) em que vários serviços cabem um logo
+ * depois do outro com o mesmo profissional. Devolve null se o banco ainda não
+ * tem a função (SQL não rodado): aí quem chamou usa o jeito antigo.
+ */
+export async function visitSlotsFor(
+  supabase: SupabaseClient,
+  proId: string,
+  serviceIds: string[],
+  from: string,
+  to: string,
+): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc("available_visit_slots", {
+    p_professional: proId,
+    p_services: serviceIds,
+    p_from: from,
+    p_to: to,
+  });
+  if (error) return null;
+  return ((data ?? []) as { starts_at: string }[]).map((r) => r.starts_at);
+}
+
 type ToolContext = {
   supabase: SupabaseClient;
   salon: AssistantSalon;
