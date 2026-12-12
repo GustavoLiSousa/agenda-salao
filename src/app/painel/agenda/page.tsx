@@ -676,6 +676,161 @@ export default async function AgendaPage({
       {shareFree}
     </div>
   );
+  // Quadro do dia: fica como era antes da reorganização (pedido do dono),
+  // com os avisos do dia empilhados acima do quadro, numa coluna só.
+  const avisosQuadro = (
+    <>
+      {/* Encaixes do dia */}
+      {view === "dia" && walkIns.length > 0 && ver !== "livres" && (
+        <details className="group rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 dark:border-violet-900 dark:bg-violet-950" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-violet-900 dark:text-violet-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              ⚡ <b>{walkIns.length}</b> {walkIns.length === 1 ? "encaixe" : "encaixes"} neste dia
+              {showMoney ? ` · ${formatPrice(walkIns.reduce((n, r) => n + r.price_cents, 0))}` : ""}
+            </span>
+            <span className="transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <p className="mt-2 text-xs text-violet-900/80 dark:text-violet-200/80">
+            Atendidos sem horário marcado. Já contam no dia e na comissão, e não ocupam vaga.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {walkIns.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-stone-900"
+              >
+                <span className="min-w-0">
+                  <b>{r.client?.name ?? "Cliente"}</b> · {r.service?.name}
+                  <span className="block text-xs text-stone-500">
+                    {r.professional?.name}
+                    {showMoney ? ` · ${formatPrice(r.price_cents)}` : ""}
+                    {dayKey(r.starts_at, tz) === today ? ` · lançado às ${formatTime(r.starts_at, tz)}` : ""}
+                    {r.notes ? ` · Obs.: ${r.notes}` : ""}
+                  </span>
+                </span>
+                {(membership.role === "owner" || !onlyMine || r.professional_id === myPro) && (
+                  <form action={removeWalkIn}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="return_to" value={returnTo} />
+                    <button
+                      title="Apagar este encaixe (lançado errado)"
+                      className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 dark:border-stone-700 dark:hover:bg-red-950/40"
+                    >
+                      Apagar
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {/* Desmarcados neste dia */}
+      {view === "dia" && cancelledToday.length > 0 && ver !== "livres" && (
+        <details className="group rounded-2xl border border-stone-200 bg-white px-4 py-3 dark:border-stone-800 dark:bg-stone-900">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm [&::-webkit-details-marker]:hidden">
+            <span>
+              <b className="text-brand-700 dark:text-brand-300">{cancelledToday.length}</b> desmarcado
+              {cancelledToday.length === 1 ? "" : "s"} neste dia
+            </span>
+            <span className="text-stone-400 transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <ol className="mt-3 flex flex-col gap-1.5">
+            {cancelledToday.map((r) => (
+              <AppointmentRow key={r.id} r={r} {...rowProps} showPro={!prof} />
+            ))}
+          </ol>
+        </details>
+      )}
+      {/* Lista de espera do dia */}
+      {view === "dia" && waiting.length > 0 && (
+        <details className="group rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 dark:border-sky-900 dark:bg-sky-950" open={waiting.length <= 3}>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-sky-900 dark:text-sky-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              🔔 <b>{waiting.length}</b> {waiting.length === 1 ? "pessoa" : "pessoas"} na lista de espera deste dia
+            </span>
+            <span className="transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <p className="mt-2 text-xs text-sky-900/80 dark:text-sky-200/80">
+            Abriu vaga? Toque em WhatsApp para mandar o aviso pronto, ou copie a mensagem. Por ordem de chegada na lista.
+          </p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {waiting.map((w) => {
+              const first = String(w.client?.name ?? "").trim().split(/\s+/)[0] ?? "";
+              const text = waitText(first, w.service?.name ?? "");
+              return (
+                <li
+                  key={w.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-sm dark:bg-stone-900"
+                >
+                  <span className="min-w-0">
+                    <b>{w.client?.name ?? "Cliente"}</b> · {w.service?.name}
+                    <span className="block text-xs text-stone-500">
+                      {formatPhone(w.client?.phone)} · {w.professional?.name ? `com ${w.professional.name}` : "qualquer profissional"}
+                    </span>
+                  </span>
+                  <span className="flex gap-1.5">
+                    <a
+                      href={whatsappLink(w.client?.phone, text)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                    >
+                      WhatsApp
+                    </a>
+                    <CopyButton text={text} label="Copiar" />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {waiting.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200 pt-3 text-xs text-sky-900 dark:border-sky-900 dark:text-sky-200">
+              <span>Mensagem igual para todos (sem o nome), para colar onde quiser:</span>
+              <CopyButton text={waitText("", "")} label="Copiar mensagem" />
+            </div>
+          )}
+        </details>
+      )}
+      {/* Vagas que clientes liberaram */}
+      {(freed ?? []).length > 0 && (
+        <details className="group rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900 dark:bg-amber-950">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm text-amber-900 dark:text-amber-200 [&::-webkit-details-marker]:hidden">
+            <span>
+              <b>{(freed ?? []).length}</b> vaga(s) liberada(s) por clientes. Toque para divulgar
+            </span>
+            <span className="transition group-open:rotate-180" aria-hidden>
+              ▾
+            </span>
+          </summary>
+          <ul className="mt-3 flex flex-col gap-2">
+            {(freed ?? []).map((f) => {
+              const text = `Vagou um horário! ${shortDay(dayKey(f.starts_at, tz))} às ${formatTime(f.starts_at, tz)} com ${f.professional?.name}. Agende pelo link: ${salonUrl}/agendar`;
+              return (
+                <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span>
+                    <b>
+                      {shortDay(dayKey(f.starts_at, tz))} {formatTime(f.starts_at, tz)}
+                    </b>{" "}
+                    · {f.professional?.name} · {f.service?.name}
+                  </span>
+                  <CopyButton text={text} label="Copiar aviso" />
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+
+    </>
+  );
+
   const extras = [
     { id: "encaixes" as const, label: "Encaixes", title: "⚡ Encaixes do dia", n: walkIns.length, body: encaixesBody },
     { id: "espera" as const, label: "Espera", title: "🔔 Lista de espera", n: waiting.length, body: esperaBody },
@@ -1272,7 +1427,7 @@ export default async function AgendaPage({
   );
 
   return (
-    <main className={`mx-auto flex w-full flex-col gap-4 ${view === "dia" ? "max-w-3xl lg:max-w-6xl" : "max-w-3xl"}`}>
+    <main className={`mx-auto flex w-full flex-col gap-4 ${view === "dia" && modo !== "quadro" ? "max-w-3xl lg:max-w-6xl" : "max-w-3xl"}`}>
       {!onlyMine && <RememberView value={prof || "todos"} />}
       {view === "dia" && <RememberView name={modoCookie} value={modo} />}
       {/* Topo: título e ação principal */}
@@ -1533,49 +1688,66 @@ export default async function AgendaPage({
           <DayNav day={day} today={today} pattern={href({ data: "__DIA__" })} />
           <DayStrip start={stripStart} selected={day} today={today} counts={counts} href={(d) => href({ data: d })} />
 
-          {/* Celular: resumo, abas e o conteúdo da aba */}
-          <div className="flex flex-col gap-4 lg:hidden">
-            {resumo}
-            <nav
-              aria-label="Partes do dia"
-              className="grid grid-cols-4 gap-1 rounded-xl bg-stone-200/60 p-1 text-sm dark:bg-stone-800/60"
-            >
-              {[{ id: "horarios" as const, label: "Horários", n: 0 }, ...extras].map((t) => (
-                <Link
-                  key={t.id}
-                  href={href({ aba: t.id })}
-                  replace
-                  scroll={false}
-                  aria-current={aba === t.id ? "page" : undefined}
-                  className={`${segBtn(aba === t.id)} flex min-w-0 flex-col items-center px-0.5 py-1.5 leading-tight`}
-                >
-                  <span className="max-w-full truncate text-[13px]">{t.label}</span>
-                  {t.id !== "horarios" && (
-                    <span
-                      className={`mt-0.5 min-w-5 rounded-full px-1.5 text-[11px] tabular-nums ${
-                        t.n ? "bg-brand-500 font-semibold text-white" : "text-stone-400"
-                      }`}
-                    >
-                      {t.n}
-                    </span>
-                  )}
-                  {t.id === "horarios" && (
-                    <span className="mt-0.5 text-[11px] tabular-nums text-stone-400">{active.length - walkIns.length}</span>
-                  )}
-                </Link>
-              ))}
-            </nav>
-            {aba === "horarios" ? horarios : extras.filter((e) => e.id === aba).map(extraCard)}
-          </div>
-
-          {/* Computador: horários à esquerda, resumo e o resto do dia à direita */}
-          <div className="hidden gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-            {horarios}
-            <aside className="flex flex-col gap-4">
+          {modo === "quadro" ? (
+            <>
               {resumo}
-              {extras.map(extraCard)}
-            </aside>
-          </div>
+              {avisosQuadro}
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1 text-center text-sm dark:bg-stone-800">
+                {(["lista", "quadro"] as const).map((m) => (
+                  <Link key={m} href={href({ modo: m })} replace scroll={false} className={segBtn(m === modo)}>
+                    {m === "lista" ? "☰ Lista" : "▦ Quadro do dia"}
+                  </Link>
+                ))}
+              </div>
+              {board}
+            </>
+          ) : (
+            <>
+              {/* Celular: resumo, abas e o conteúdo da aba */}
+              <div className="flex flex-col gap-4 lg:hidden">
+                {resumo}
+                <nav
+                  aria-label="Partes do dia"
+                  className="grid grid-cols-4 gap-1 rounded-xl bg-stone-200/60 p-1 text-sm dark:bg-stone-800/60"
+                >
+                  {[{ id: "horarios" as const, label: "Horários", n: 0 }, ...extras].map((t) => (
+                    <Link
+                      key={t.id}
+                      href={href({ aba: t.id })}
+                      replace
+                      scroll={false}
+                      aria-current={aba === t.id ? "page" : undefined}
+                      className={`${segBtn(aba === t.id)} flex min-w-0 flex-col items-center px-0.5 py-1.5 leading-tight`}
+                    >
+                      <span className="max-w-full truncate text-[13px]">{t.label}</span>
+                      {t.id !== "horarios" && (
+                        <span
+                          className={`mt-0.5 min-w-5 rounded-full px-1.5 text-[11px] tabular-nums ${
+                            t.n ? "bg-brand-500 font-semibold text-white" : "text-stone-400"
+                          }`}
+                        >
+                          {t.n}
+                        </span>
+                      )}
+                      {t.id === "horarios" && (
+                        <span className="mt-0.5 text-[11px] tabular-nums text-stone-400">{active.length - walkIns.length}</span>
+                      )}
+                    </Link>
+                  ))}
+                </nav>
+                {aba === "horarios" ? horarios : extras.filter((e) => e.id === aba).map(extraCard)}
+              </div>
+
+              {/* Computador: horários à esquerda, resumo e o resto do dia à direita */}
+              <div className="hidden gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+                {horarios}
+                <aside className="flex flex-col gap-4">
+                  {resumo}
+                  {extras.map(extraCard)}
+                </aside>
+              </div>
+            </>
+          )}
         </>
       )}
 
