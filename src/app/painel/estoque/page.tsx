@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { Badge, Button, Card, Field, Notice, Stat } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
@@ -28,6 +29,8 @@ export default async function EstoquePage({
 }) {
   const { f = "", q = "", ok, erro } = await searchParams;
   const { supabase, membership } = await requirePermission("estoque");
+  const locked = await lockedFeature(membership.salon.id, "estoque", "Estoque");
+  if (locked) return locked;
   const salon = membership.salon;
   const monthStart = zonedToDate(`${todayIn(salon.timezone).slice(0, 7)}-01`, "00:00", salon.timezone).toISOString();
 

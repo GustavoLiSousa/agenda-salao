@@ -78,7 +78,9 @@ export default async function ConfiguracoesPage({
         </div>
         {plan?.status === "teste" && (
           <p className="mt-2 text-sm text-stone-500">
-            Durante o teste todos os recursos ficam liberados. Depois vale o plano contratado.
+            {plan.plan_key
+              ? "Você está testando este plano: os recursos abaixo são os que ficam liberados."
+              : "Durante o teste todos os recursos ficam liberados. Depois vale o plano contratado."}
           </p>
         )}
         {included.length > 0 && (

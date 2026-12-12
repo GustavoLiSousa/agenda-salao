@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { salonHasFeature } from "@/lib/plan-public";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { assistantConfigured, salonHasAssistant } from "@/lib/assistant";
@@ -47,7 +48,7 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
   // Lista de espera no dia cheio, com ou sem conta. O aviso vai pelo celular
   // (quem tem conta), pelo WhatsApp automático (quando o salão conecta) ou o
   // salão manda à mão pela Agenda.
-  const waitlistOn = salon.auto_waitlist !== false;
+  const waitlistOn = salon.auto_waitlist !== false && (await salonHasFeature(supabase, salon.id, "lista_espera"));
 
   if (!user) {
     const saved = await readGuest();

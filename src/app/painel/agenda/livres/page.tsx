@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import { CopyButton } from "@/components/copy-button";
 import { Card } from "@/components/ui";
 import { whatsappLink } from "@/lib/format";
-import { requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireSalon } from "@/lib/session";
 import { freeSlots, toRanges } from "@/lib/free-slots";
 import { can } from "@/lib/permissions";
 import { addDays, isValidDay, shortDay, todayIn } from "@/lib/time";
@@ -22,6 +23,7 @@ export default async function LivresPage({
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
   const salon = membership.salon;
+  const canArt = hasFeature(await getSalonPlan(salon.id), "arte_horarios");
   const tz = salon.timezone;
   const day = isValidDay(q.data) ? q.data : todayIn(tz, 1);
   const days = parseDays(q.dias);
@@ -155,7 +157,8 @@ export default async function LivresPage({
         )}
       </Card>
 
-      <ArtStudio
+      {canArt ? (
+        <ArtStudio
           query={{ data: day, dias: String(days), ...(prof ? { prof } : {}) }}
           multiDay={days > 1}
           fileName={`horarios-livres-${day}${days > 1 ? `-${days}dias` : ""}.png`}
@@ -165,6 +168,14 @@ export default async function LivresPage({
           canUpload={membership.role === "owner"}
           brandColors={brand1 ? [brand1, parseHex(salon.brand_color_2) ?? brand1] : null}
         />
+      ) : (
+        <Card className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>🔒 A arte pronta para o Instagram não está no seu plano. O texto acima você pode copiar e enviar.</span>
+          <Link href="/planos" className="font-semibold text-brand-700 underline dark:text-brand-300">
+            Ver os planos
+          </Link>
+        </Card>
+      )}
 
       {hasAny && (
         <div className="flex flex-wrap gap-2">
