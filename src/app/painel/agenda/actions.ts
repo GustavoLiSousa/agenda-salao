@@ -193,6 +193,15 @@ export async function updateAppointment(
   redirect(`${back.pathname}${back.search}`);
 }
 
+/** Valor digitado em R$ para centavos. Aceita "35", "35,50", "1.234,50" e "35.50". Vazio = null, inválido = NaN. */
+function parsePrice(v: FormDataEntryValue | null): number | null {
+  let raw = String(v ?? "").trim().replace(/[R$\s]/g, "");
+  if (!raw) return null;
+  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
+  const cents = Math.round(Number(raw) * 100);
+  return Number.isFinite(cents) && cents >= 0 ? cents : NaN;
+}
+
 export type WalkInState = { error?: string };
 
 /**
@@ -205,11 +214,8 @@ export async function logWalkIn(_: WalkInState, formData: FormData): Promise<Wal
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Escolha o dia." };
   if (!String(formData.get("phone") ?? "").trim())
     return { error: "Escolha um cliente da lista ou cadastre um novo." };
-  // aceita "35", "35,50", "1.234,50" e "35.50"
-  let rawPrice = String(formData.get("price") ?? "").trim().replace(/[R$\s]/g, "");
-  if (rawPrice.includes(",")) rawPrice = rawPrice.replace(/\./g, "").replace(",", ".");
-  const price = rawPrice ? Math.round(Number(rawPrice) * 100) : null;
-  if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: "Valor inválido." };
+  const price = parsePrice(formData.get("price"));
+  if (Number.isNaN(price)) return { error: "Valor inválido." };
 
   const { error } = await supabase.rpc("log_walk_in", {
     p_professional: String(formData.get("professional_id")),
@@ -240,4 +246,48 @@ export async function removeWalkIn(formData: FormData) {
   if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
   revalidatePath("/painel/agenda");
   back(returnTo, "ok=encaixe_apagado");
+}
+
+export type AddServiceState = { error?: string };
+
+/**
+ * Acrescenta um serviço num atendimento já marcado (ex.: marcou só corte e
+ * pediu barba na hora). Pode ser feito dentro do mesmo horário ou estender.
+ */
+export async function addServiceToAppointment(_: AddServiceState, formData: FormData): Promise<AddServiceState> {
+  const { supabase } = await requireSalon();
+  const id = String(formData.get("id") ?? "");
+  const service = String(formData.get("service_id") ?? "");
+  if (!service) return { error: "Escolha o serviço." };
+  const price = parsePrice(formData.get("price"));
+  if (Number.isNaN(price)) return { error: "Valor inválido." };
+
+  const { error } = await supabase.rpc("add_service_to_appointment", {
+    p_appointment: id,
+    p_service: service,
+    p_inside: String(formData.get("modo") ?? "dentro") !== "estender",
+    p_price_cents: price,
+  });
+  if (error)
+    return {
+      error:
+        error.code === "PGRST202"
+          ? "Falta rodar o SQL no banco (acrescentar_servico.sql)."
+          : error.message,
+    };
+
+  revalidatePath("/painel/agenda");
+  const back = new URL(safeReturn(formData.get("return_to")), "http://x");
+  back.searchParams.set("ok", "servico_extra");
+  redirect(`${back.pathname}${back.search}`);
+}
+
+/** Tira um serviço acrescentado por engano. */
+export async function removeAddedService(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const { error } = await supabase.rpc("remove_added_service", { p_appointment: String(formData.get("id") ?? "") });
+  if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
+  revalidatePath("/painel/agenda");
+  back(returnTo, "ok=servico_tirado");
 }

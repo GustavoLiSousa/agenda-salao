@@ -14,6 +14,11 @@ export const PERMISSIONS = [
     hint: "Mudar nome, WhatsApp e aniversário do cliente, e excluir o cadastro.",
   },
   {
+    key: "acrescentar_servico",
+    label: "Acrescentar serviço no atendimento",
+    hint: "Ex.: cliente marcou só corte e na hora pediu barba. Conta no valor e na comissão.",
+  },
+  {
     key: "estoque",
     label: "Controlar estoque e vender produtos",
     hint: "Cadastrar produtos, dar entrada e registrar vendas.",
