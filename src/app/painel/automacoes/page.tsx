@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { Badge, Button, Card, Field, GhostButton, Notice, PageHeader } from "@/components/ui";
 import { fmtDateTime } from "@/lib/admin";
 import { runAutomations } from "@/lib/automations";
-import { requireOwner } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireOwner } from "@/lib/session";
 import { platformConnection } from "@/lib/whatsapp";
 import { evolutionEnv } from "@/lib/evolution";
 import { QrConnect } from "./qr-connect";
@@ -42,12 +43,36 @@ type WaitRow = {
   professional: { name: string } | null;
 };
 
-function Toggle({ name, label, desc, defaultChecked }: { name: string; label: string; desc: string; defaultChecked?: boolean }) {
+function Toggle({
+  name,
+  label,
+  desc,
+  defaultChecked,
+  locked,
+}: {
+  name: string;
+  label: string;
+  desc: string;
+  defaultChecked?: boolean;
+  /** Fora do plano: aparece desligado, com cadeado. */
+  locked?: boolean;
+}) {
   return (
-    <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1 h-5 w-5 shrink-0 accent-emerald-600" />
+    <label
+      className={`flex items-start gap-3 rounded-xl border border-stone-200 p-3 dark:border-stone-800 ${locked ? "opacity-60" : ""}`}
+    >
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={locked ? false : defaultChecked}
+        disabled={locked}
+        className="mt-1 h-5 w-5 shrink-0 accent-emerald-600"
+      />
       <span>
-        <span className="block font-medium">{label}</span>
+        <span className="block font-medium">
+          {label}
+          {locked && <span className="ml-2 text-xs font-semibold text-fuchsia-700 dark:text-fuchsia-300">🔒 não está no seu plano</span>}
+        </span>
         <span className="block text-sm text-stone-500">{desc}</span>
       </span>
     </label>
@@ -68,7 +93,9 @@ export default async function AutomacoesPage({
   after(runAutomations);
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: s.timezone }).format(new Date());
-  const [{ data: waStatus, error: waError }, { data: outbox }, { data: waitlist }, agent, feature, usage] = await Promise.all([
+  const plan = await getSalonPlan(s.id);
+  const off = (key: string) => !hasFeature(plan, key);
+  const [{ data: waStatus, error: waError }, { data: outbox }, { data: waitlist }, agent, usage] = await Promise.all([
     supabase.rpc("salon_whatsapp_status", { p_salon: s.id }).maybeSingle<{ provider: string; connected_at: string; label: string }>(),
     supabase
       .from("message_outbox")
@@ -87,7 +114,6 @@ export default async function AutomacoesPage({
       .limit(50)
       .returns<WaitRow[]>(),
     supabase.rpc("whatsapp_agent_status", { p_salon: s.id }).maybeSingle<AgentStatus>(),
-    supabase.rpc("salon_has_feature", { p_salon: s.id, p_feature: "agente_whatsapp" }),
     supabase.rpc("whatsapp_usage", { p_salon: s.id }).maybeSingle<Usage>(),
   ]);
   const h = await headers();
@@ -247,7 +273,7 @@ export default async function AutomacoesPage({
       <WhatsAppAgent
         status={agent.error ? null : (agent.data ?? null)}
         webhookUrl={`${origin}/api/whatsapp/${s.slug}`}
-        allowed={feature.error ? true : feature.data !== false}
+        allowed={!off("agente_whatsapp")}
         qrMode={qrReady && waStatus?.provider !== "meta"}
       />
 
@@ -257,24 +283,28 @@ export default async function AutomacoesPage({
           <h2 className="font-display text-lg font-semibold">O que sai sozinho</h2>
           <Toggle
             name="auto_reminders"
+            locked={off("lembretes")}
             label="Lembrete 24h e 2h antes (anti-falta)"
             desc="Com os botões Confirmar presença e Reagendar. Na agenda aparece ✓ para quem confirmou."
             defaultChecked={s.auto_reminders ?? true}
           />
           <Toggle
             name="auto_waitlist"
+            locked={off("lista_espera")}
             label="Lista de espera"
             desc="Dia cheio: o cliente pede para ser avisado. Se alguém desmarcar, todos da lista daquele dia recebem a vaga na hora."
             defaultChecked={s.auto_waitlist ?? true}
           />
           <Toggle
             name="auto_recovery"
+            locked={off("carrinho_abandonado")}
             label="Agendamento abandonado (promoção)"
             desc="Quem começou a marcar e saiu sem concluir recebe uma mensagem oferecendo ajuda (30 minutos depois). A Meta cobra como marketing."
             defaultChecked={s.auto_recovery ?? false}
           />
           <Toggle
             name="auto_nps"
+            locked={off("nps")}
             label="Pesquisa depois do atendimento (nota de 1 a 5)"
             desc="Sai 1 hora depois do horário marcado como atendido. Nota 5 recebe o convite do Google; nota até 3 vira alerta só para você."
             defaultChecked={s.auto_nps ?? true}
@@ -293,6 +323,7 @@ export default async function AutomacoesPage({
           <h2 className="font-display text-lg font-semibold">Campanha de retorno</h2>
           <Toggle
             name="auto_return"
+            locked={off("campanhas_retorno")}
             label="Chamar de volta quem sumiu"
             desc="Só para clientes que aceitam mensagens e não têm horário marcado. Sai entre 10h e 19h. A Meta cobra como marketing."
             defaultChecked={s.auto_return ?? false}
@@ -336,6 +367,7 @@ export default async function AutomacoesPage({
       </form>
 
       {/* Lista de espera */}
+      {!off("lista_espera") && (
       <Card className="flex flex-col gap-3">
         <h2 className="font-display text-lg font-semibold">Lista de espera</h2>
         {(waitlist ?? []).length === 0 ? (
@@ -356,6 +388,7 @@ export default async function AutomacoesPage({
           </ul>
         )}
       </Card>
+      )}
 
       {/* Histórico */}
       <Card className="flex flex-col gap-3">

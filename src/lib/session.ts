@@ -82,5 +82,6 @@ export const getSalonPlan = cache(async (salonId: string): Promise<SalonPlan | n
   const { data, error } = await supabase.rpc("salon_plan", { p_salon: salonId }).maybeSingle<SalonPlan>();
   // banco ainda sem a parte de planos: tudo liberado
   if (error || !data) return null;
-  return { ...data, features: data.features ?? [] };
+  // com plano escolhido vale o plano, inclusive no teste (banco antigo dizia "tudo liberado")
+  return { ...data, features: data.features ?? [], all_access: !data.plan_key };
 });

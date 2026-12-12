@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { freeSlots, toRanges } from "@/lib/free-slots";
 import { can } from "@/lib/permissions";
-import { requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireSalon } from "@/lib/session";
 import { freeArt, isArtColor, isArtModel } from "@/lib/free-art";
 import { artBackgroundUrl, isArtFileName } from "@/lib/art-backgrounds";
 import { addDays, formatTime, isValidDay, todayIn } from "@/lib/time";
@@ -19,6 +20,8 @@ export async function GET(req: Request) {
   const p = url.searchParams;
   const { supabase, membership } = await requireSalon();
   const salon = membership.salon;
+  if (!hasFeature(await getSalonPlan(salon.id), "arte_horarios"))
+    return new Response("A arte de horários livres não está no plano do salão.", { status: 403 });
   const tz = salon.timezone;
   const day = isValidDay(p.get("data") ?? undefined) ? p.get("data")! : todayIn(tz, 1);
   const onlyMine = !can(membership, "agenda_equipe");

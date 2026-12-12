@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { notFound } from "next/navigation";
 import { Badge, Button, Card, Field, GhostButton, Notice, PageHeader, Select } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
@@ -30,6 +31,8 @@ export default async function ProdutoPage({
   const { id } = await params;
   const { ok, erro } = await searchParams;
   const { supabase, membership } = await requirePermission("estoque");
+  const locked = await lockedFeature(membership.salon.id, "estoque", "Estoque");
+  if (locked) return locked;
   const salon = membership.salon;
   const owner = membership.role === "owner";
 

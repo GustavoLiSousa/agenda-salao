@@ -12,7 +12,8 @@ import { birthdayMessage, comeBackMessage, daysSince, leadStatus, type ClientSta
 import { formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
-import { requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 
@@ -67,6 +68,7 @@ export default async function PainelPage({
   const { dia, ver: verParam, aba } = await searchParams;
   const { supabase, user, membership } = await requireSalon();
   const salon = membership.salon;
+  const plan = await getSalonPlan(salon.id);
   const tz = salon.timezone;
   const owner = membership.role === "owner";
   // link do atendimento passo a passo: sempre para o dono; a IA é extra, se o plano tiver
@@ -315,7 +317,7 @@ export default async function PainelPage({
         {joinRequests === 1 ? "pedido para entrar na equipe" : "pedidos para entrar na equipe"}
       </Notify>
     ),
-    (packageRequests ?? 0) > 0 && (
+    (packageRequests ?? 0) > 0 && hasFeature(plan, "pacotes") && (
       <Notify key="pkg" href="/painel/pacotes#pedidos" n={packageRequests ?? 0}>
         {packageRequests === 1 ? "pedido de pacote" : "pedidos de pacote"}
       </Notify>
@@ -325,7 +327,7 @@ export default async function PainelPage({
         {freedCount === 1 ? "vaga liberada para divulgar" : "vagas liberadas para divulgar"}
       </Notify>
     ),
-    (lowStock ?? 0) > 0 && (
+    (lowStock ?? 0) > 0 && hasFeature(plan, "estoque") && (
       <Notify key="stock" href="/painel/estoque?f=acabando" n={lowStock ?? 0}>
         {lowStock === 1 ? "produto acabando" : "produtos acabando"}
       </Notify>

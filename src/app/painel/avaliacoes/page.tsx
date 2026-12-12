@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { Card, GhostButton, Notice, PageHeader, inputClass } from "@/components/ui";
 import { Stars, formatRating } from "@/components/stars";
 import { requireOwner } from "@/lib/session";
@@ -22,6 +23,8 @@ type Row = {
 export default async function AvaliacoesPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const q = await searchParams;
   const { supabase, membership } = await requireOwner();
+  const locked = await lockedFeature(membership.salon.id, "avaliacoes", "Avaliações");
+  if (locked) return locked;
   const salon = membership.salon;
   const { data } = await supabase
     .from("reviews")

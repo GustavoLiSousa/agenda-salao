@@ -8,7 +8,8 @@ import { RememberView } from "@/components/remember-view";
 import { Avatar, Notice } from "@/components/ui";
 import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { requireSalon } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
@@ -332,8 +333,9 @@ export default async function AgendaPage({
   // Lista de espera do dia: quem pediu aviso se abrir vaga. O salão pode
   // mandar a mensagem à mão pelo WhatsApp (vale mesmo sem WhatsApp automático).
   // Se o SQL das automações não rodou, a consulta falha e a parte só não aparece.
+  const waitOn = hasFeature(await getSalonPlan(salon.id), "lista_espera");
   const { data: waitRows } =
-    view === "dia"
+    view === "dia" && waitOn
       ? await (() => {
           let wq = supabase
             .from("waitlist_entries")
@@ -678,7 +680,7 @@ export default async function AgendaPage({
   );
   const extras = [
     { id: "encaixes" as const, label: "Encaixes", title: "⚡ Encaixes do dia", n: walkIns.length, body: encaixesBody },
-    { id: "espera" as const, label: "Espera", title: "🔔 Lista de espera", n: waiting.length, body: esperaBody },
+    ...(waitOn ? [{ id: "espera" as const, label: "Espera", title: "🔔 Lista de espera", n: waiting.length, body: esperaBody }] : []),
     {
       id: "desmarcados" as const,
       label: "Desmarcou",
@@ -1565,7 +1567,7 @@ export default async function AgendaPage({
                 </Link>
               ))}
             </nav>
-            {aba === "horarios" ? horarios : extras.filter((e) => e.id === aba).map(extraCard)}
+            {aba === "horarios" || !extras.some((e) => e.id === aba) ? horarios : extras.filter((e) => e.id === aba).map(extraCard)}
           </div>
 
           {/* Computador: horários à esquerda, resumo e o resto do dia à direita */}

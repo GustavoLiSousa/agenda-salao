@@ -5,11 +5,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deliverAll, runAutomations } from "@/lib/automations";
 import { parseIntOrNull } from "@/lib/parse";
-import { requireOwner } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requireOwner } from "@/lib/session";
 
 const back = (q: string): never => redirect(`/painel/automacoes?${q}`);
 const fail = (m: string): never => back(`erro=${encodeURIComponent(m.replace(/^.*?ERROR:\s*/, ""))}`);
 const on = (f: FormData, k: string) => f.get(k) === "on";
+
+/** Chave de cada automação -> recurso do plano. */
+const AUTOMATION_FEATURE: Record<string, string> = {
+  auto_reminders: "lembretes",
+  auto_waitlist: "lista_espera",
+  auto_return: "campanhas_retorno",
+  auto_nps: "nps",
+  auto_recovery: "carrinho_abandonado",
+};
 
 export async function saveAutomations(formData: FormData) {
   const { supabase, membership } = await requireOwner();
@@ -22,20 +32,18 @@ export async function saveAutomations(formData: FormData) {
   const coupon = String(formData.get("return_coupon") ?? "").trim();
   if (coupon.length > 140) fail("O texto do cupom pode ter até 140 letras.");
 
-  const { error } = await supabase
-    .from("salons")
-    .update({
-      auto_reminders: on(formData, "auto_reminders"),
-      auto_waitlist: on(formData, "auto_waitlist"),
-      auto_return: on(formData, "auto_return"),
-      return_days_first: first,
-      return_days_second: second,
-      return_coupon: on(formData, "coupon_on") && coupon ? coupon : null,
-      auto_nps: on(formData, "auto_nps"),
-      google_review_url: google || null,
-      auto_recovery: on(formData, "auto_recovery"),
-    })
-    .eq("id", membership.salon.id);
+  // o que o plano não libera fica como está (a tela mostra com cadeado)
+  const plan = await getSalonPlan(membership.salon.id);
+  const changes: Record<string, unknown> = {
+    return_days_first: first,
+    return_days_second: second,
+    return_coupon: on(formData, "coupon_on") && coupon ? coupon : null,
+    google_review_url: google || null,
+  };
+  for (const [col, feature] of Object.entries(AUTOMATION_FEATURE)) {
+    if (hasFeature(plan, feature)) changes[col] = on(formData, col);
+  }
+  const { error } = await supabase.from("salons").update(changes).eq("id", membership.salon.id);
   if (error) {
     if (/column .* does not exist|schema cache/i.test(error.message)) {
       fail("As automações ainda não foram ativadas no banco. Rode o arquivo automacoes_clientes.sql no Supabase.");

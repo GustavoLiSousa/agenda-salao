@@ -56,12 +56,26 @@ export type NavAccess = {
   pro?: boolean;
   /** Números em destaque ao lado do item (ex.: produtos acabando). */
   badges?: Record<string, number>;
+  /** Telas fora do plano do salão: o dono vê com cadeado, a equipe não vê. */
+  locked?: string[];
 };
 
+const isLocked = (access: NavAccess, href: string) => !!access.locked?.includes(href);
+
+function Lock() {
+  return (
+    <span className="ml-auto text-xs opacity-70" title="Não está no seu plano" aria-label="Não está no seu plano">
+      🔒
+    </span>
+  );
+}
+
 /** O funcionário vê Início, Agenda, Clientes e o que o dono liberou. */
-const visible = ({ owner, perms, admin, pro }: NavAccess) =>
+const visible = ({ owner, perms, admin, pro, locked }: NavAccess) =>
   NAV.filter((n) =>
-    "adminOnly" in n
+    !owner && locked?.includes(n.href)
+      ? false
+      : "adminOnly" in n
       ? !!admin
       : "proOnly" in n
         ? !!pro
@@ -151,7 +165,7 @@ export function SideNav({ access }: { access: NavAccess }) {
                   <Icon d={n.icon} />
                 </span>
                 {n.label}
-                <Count n={access.badges?.[n.href]} on={on} />
+                {isLocked(access, n.href) ? <Lock /> : <Count n={access.badges?.[n.href]} on={on} />}
               </Link>
             );
           })}
@@ -210,7 +224,10 @@ export function BottomNav({ access }: { access: NavAccess }) {
                   }`}
                 >
                   <Icon d={n.icon} />
-                  {n.label}
+                  <span>
+                    {n.label}
+                    {isLocked(access, n.href) && " 🔒"}
+                  </span>
                   {!!access.badges?.[n.href] && (
                     <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
                       {access.badges[n.href]}

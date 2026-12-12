@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { salonHasFeature } from "@/lib/plan-public";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -47,6 +48,10 @@ export default async function AgendarPage({
     redirect(`/entrar?aba=cliente&next=${encodeURIComponent(here)}`);
   }
 
+  const [waitFeature, comboFeature] = await Promise.all([
+    salonHasFeature(supabase, salon.id, "lista_espera"),
+    salonHasFeature(supabase, salon.id, "multi_servicos"),
+  ]);
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
       .from("services")
@@ -143,9 +148,10 @@ export default async function AgendarPage({
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
         accountPhone={lockedPhone || undefined}
-        initialCombo={combo === "1"}
+        initialCombo={comboFeature && combo === "1"}
+        comboEnabled={comboFeature}
         initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
-        waitlistEnabled={salon.auto_waitlist === true}
+        waitlistEnabled={salon.auto_waitlist === true && waitFeature}
       />
     </main>
   );

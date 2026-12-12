@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { PeriodPicker, periodQuery, rangeLabel } from "@/components/period-picker";
 import { Avatar, Card, LinkButton, Stat } from "@/components/ui";
@@ -12,6 +13,8 @@ export const metadata = { title: "Comissões | Agenda Inteligente" };
 export default async function ComissoesPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const q = await searchParams;
   const { supabase, membership } = await requirePermission("faturamento");
+  const locked = await lockedFeature(membership.salon.id, "comissoes", "Comissões");
+  if (locked) return locked;
   const salon = membership.salon;
   const period = resolvePeriod(q, salon.timezone);
   const list = await loadCommissions(supabase, salon, period.from, period.to);
