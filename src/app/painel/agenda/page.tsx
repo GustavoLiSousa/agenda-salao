@@ -1192,12 +1192,12 @@ export default async function AgendaPage({
             key={a.label}
             href={a.href}
             title={a.title}
-            className="flex flex-col items-center gap-0.5 rounded-xl bg-stone-100 px-1 py-2 text-center hover:bg-stone-200 dark:bg-stone-800 dark:hover:bg-stone-700"
+            className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border border-brand-300 bg-white px-1 py-2 text-center font-semibold text-brand-800 shadow-sm transition hover:bg-brand-50 active:scale-95 dark:border-brand-700 dark:bg-stone-900 dark:text-brand-200 dark:hover:bg-brand-950"
           >
             <span aria-hidden className="text-base leading-none">
               {a.icon}
             </span>
-            <span className="truncate">{a.label}</span>
+            <span className="leading-tight">{a.label}</span>
           </Link>
         ))}
       </div>
@@ -1206,7 +1206,7 @@ export default async function AgendaPage({
 
   // Barra dos horários: filtro (todas, livres, ocupadas) e jeito de ver, numa linha só
   const modos = pessoa ? (["linhas", "turnos"] as const) : (["lista", "quadro"] as const);
-  const modoLabel = { lista: "☰ Lista", quadro: "▦ Quadro", linhas: "☰ Lista", turnos: "◫ Turnos" } as const;
+  const modoLabel = { lista: "☰ Lista", quadro: "▦ Quadro do dia", linhas: "☰ Um por linha", turnos: "◫ Manhã e tarde" } as const;
   const modoTitle = {
     lista: "Um cartão por profissional",
     quadro: "Quadro do dia, uma coluna por profissional",
@@ -1214,7 +1214,7 @@ export default async function AgendaPage({
     turnos: "Manhã e tarde lado a lado",
   } as const;
   const barra = (
-    <div className="flex gap-2">
+    <div className="flex flex-col gap-2 sm:flex-row">
       {modo !== "quadro" ? (
         <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1 text-sm dark:bg-stone-800">
           {(["todas", "livres", "ocupadas"] as const).map((v) => (
@@ -1226,7 +1226,7 @@ export default async function AgendaPage({
       ) : (
         <p className="flex flex-1 items-center px-1 text-xs text-stone-500">Toque num horário para ver as ações.</p>
       )}
-      <div className="grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1 text-sm dark:bg-stone-800">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1 text-sm sm:shrink-0 dark:bg-stone-800">
         {modos.map((m) => (
           <Link
             key={m}
