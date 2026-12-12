@@ -512,6 +512,26 @@ export default async function AgendaPage({
   // Partes do dia fora da linha do tempo: encaixes, lista de espera e desmarcados.
   // No celular ficam em abas; no computador ficam numa coluna ao lado dos horários.
   const canRemoveWalkIn = (r: Row) => membership.role === "owner" || !onlyMine || r.professional_id === myPro;
+  // Divulgar os horários livres (arte + texto) de quem está na tela, a partir deste dia
+  const livresHref = (dias: number) =>
+    `/painel/agenda/livres?data=${day < today ? today : day}&dias=${dias}${prof && !onlyMine ? `&prof=${prof}` : ""}`;
+  const shareFree = (
+    <Link
+      href={livresHref(7)}
+      className="flex items-center gap-3 rounded-xl border border-fuchsia-200 bg-gradient-to-r from-fuchsia-50 to-orange-50 px-3 py-2.5 text-sm transition hover:from-fuchsia-100 hover:to-orange-100 dark:border-fuchsia-900/60 dark:from-fuchsia-950/30 dark:to-orange-950/20"
+    >
+      <span aria-hidden className="text-xl leading-none">
+        📣
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block">Compartilhar horários livres</b>
+        <span className="block text-xs text-stone-500">
+          Arte do salão com os dias e horários em aberto {prof ? "deste profissional" : "de todos ou de um profissional"}
+        </span>
+      </span>
+      <span className="font-semibold text-fuchsia-700 dark:text-fuchsia-300">›</span>
+    </Link>
+  );
   const encaixeHref = `/painel/agenda/encaixe?data=${day <= today ? day : today}${prof && !onlyMine ? `&prof=${prof}` : ""}`;
   const emptyNote = (t: string) => (
     <p className="rounded-xl bg-stone-100 px-3 py-3 text-center text-sm text-stone-500 dark:bg-stone-800/60">{t}</p>
@@ -653,6 +673,7 @@ export default async function AgendaPage({
           </ol>
         )}
       {liberadasBody}
+      {shareFree}
     </div>
   );
   const extras = [
@@ -1182,7 +1203,7 @@ export default async function AgendaPage({
           { href: encaixeHref, icon: "⚡", label: "Encaixe", title: "Lançar um cliente atendido sem horário marcado" },
           { href: "/painel/ausencias", icon: "⛔", label: "Ausências", title: "Folgas, férias e bloqueios" },
           {
-            href: `/painel/agenda/livres?data=${day}${prof && !onlyMine ? `&prof=${prof}` : ""}`,
+            href: livresHref(1),
             icon: "📣",
             label: "Divulgar livres",
             title: "Lista de horários livres para enviar a clientes",
@@ -1245,6 +1266,7 @@ export default async function AgendaPage({
   const horarios = (
     <div className="flex min-w-0 flex-col gap-3">
       {barra}
+      {ver === "livres" && modo !== "quadro" && shareFree}
       {modo === "quadro" ? board : lista}
     </div>
   );

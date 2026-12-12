@@ -4,12 +4,14 @@ import { can } from "@/lib/permissions";
 import { requireSalon } from "@/lib/session";
 import { freeArt, isArtColor, isArtModel } from "@/lib/free-art";
 import { artBackgroundUrl, isArtFileName } from "@/lib/art-backgrounds";
-import { formatTime, isValidDay, todayIn } from "@/lib/time";
+import { addDays, formatTime, isValidDay, todayIn } from "@/lib/time";
+import { parseDays } from "../days";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Arte (PNG) com os horários livres do dia, para o profissional postar nas redes.
+ * Com dias=3/7/15, mostra um bloco por dia (de um profissional ou de todos).
  * Parâmetros: modelo, cor, fundo (nenhum | capa | nome da foto enviada), formato (feed | story).
  */
 export async function GET(req: Request) {
@@ -22,7 +24,20 @@ export async function GET(req: Request) {
   const onlyMine = !can(membership, "agenda_equipe");
   const prof = onlyMine ? (membership.professional_id ?? "00000000-0000-0000-0000-000000000000") : p.get("prof");
 
-  const list = (await freeSlots(supabase, salon.id, day, day, prof))
+  const days = parseDays(p.get("dias"));
+  const last = addDays(day, days - 1);
+  const all = await freeSlots(supabase, salon.id, day, last, prof);
+  const week =
+    days > 1
+      ? Array.from({ length: days }, (_, i) => addDays(day, i)).map((d) => ({
+          day: d,
+          rows: all.map((x) => ({
+            pro: x.pro,
+            ranges: toRanges(x.byDay.get(d) ?? [], x.pro.slot_step_min, x.dur, tz, x.until),
+          })),
+        }))
+      : null;
+  const list = all
     .filter((x) => x.byDay.get(day)?.length)
     .map((x) => {
       const starts = x.byDay.get(day)!;
@@ -51,6 +66,8 @@ export async function GET(req: Request) {
     salon,
     list,
     day,
+    week,
+    lastDay: week ? last : null,
     host,
     model: isArtModel(model) ? model : "etiquetas",
     color: isArtColor(color) ? color : "rosa",

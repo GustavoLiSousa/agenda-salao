@@ -19,6 +19,8 @@ export type ArtEntry = {
   /** faixas seguidas (09:00–11:30) */
   ranges: string[];
 };
+/** Vários dias numa arte só: para cada dia, as faixas livres de cada profissional. */
+export type ArtWeekDay = { day: string; rows: { pro: ArtEntry["pro"]; ranges: string[] }[] };
 
 function hexToRgba(hex: string, a: number) {
   const n = parseInt(hex.slice(1), 16);
@@ -57,10 +59,15 @@ export function freeArt({
   color = "rosa",
   background = null,
   format = "feed",
+  week = null,
+  lastDay = null,
 }: {
   salon: ArtSalon;
   list: ArtEntry[];
   day: string;
+  /** com vários dias, a arte mostra um bloco por dia (o modelo escolhido não muda o desenho) */
+  week?: ArtWeekDay[] | null;
+  lastDay?: string | null;
   host: string;
   model?: ArtModel;
   color?: ArtColor;
@@ -72,11 +79,12 @@ export function freeArt({
   const H = format === "story" ? 1920 : 1350;
   const tall = format === "story";
   const pal = palette(color, salon);
-  const dayLabel = capitalize(
-    new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
-      new Date(`${day}T12:00:00Z`),
-    ),
-  );
+  const fmt = (d: string, o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("pt-BR", { ...o, timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  const dayLabel =
+    week && lastDay
+      ? `${fmt(day, { day: "numeric" })}${day.slice(0, 7) === lastDay.slice(0, 7) ? "" : ` de ${fmt(day, { month: "short" }).replace(".", "")}`} a ${fmt(lastDay, { day: "numeric", month: "long" })}`
+      : capitalize(fmt(day, { weekday: "long", day: "numeric", month: "long" }));
   const centered = model === "elegante";
   const maxPros = tall ? 7 : 5;
   const pros = list.slice(0, maxPros);
@@ -172,7 +180,11 @@ export function freeArt({
     </div>
   );
 
-  const body = pros.length === 0 ? (
+  const weekBody = week ? weekView(week, tall, pal.accent, centered) : null;
+
+  const body = weekBody ? (
+    weekBody
+  ) : pros.length === 0 ? (
     <div style={{ display: "flex", fontSize: 44, opacity: 0.9, justifyContent: centered ? "center" : "flex-start" }}>
       Agenda cheia neste dia. Chama para outro dia!
     </div>
@@ -253,6 +265,131 @@ export function freeArt({
       </div>
     </div>,
     { width: W, height: H },
+  );
+}
+
+/** Vários dias: um bloco por dia, com as faixas livres de cada profissional. Corta o que não cabe. */
+function weekView(week: ArtWeekDay[], tall: boolean, accent: string, centered: boolean): ReactNode {
+  const days = week.filter((d) => d.rows.some((r) => r.ranges.length));
+  if (!days.length) {
+    return (
+      <div style={{ display: "flex", fontSize: 44, opacity: 0.9, justifyContent: centered ? "center" : "flex-start" }}>
+        Agenda cheia nesses dias. Chama no WhatsApp!
+      </div>
+    );
+  }
+  const pros = new Map<string, ArtEntry["pro"]>();
+  for (const d of days) for (const r of d.rows) if (r.ranges.length) pros.set(r.pro.id, r.pro);
+  const single = pros.size === 1 ? [...pros.values()][0] : null;
+  // espaço em pixels que sobra entre o topo e o "Agende pelo link"; o que não cabe vira "+ N dias"
+  let budget = (tall ? 1150 : 660) - (single ? 100 : 0);
+  const perRow = 3; // faixas por linha (o resto vira "+N"), para cada linha ter uma altura só
+  const shown: { day: string; rows: { pro: ArtEntry["pro"]; ranges: string[] }[] }[] = [];
+  let hidden = 0;
+  for (const d of days) {
+    const rows = d.rows.filter((r) => r.ranges.length);
+    const cost = single ? 82 : Math.max(72, rows.length * 54) + 18;
+    if (budget - cost < 0) {
+      hidden = days.length - shown.length;
+      break;
+    }
+    budget -= cost;
+    shown.push({ day: d.day, rows });
+  }
+  const label = (d: string) => {
+    const dt = new Date(`${d}T12:00:00Z`);
+    const wd = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(dt).replace(".", "");
+    const dm = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(dt);
+    return { wd: wd.charAt(0).toUpperCase() + wd.slice(1), dm };
+  };
+  const chips = (ranges: string[], size: number) => (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 10, flex: 1 }}>
+      {ranges.slice(0, perRow).map((r) => (
+        <div
+          key={r}
+          style={{
+            display: "flex",
+            padding: "6px 16px",
+            borderRadius: 999,
+            background: "rgba(255,255,255,0.14)",
+            border: "2px solid rgba(255,255,255,0.35)",
+            fontSize: size,
+            fontWeight: 700,
+          }}
+        >
+          {r}
+        </div>
+      ))}
+      {ranges.length > perRow && (
+        <div style={{ display: "flex", alignItems: "center", fontSize: size - 4, opacity: 0.8 }}>{`+${ranges.length - perRow}`}</div>
+      )}
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: single ? 12 : 18 }}>
+      {single && (
+        <div style={{ display: "flex", alignItems: "center", gap: 18, marginBottom: 8 }}>
+          {single.photo_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={single.photo_url}
+              alt=""
+              width={84}
+              height={84}
+              style={{ borderRadius: 999, objectFit: "cover", border: "3px solid white" }}
+            />
+          )}
+          <div style={{ display: "flex", fontSize: 46, fontWeight: 700 }}>{`com ${single.name}`}</div>
+        </div>
+      )}
+      {shown.map((d) => {
+        const l = label(d.day);
+        const dayTag = (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              width: 120,
+              padding: "6px 0",
+              borderRadius: 20,
+              background: "white",
+              color: accent,
+              flexShrink: 0,
+            }}
+          >
+            <div style={{ display: "flex", fontSize: 22, fontWeight: 800, textTransform: "uppercase", letterSpacing: 2 }}>
+              {l.wd}
+            </div>
+            <div style={{ display: "flex", fontSize: 28, fontWeight: 800, lineHeight: 1.1 }}>{l.dm}</div>
+          </div>
+        );
+        return single ? (
+          <div key={d.day} style={{ display: "flex", alignItems: "center", gap: 20 }}>
+            {dayTag}
+            {chips(d.rows[0].ranges, 30)}
+          </div>
+        ) : (
+          <div key={d.day} style={{ display: "flex", alignItems: "center", gap: 20 }}>
+            {dayTag}
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, minHeight: 72, justifyContent: "center" }}>
+              {d.rows.map((r) => (
+                <div key={r.pro.id} style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <div style={{ display: "flex", width: 120, fontSize: 28, fontWeight: 700, flexShrink: 0, overflow: "hidden" }}>
+                    {r.pro.name.split(/\s+/)[0]}
+                  </div>
+                  {chips(r.ranges, 26)}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {hidden > 0 && (
+        <div style={{ display: "flex", fontSize: 28, opacity: 0.85 }}>{`+ ${hidden} ${hidden === 1 ? "dia" : "dias"} com vaga no link`}</div>
+      )}
+    </div>
   );
 }
 
