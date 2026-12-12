@@ -30,8 +30,11 @@ export function ArtStudio({
   coverUrl,
   canUpload,
   brandColors,
+  multiDay = false,
 }: {
   query: Record<string, string>;
+  /** arte com vários dias: o desenho é um bloco por dia, então o "Modelo" não aparece */
+  multiDay?: boolean;
   fileName: string;
   caption: string;
   backgrounds: { name: string; url: string }[];
@@ -199,6 +202,7 @@ export function ArtStudio({
         </button>
       </div>
 
+      {!multiDay && (
       <section className="flex flex-col gap-2">
         <p className="text-sm font-semibold">Modelo</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -210,6 +214,7 @@ export function ArtStudio({
           ))}
         </div>
       </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <p className="text-sm font-semibold">Tamanho</p>

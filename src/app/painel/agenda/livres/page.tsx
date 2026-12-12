@@ -10,6 +10,7 @@ import { addDays, isValidDay, shortDay, todayIn } from "@/lib/time";
 import { listArtBackgrounds } from "@/lib/art-backgrounds";
 import { parseHex } from "@/lib/brand";
 import { ArtStudio } from "./art-studio";
+import { DAY_OPTIONS, parseDays } from "./days";
 
 export const metadata = { title: "Horários livres | Agenda Inteligente" };
 
@@ -23,12 +24,28 @@ export default async function LivresPage({
   const salon = membership.salon;
   const tz = salon.timezone;
   const day = isValidDay(q.data) ? q.data : todayIn(tz, 1);
-  const days = q.dias === "7" ? 7 : 1;
+  const days = parseDays(q.dias);
   const last = addDays(day, days - 1);
 
   // Funcionário sem acesso à agenda da equipe só divulga os próprios horários
   const onlyMine = !can(membership, "agenda_equipe");
-  const prof = onlyMine ? (membership.professional_id ?? "00000000-0000-0000-0000-000000000000") : (q.prof ?? null);
+  const { data: allPros } = onlyMine
+    ? { data: [] }
+    : await supabase
+        .from("professionals")
+        .select("id, name")
+        .eq("salon_id", salon.id)
+        .eq("active", true)
+        .order("sort_order")
+        .order("name")
+        .returns<{ id: string; name: string }[]>();
+  const proList = allPros ?? [];
+  const prof = onlyMine
+    ? (membership.professional_id ?? "00000000-0000-0000-0000-000000000000")
+    : proList.some((p) => p.id === q.prof)
+      ? q.prof!
+      : null;
+  const proName = proList.find((p) => p.id === prof)?.name;
   const perPro = (await freeSlots(supabase, salon.id, day, last, prof)).map((x) => ({
     pro: x.pro,
     byDay: new Map([...x.byDay].map(([k, list]) => [k, toRanges(list, x.pro.slot_step_min, x.dur, tz, x.until)])),
@@ -39,12 +56,12 @@ export default async function LivresPage({
   const proto = h.get("x-forwarded-proto") ?? "https";
   const link = `${proto}://${host}/${salon.slug}/agendar`;
 
-  const lines: string[] = [`✨ Horários livres – ${salon.name}`];
+  const lines: string[] = [`✨ Horários livres – ${salon.name}${proName ? ` com ${proName}` : ""}`];
   for (let i = 0; i < days; i++) {
     const d = addDays(day, i);
     const dayLines = perPro
       .filter((x) => x.byDay.get(d)?.length)
-      .map((x) => `${x.pro.name}: ${x.byDay.get(d)!.join(", ")}`);
+      .map((x) => (prof ? x.byDay.get(d)!.join(", ") : `${x.pro.name}: ${x.byDay.get(d)!.join(", ")}`));
     if (!dayLines.length) continue;
     lines.push("", `📅 ${shortDay(d)}`, ...dayLines);
   }
@@ -52,13 +69,20 @@ export default async function LivresPage({
   lines.push("", `Agende pelo link: ${link}`);
   const text = lines.join("\n");
 
-  const backgrounds = days === 1 ? await listArtBackgrounds(supabase, salon.id) : [];
+  const backgrounds = await listArtBackgrounds(supabase, salon.id);
   const brand1 = parseHex(salon.brand_color);
 
   const qs = (p: Record<string, string>) => {
     const s = new URLSearchParams({ data: day, dias: String(days), ...(prof ? { prof } : {}), ...p });
+    if (s.get("prof") === "") s.delete("prof");
     return `/painel/agenda/livres?${s}`;
   };
+  const chip = (active: boolean) =>
+    `shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+      active
+        ? "border-brand-600 bg-brand-600 text-white"
+        : "border-stone-300 bg-white hover:border-stone-400 dark:border-stone-700 dark:bg-stone-900"
+    }`;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
@@ -70,9 +94,44 @@ export default async function LivresPage({
         Baixe a arte ou copie o texto e poste no seu status, Instagram ou mande para os clientes.
       </p>
 
+      {proList.length > 1 && (
+        <section className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold">De quem</p>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <Link href={qs({ prof: "" })} replace scroll={false} className={chip(!prof)}>
+              Todos
+            </Link>
+            {proList.map((p) => (
+              <Link key={p.id} href={qs({ prof: p.id })} replace scroll={false} className={chip(prof === p.id)}>
+                {p.name}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-1.5">
+        <p className="text-sm font-semibold">Quantos dias</p>
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-stone-200/70 p-1 text-sm dark:bg-stone-800">
+          {DAY_OPTIONS.map((n) => (
+            <Link
+              key={n}
+              href={qs({ dias: String(n) })}
+              replace
+              scroll={false}
+              className={`rounded-lg py-1.5 text-center font-medium ${
+                n === days ? "bg-white shadow-sm dark:bg-stone-900" : "text-stone-600 dark:text-stone-300"
+              }`}
+            >
+              {n === 1 ? "1 dia" : `${n} dias`}
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Link
-          href={qs({ data: addDays(day, -1) })}
+          href={qs({ data: addDays(day, -days) })}
           className="rounded-lg border border-stone-300 px-3 py-1 dark:border-stone-700"
         >
           ‹
@@ -81,16 +140,10 @@ export default async function LivresPage({
           {days === 1 ? shortDay(day) : `${shortDay(day)} a ${shortDay(last)}`}
         </span>
         <Link
-          href={qs({ data: addDays(day, 1) })}
+          href={qs({ data: addDays(day, days) })}
           className="rounded-lg border border-stone-300 px-3 py-1 dark:border-stone-700"
         >
           ›
-        </Link>
-        <Link
-          href={qs({ dias: days === 1 ? "7" : "1" })}
-          className="ml-auto rounded-lg border border-stone-300 px-3 py-1 dark:border-stone-700"
-        >
-          {days === 1 ? "Ver 7 dias" : "Ver 1 dia"}
         </Link>
       </div>
 
@@ -102,17 +155,16 @@ export default async function LivresPage({
         )}
       </Card>
 
-      {days === 1 && (
-        <ArtStudio
-          query={{ data: day, ...(prof ? { prof } : {}) }}
-          fileName={`horarios-livres-${day}.png`}
+      <ArtStudio
+          query={{ data: day, dias: String(days), ...(prof ? { prof } : {}) }}
+          multiDay={days > 1}
+          fileName={`horarios-livres-${day}${days > 1 ? `-${days}dias` : ""}.png`}
           caption={text}
           backgrounds={backgrounds}
           coverUrl={salon.cover_url ?? null}
           canUpload={membership.role === "owner"}
           brandColors={brand1 ? [brand1, parseHex(salon.brand_color_2) ?? brand1] : null}
         />
-      )}
 
       {hasAny && (
         <div className="flex flex-wrap gap-2">
