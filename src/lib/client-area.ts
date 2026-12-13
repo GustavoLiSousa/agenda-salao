@@ -61,7 +61,15 @@ export async function claimTokens(supabase: SupabaseClient, tokens: string[]) {
 
 /** Endereço seguro para voltar depois do login (só caminhos do próprio site). */
 export function safeNext(next: string | null | undefined, fallback = "/minha-conta") {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+  return isLocalPath(next) ? next : fallback;
+}
+
+/**
+ * Endereço de dentro do app ("/painel", "/salao/agendar"). Recusa "//site.com",
+ * "/\\site.com" e caracteres invisíveis, que o navegador leva para outro site.
+ */
+export function isLocalPath(next: string | null | undefined): next is string {
+  return !!next && next.startsWith("/") && !/^\/[\/\\]/.test(next) && !/[\\\u0000-\u001f\u007f]/.test(next);
 }
 
 export type MyAppointment = {

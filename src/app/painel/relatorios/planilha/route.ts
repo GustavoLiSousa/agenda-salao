@@ -11,8 +11,11 @@ const STATUS: Record<string, string> = {
 };
 
 const cell = (v: string | number | null | undefined) => {
-  const s = String(v ?? "");
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(v ?? "");
+  // texto digitado por clientes (nome, observação) que começa com = + - @ vira
+  // fórmula no Excel: um apóstrofo na frente faz ele mostrar como texto
+  if (typeof v === "string" && /^[=+@\t\r]|^-(?![\d.,]+$)/.test(s)) s = `'${s}`;
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const reais = (c: number) => (c / 100).toFixed(2).replace(".", ",");
 const br = (d: string) => d.split("-").reverse().join("/");
