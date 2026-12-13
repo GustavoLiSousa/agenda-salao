@@ -132,7 +132,15 @@ export default async function AgendaPage({
   // De quem ver: a escolha vale também para o Início (mesmo cookie)
   const jar = await cookies();
   const wanted = q.prof ?? jar.get("painel_ver")?.value ?? "todos";
-  const prof = onlyMine ? (myPro ?? NONE) : proList.some((p) => p.id === wanted) ? wanted : "";
+  // Salão com um profissional só: "salão todo" é a agenda dele, então já abre nela
+  // (com "Um por linha" ou "Manhã e tarde", que é o jeito de ver uma pessoa)
+  const prof = onlyMine
+    ? (myPro ?? NONE)
+    : proList.some((p) => p.id === wanted)
+      ? wanted
+      : proList.length === 1
+        ? proList[0].id
+        : "";
   const mine = prof ? { professional_id: prof } : {};
   const isMe = onlyMine || (!!myPro && prof === myPro);
   // Como ver o dia (a escolha fica guardada): salão todo em lista ou quadro;
