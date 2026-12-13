@@ -119,7 +119,7 @@ export default async function AdminSalao({
         <Card>
           <h2 className="mb-1 font-display text-lg font-semibold">Plano e implantação</h2>
           <p className="mb-3 text-xs text-stone-500">
-            Em teste o salão usa tudo. Depois do teste vale só o que o plano libera (mais os extras marcados).
+            Vale só o que o plano libera (mais os extras marcados), inclusive durante o teste. Sem plano escolhido, o salão usa tudo.
           </p>
           <form action={savePlanAssignment} className="grid gap-3">
             <input type="hidden" name="salon_id" value={s.id} />

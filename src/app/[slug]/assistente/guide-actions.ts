@@ -5,6 +5,7 @@ import { rememberGuest, serverSecret } from "@/lib/guest";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { salonFeatures } from "@/lib/plan-public";
 import { loadCatalog, priceAndDuration, slotsFor, visitSlotsFor, type Catalog } from "@/lib/assistant";
 import { claimTokens, rememberBookingToken } from "@/lib/client-area";
 import { deliverAll } from "@/lib/automations";
@@ -29,7 +30,14 @@ export type GuideService = {
 };
 export type GuidePro = { id: string; name: string; photo_url: string | null; service_ids: string[] };
 export type GuideDay = { key: string; weekday: string; day: string; month: string; today: boolean };
-export type GuideStart = { error?: string; services: GuideService[]; pros: GuidePro[]; days: GuideDay[] };
+export type GuideStart = {
+  error?: string;
+  services: GuideService[];
+  pros: GuidePro[];
+  days: GuideDay[];
+  /** quantos serviços dá para juntar na mesma visita (1 se o plano não libera combo) */
+  max?: number;
+};
 export type GuideItem = { service_id: string; professional_id: string; starts_at: string };
 export type GuideSlot = {
   time: string;
@@ -51,6 +59,16 @@ async function salonBySlug(slug: string) {
   return { supabase, salon };
 }
 
+/** Vários serviços na mesma visita só se o plano do salão libera. */
+async function maxServicesFor(salonId: string) {
+  return (await salonFeatures(salonId))("multi_servicos") ? MAX_SERVICES : 1;
+}
+
+async function maxServicesBySlug(slug: string) {
+  const { salon } = await salonBySlug(slug);
+  return salon ? maxServicesFor(salon.id) : 1;
+}
+
 function dayChip(key: string, today: string): GuideDay {
   const d = new Date(`${key}T12:00:00Z`);
   const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { ...o, timeZone: "UTC" }).format(d).replace(".", "");
@@ -69,7 +87,9 @@ export async function guideStart(slug: string): Promise<GuideStart> {
   const c = await loadCatalog(supabase, salon.id);
   const offered = new Set(c.links.map((l) => l.service_id));
   const today = todayIn(salon.timezone);
+  const max = await maxServicesFor(salon.id);
   return {
+    max,
     services: c.services
       .filter((s) => offered.has(s.id))
       .map((s) => ({
@@ -158,7 +178,7 @@ export async function guideSlots(slug: string, serviceIds: string[], proId: stri
   const tz = salon.timezone;
   const today = todayIn(tz);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today) day = today;
-  const ids = [...new Set(serviceIds)].slice(0, MAX_SERVICES);
+  const ids = [...new Set(serviceIds)].slice(0, await maxServicesFor(salon.id));
 
   const c = await loadCatalog(supabase, salon.id);
   if (!ids.length || ids.some((s) => !c.services.some((x) => x.id === s))) {
@@ -203,6 +223,8 @@ export async function guideBook(
     starts_at: String(i.starts_at),
   }));
   if (!list.length) return { error: "Escolha um horário." };
+  if (list.length > 1 && (await maxServicesBySlug(slug)) < list.length)
+    return { error: "Este salão agenda um serviço por vez. Escolha só um serviço." };
 
   let tokens: string[] = [];
   if (list.length === 1) {
@@ -251,6 +273,8 @@ async function guideBookGuest(
     starts_at: String(i.starts_at),
   }));
   if (!list.length) return { error: "Escolha um horário." };
+  if (list.length > 1 && (await maxServicesBySlug(slug)) < list.length)
+    return { error: "Este salão agenda um serviço por vez. Escolha só um serviço." };
 
   let tokens: string[] = [];
   const { data, error } =

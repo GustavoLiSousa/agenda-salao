@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { Button, Card, Field, Notice, PageHeader, Select } from "@/components/ui";
 import { loadRules } from "@/lib/commissions";
 import { centsToInput } from "@/lib/parse";
@@ -10,6 +11,8 @@ export const metadata = { title: "Regras da casa | Agenda Inteligente" };
 export default async function RegrasDaCasaPage({ searchParams }: { searchParams: Promise<{ ok?: string; erro?: string }> }) {
   const q = await searchParams;
   const { supabase, membership } = await requireOwner();
+  const locked = await lockedFeature(membership.salon.id, "comissoes", "Comissões");
+  if (locked) return locked;
   const salonId = membership.salon.id;
   const [rules, { data: services }] = await Promise.all([
     loadRules(supabase, salonId),

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstallApp } from "@/components/install-app";
+import { salonFeatures } from "@/lib/plan-public";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { Avatar, Card } from "@/components/ui";
@@ -20,8 +21,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const base: Metadata = { title: "Meu salão", robots: { index: false } };
   if (!isSupabaseConfigured() || !/^[a-z0-9-]{3,60}$/.test(slug)) return base;
   const supabase = await createClient();
-  const { data } = await supabase.from("salons").select("name").eq("slug", slug).maybeSingle<{ name: string }>();
+  const { data } = await supabase.from("salons").select("id, name").eq("slug", slug).maybeSingle<{ id: string; name: string }>();
   if (!data) return base;
+  if (!(await salonFeatures(data.id))("app_instalavel")) return { ...base, title: data.name };
   // o atalho criado daqui é o do salão preferido (nome, ícone e login do salão)
   return {
     ...base,
@@ -124,9 +126,13 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
   const myPackages = ((pkgMine ?? []) as unknown as MyPackage[]).filter((p) => p.salon_slug === slug);
   const requests = ((reqData ?? []) as unknown as MyPackageRequest[]).filter((r) => r.salon_slug === slug);
   const pendingIds = new Set(requests.filter((r) => r.status === "pending").map((r) => r.package_id));
-  const packages = (pkgData ?? []).filter((p) => p.items.length > 0 && p.items.every((i) => i.service?.active));
-  const reviews = (reviewData ?? []) as unknown as Review[];
-  const scores = (scoreData ?? []) as unknown as Score[];
+  const has = await salonFeatures(salon.id);
+  const showReviews = has("avaliacoes");
+  const packages = has("pacotes")
+    ? (pkgData ?? []).filter((p) => p.items.length > 0 && p.items.every((i) => i.service?.active))
+    : [];
+  const reviews = showReviews ? ((reviewData ?? []) as unknown as Review[]) : [];
+  const scores = (showReviews ? (scoreData ?? []) : []) as unknown as Score[];
   const salonScore = scores.find((s) => s.professional_id === null && s.total > 0);
   const proScore = new Map(scores.filter((s) => s.professional_id).map((s) => [s.professional_id!, s]));
   const me = meRows?.[0];
@@ -162,7 +168,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
         <FavoriteButton salonId={salon.id} saved={!!fav} back={here} />
       </div>
 
-      <InstallApp salonName={salon.name} salonSlug={salon.slug} />
+      {has("app_instalavel") && <InstallApp salonName={salon.name} salonSlug={salon.slug} />}
 
       <div className="flex flex-col gap-2">
         <Link
@@ -205,7 +211,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
       {/* Atalhos para o que tem no salão */}
       <nav className="grid grid-cols-4 gap-2 text-center text-xs font-medium">
         {[
-          { href: "#avaliar", icon: "★", label: "Avaliar" },
+          { href: "#avaliar", icon: "★", label: "Avaliar", hide: !showReviews },
           { href: "#pacotes", icon: "📦", label: "Pacotes", hide: packages.length === 0 },
           { href: "#equipe", icon: "✂︎", label: "Equipe", hide: (pros ?? []).length === 0 },
           { href: "#servicos", icon: "☰", label: "Serviços", hide: (services ?? []).length === 0 },
@@ -377,6 +383,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
       )}
 
       {/* Avaliações */}
+      {showReviews && (
       <section id="avaliar" className="flex scroll-mt-4 flex-col gap-3">
         <h2 className={h2}>Avaliações</h2>
         {toReview ? (
@@ -397,6 +404,7 @@ export default async function ClientSalonPage({ params }: { params: Promise<{ sl
           <p className="text-sm text-stone-500">Depois de ser atendido aqui, você pode avaliar o salão e o profissional.</p>
         )}
       </section>
+      )}
       {reviews.length > 0 && (
         <section className="-mt-3 flex flex-col gap-3">
           {reviews.map((r) => (

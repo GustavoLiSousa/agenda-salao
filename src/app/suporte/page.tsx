@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Badge, Card, LinkButton, Notice, PageHeader } from "@/components/ui";
 import { TONE_CLASS, fmtWhen, statusOf, supportError, unreadForUser, type Ticket } from "@/lib/support";
-import { requireSupportUser } from "./session";
+import { whatsappLink } from "@/lib/format";
+import { requireSupportUser, supportAccess } from "./session";
 
 export default async function SuportePage() {
-  const { supabase, user } = await requireSupportUser();
+  const { supabase, user, membership } = await requireSupportUser();
+  const access = await supportAccess(membership?.salon.id);
+  const priorityPhone = (process.env.NEXT_PUBLIC_SALES_WHATSAPP ?? "").trim();
   const { data, error } = await supabase
     .from("support_tickets")
     .select("*")
@@ -28,10 +31,31 @@ export default async function SuportePage() {
             🛠️
           </p>
           <h2 className="font-display text-lg font-semibold">Algo não funcionou?</h2>
-          <p className="text-sm text-stone-500">Abra um chamado. O suporte responde aqui e você confirma quando estiver resolvido.</p>
-          <LinkButton href="/suporte/novo?tipo=problema" className="mt-1">
-            Relatar um problema
-          </LinkButton>
+          {access.tickets ? (
+            <>
+              <p className="text-sm text-stone-500">Abra um chamado. O suporte responde aqui e você confirma quando estiver resolvido.</p>
+              <LinkButton href="/suporte/novo?tipo=problema" className="mt-1">
+                Relatar um problema
+              </LinkButton>
+            </>
+          ) : (
+            <p className="text-sm text-stone-500">
+              🔒 Suporte por chamado não está no plano do seu salão.{" "}
+              <Link href="/planos" className="font-semibold underline">
+                Ver os planos
+              </Link>
+            </p>
+          )}
+          {access.priority && priorityPhone && (
+            <a
+              href={whatsappLink(priorityPhone, `Olá! Sou do salão ${membership?.salon.name ?? ""} e preciso de suporte.`)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 rounded-xl bg-green-600 px-4 py-2 text-center text-sm font-semibold text-white"
+            >
+              ⭐ Suporte prioritário no WhatsApp
+            </a>
+          )}
         </Card>
         <Card className="flex flex-col gap-2">
           <p className="text-2xl" aria-hidden>

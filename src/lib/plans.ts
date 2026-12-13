@@ -71,11 +71,24 @@ export const FEATURE_KEYS = FEATURES.map((f) => f.key);
 export const featureLabel = (k: string) => FEATURES.find((f) => f.key === k)?.label ?? k;
 export const FEATURE_GROUPS = [...new Set(FEATURES.map((f) => f.group))];
 
-/** O salão pode usar o recurso? Sem plano (ou em teste) libera tudo. */
+/**
+ * O salão pode usar o recurso? Só o salão sem plano escolhido usa tudo.
+ * Com plano escolhido vale o plano (mais os extras), mesmo durante o teste.
+ */
 export function hasFeature(plan: SalonPlan | null, key: string) {
-  if (!plan || plan.all_access) return true;
+  if (!plan || !plan.plan_key) return true;
   return plan.features.includes(key);
 }
+
+/** Endereço do painel -> recurso do plano que a tela usa. */
+export const NAV_FEATURE: Record<string, string> = {
+  "/painel/relatorios": "relatorios",
+  "/painel/pacotes": "pacotes",
+  "/painel/comissoes": "comissoes",
+  "/painel/estoque": "estoque",
+  "/painel/avaliacoes": "avaliacoes",
+  "/painel/auditoria": "auditoria",
+};
 
 /** Menor plano (dos ativos) que libera o recurso, para mostrar no cadeado. */
 export function cheapestPlanWith(plans: Pick<Plan, "name" | "features" | "sort_order">[], key: string) {

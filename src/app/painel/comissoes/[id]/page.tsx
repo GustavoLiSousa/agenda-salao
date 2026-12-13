@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { redirect } from "next/navigation";
 import { PeriodPicker, periodQuery, rangeLabel } from "@/components/period-picker";
 import { Notice, PageHeader } from "@/components/ui";
@@ -32,6 +33,8 @@ export default async function ExtratoPage({
   const self = membership.professional_id === id;
   if (!self && !can(membership, "faturamento")) redirect("/painel");
   if (self && !can(membership, "faturamento")) redirect(`/painel/relatorios/ganhos?${new URLSearchParams(q as Record<string, string>)}`);
+  const locked = await lockedFeature(membership.salon.id, "comissoes", "Comissões");
+  if (locked) return locked;
 
   const salon = membership.salon;
   const period = resolvePeriod(q, salon.timezone);
