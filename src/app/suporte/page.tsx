@@ -26,6 +26,8 @@ export default async function SuportePage() {
         subtitle="Relate um problema para o suporte da Agenda Inteligente ou mande uma ideia para melhorar o sistema. A resposta aparece aqui."
       />
       <div className="grid gap-3 sm:grid-cols-2">
+        {/* fora do plano: o dono vê o cadeado; a equipe nem vê o cartão */}
+        {(access.tickets || access.priority || membership?.role === "owner") && (
         <Card className="flex flex-col gap-2">
           <p className="text-2xl" aria-hidden>
             🛠️
@@ -57,6 +59,7 @@ export default async function SuportePage() {
             </a>
           )}
         </Card>
+        )}
         <Card className="flex flex-col gap-2">
           <p className="text-2xl" aria-hidden>
             💡

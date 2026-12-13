@@ -67,7 +67,12 @@ function Bar({ value, max, tone = "bg-fuchsia-500" }: { value: number; max: numb
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<ReportQuery> }) {
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
-  const locked = await lockedFeature(membership.salon.id, "relatorios", "Relatórios");
+  const locked = await lockedFeature(
+    membership.salon.id,
+    "relatorios",
+    "Relatórios",
+    membership.professional_id ? "/painel/relatorios/ganhos" : "/painel",
+  );
   // plano sem relatórios: quem atende ainda vê os próprios ganhos
   if (locked) {
     if (membership.professional_id) redirect("/painel/relatorios/ganhos");

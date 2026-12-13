@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Card, PageHeader } from "@/components/ui";
 import { FEATURES, cheapestPlanWith, hasFeature, type Plan } from "@/lib/plans";
-import { getSalonPlan } from "@/lib/session";
+import { getSalonPlan, requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
 /** Tela de "recurso de outro plano", no lugar da página bloqueada. */
@@ -43,8 +44,21 @@ async function PlanLock({ feature, title }: { feature: string; title: string }) 
   );
 }
 
-/** Devolve a tela de bloqueio se o plano do salão não tiver o recurso; senão, null. */
-export async function lockedFeature(salonId: string, feature: string, title: string) {
+/**
+ * Devolve a tela de bloqueio se o plano do salão não tiver o recurso; senão, null.
+ * Só o dono vê o cadeado (é ele quem muda de plano). A equipe nem sabe que a
+ * tela existe: volta para o início (ou para `staffHref`).
+ */
+export async function lockedFeature(salonId: string, feature: string, title: string, staffHref = "/painel") {
   const plan = await getSalonPlan(salonId);
-  return hasFeature(plan, feature) ? null : <PlanLock feature={feature} title={title} />;
+  if (hasFeature(plan, feature)) return null;
+  const { membership } = await requireUser();
+  if (membership?.role !== "owner") redirect(staffHref);
+  return <PlanLock feature={feature} title={title} />;
+}
+
+/** Quem está logado é o dono do salão atual? (para mostrar cadeados só a ele) */
+export async function isOwner() {
+  const { membership } = await requireUser();
+  return membership?.role === "owner";
 }

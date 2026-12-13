@@ -82,6 +82,7 @@ export function hasFeature(plan: SalonPlan | null, key: string) {
 
 /** Endereço do painel -> recurso do plano que a tela usa. */
 export const NAV_FEATURE: Record<string, string> = {
+  "/painel/clientes": "clientes",
   "/painel/relatorios": "relatorios",
   "/painel/pacotes": "pacotes",
   "/painel/comissoes": "comissoes",
