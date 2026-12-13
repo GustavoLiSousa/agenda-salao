@@ -8,7 +8,8 @@ import { LiveAlerts, PushPrompt } from "@/components/avisos";
 import { licenseAlert } from "@/lib/license";
 import { vapidPublicKey } from "@/lib/push";
 import { can } from "@/lib/permissions";
-import { isPlatformAdmin, requireUser } from "@/lib/session";
+import { NAV_FEATURE, hasFeature } from "@/lib/plans";
+import { getSalonPlan, isPlatformAdmin, requireUser } from "@/lib/session";
 import { supportCounts } from "@/lib/support";
 import { switchSalon } from "./trocar-salao";
 
@@ -18,7 +19,8 @@ export default async function PainelLayout({ children }: { children: React.React
   const { supabase, user, membership, memberships } = await requireUser();
   const owner = membership?.role === "owner";
   const stock = !!membership && can(membership, "estoque");
-  const [admin, { data: license }, { count: unread }, support, { count: lowStock }] = await Promise.all([
+  const [plan, admin, { data: license }, { count: unread }, support, { count: lowStock }] = await Promise.all([
+    membership ? getSalonPlan(membership.salon.id) : Promise.resolve(null),
     isPlatformAdmin(),
     owner
       ? supabase
@@ -42,12 +44,21 @@ export default async function PainelLayout({ children }: { children: React.React
   ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
+  // telas que o plano do salão não libera (quem atende ainda vê os próprios ganhos em Relatórios)
+  const locked = Object.entries(NAV_FEATURE)
+    .filter(([href, key]) =>
+      href === "/painel/relatorios" && !owner && membership?.professional_id
+        ? !hasFeature(plan, key) && !hasFeature(plan, "comissoes")
+        : !hasFeature(plan, key),
+    )
+    .map(([href]) => href);
   const access = {
     owner: !!membership && owner,
     perms: membership?.permissions ?? [],
     admin,
     pro: !!membership?.professional_id,
-    badges: { "/painel/estoque": lowStock ?? 0 },
+    badges: { "/painel/estoque": locked.includes("/painel/estoque") ? 0 : (lowStock ?? 0) },
+    locked,
   };
   const alert = owner ? licenseAlert(license) : null;
   return (

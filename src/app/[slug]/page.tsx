@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
 import type { Professional, Salon, Service } from "@/lib/types";
 import { InstallApp } from "@/components/install-app";
+import { salonFeatures } from "@/lib/plan-public";
 import { AppLoginGate } from "@/components/app-login-gate";
 import { SectionNav } from "@/components/section-nav";
 import { Stars, formatRating } from "@/components/stars";
@@ -77,6 +78,8 @@ export default async function SalonPage({
   ]);
   const professionals = professionalsData as unknown as Professional[] | null;
 
+  const has = await salonFeatures(salon.id);
+  const showReviews = has("avaliacoes");
   const { data: pkgData } = await supabase
     .from("packages")
     .select("*, items:package_items(service_id, quantity, service:services(name, price_cents, active))")
@@ -86,7 +89,9 @@ export default async function SalonPage({
     .order("created_at")
     .returns<SalonPackage[]>();
   // só mostra pacotes cujos serviços continuam ativos
-  const packages = (pkgData ?? []).filter((p) => p.items.length > 0 && p.items.every((i) => i.service?.active));
+  const packages = has("pacotes")
+    ? (pkgData ?? []).filter((p) => p.items.length > 0 && p.items.every((i) => i.service?.active))
+    : [];
 
   const proIds = (professionals ?? []).map((p) => p.id);
   const { data: workRows } = proIds.length
@@ -112,8 +117,8 @@ export default async function SalonPage({
       .rpc("salon_rating_summary", { p_salon: salon.id })
       .returns<{ professional_id: string | null; average: number; total: number }>(),
   ]);
-  const reviews = (reviewsData ?? []) as unknown as ReviewRow[];
-  const summary = (summaryData ?? []) as unknown as {
+  const reviews = showReviews ? ((reviewsData ?? []) as unknown as ReviewRow[]) : [];
+  const summary = (showReviews ? (summaryData ?? []) : []) as unknown as {
     professional_id: string | null;
     average: number;
     total: number;
@@ -140,7 +145,7 @@ export default async function SalonPage({
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
     .slice(0, 3);
   const toReview = myAppts.find((a) => a.status === "completed" && !a.reviewed);
-  const reviewHref = toReview ? `/${slug}/agendamento/${toReview.manage_token}#avaliar` : null;
+  const reviewHref = toReview && showReviews ? `/${slug}/agendamento/${toReview.manage_token}#avaliar` : null;
 
   const hours = openingHours(workRows ?? []);
   const hasHours = hours.some((d) => d.length > 0);
@@ -156,7 +161,7 @@ export default async function SalonPage({
     { id: "servicos", label: packages.length > 0 ? "Avulsos" : "Serviços" },
     ...(packages.length > 0 ? [{ id: "pacotes", label: "Pacotes" }] : []),
     ...((professionals ?? []).length > 0 ? [{ id: "equipe", label: "Equipe" }] : []),
-    { id: "avaliacoes", label: "Avaliações" },
+    ...(showReviews ? [{ id: "avaliacoes", label: "Avaliações" }] : []),
     ...(salon.address || hasHours || salon.whatsapp || hasExtras ? [{ id: "local", label: "Local e horário" }] : []),
   ];
 
@@ -303,11 +308,13 @@ export default async function SalonPage({
               />
             )}
             {(hasHours || !!salon.address) && <ShortcutTile href="#local" icon="clock" label="Horários" />}
-            <ShortcutTile
-              href={reviewHref ?? "#avaliacoes"}
-              icon="star"
-              label={reviewHref ? "Avaliar" : "Avaliações"}
-            />
+            {showReviews && (
+              <ShortcutTile
+                href={reviewHref ?? "#avaliacoes"}
+                icon="star"
+                label={reviewHref ? "Avaliar" : "Avaliações"}
+              />
+            )}
           </div>
         </div>
       </header>
@@ -316,7 +323,7 @@ export default async function SalonPage({
       <SectionNav items={sections} />
 
       <div className="mx-auto flex max-w-2xl flex-col gap-10 px-5 pt-8">
-        <InstallApp salonName={salon.name} salonSlug={salon.slug} />
+        {has("app_instalavel") && <InstallApp salonName={salon.name} salonSlug={salon.slug} />}
 
         {user && (myUpcoming.length > 0 || reviewHref) && (
           <section className="flex flex-col gap-3">
@@ -518,6 +525,7 @@ export default async function SalonPage({
         )}
 
         {/* Avaliações */}
+        {showReviews && (
         <section id="avaliacoes" className="scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
           <h2 className="mb-4 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300">
             Avaliações
@@ -584,6 +592,7 @@ export default async function SalonPage({
             ))}
           </ul>
         </section>
+        )}
 
         {/* Local e horário */}
         {sections.some((x) => x.id === "local") && (

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { deliverAdminAlerts } from "@/lib/admin-alert";
 import { supportError } from "@/lib/support";
-import { requireSupportUser } from "./session";
+import { requireSupportUser, supportAccess } from "./session";
 
 export type SupportState = { error?: string; ok?: number };
 
@@ -19,6 +19,8 @@ const ticketId = (fd: FormData) => {
 export async function openTicket(_: SupportState, fd: FormData): Promise<SupportState> {
   const { supabase, membership } = await requireSupportUser();
   const kind = fd.get("kind") === "ideia" ? "ideia" : "problema";
+  if (kind === "problema" && !(await supportAccess(membership?.salon.id)).tickets)
+    return { error: "Suporte por chamado não está no plano do seu salão. Fale com quem vendeu o sistema para liberar." };
   const title = text(fd, "title");
   const body = text(fd, "body");
   if (title.length < 3) return { error: "Escreva um título com pelo menos 3 letras." };

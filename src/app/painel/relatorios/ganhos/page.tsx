@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -31,6 +32,8 @@ export default async function MeusGanhosPage({ searchParams }: { searchParams: P
   const { supabase, membership } = await requireSalon();
   const me = membership.professional_id;
   if (!me) redirect("/painel");
+  const locked = await lockedFeature(membership.salon.id, "comissoes", "Meus ganhos");
+  if (locked) return locked;
   const salon = membership.salon;
   const tz = salon.timezone;
   const period = resolvePeriod(q, tz);

@@ -33,6 +33,8 @@ type Props = {
   /** WhatsApp da conta logada: é sempre ele que vai no agendamento. */
   accountPhone?: string;
   initialCombo?: boolean;
+  /** O plano do salão libera vários serviços no mesmo dia. */
+  comboEnabled?: boolean;
   /** dia vindo do link "abriu vaga" (AAAA-MM-DD) */
   initialDay?: string | null;
   waitlistEnabled?: boolean;
@@ -61,7 +63,7 @@ function chip(selected: boolean) {
 export function BookingFlow(props: Props) {
   const [combo, setCombo] = useState(!!props.initialCombo && !props.rescheduleToken);
   const bookable = props.services.filter((s) => props.links.some((l) => l.service_id === s.id));
-  if (props.rescheduleToken || bookable.length < 2) return <SingleFlow {...props} />;
+  if (props.rescheduleToken || bookable.length < 2 || props.comboEnabled === false) return <SingleFlow {...props} />;
   const tab = (on: boolean) =>
     `flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
       on ? "bg-white shadow-sm dark:bg-stone-800" : "text-stone-500 hover:text-stone-800 dark:hover:text-stone-200"

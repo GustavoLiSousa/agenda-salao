@@ -13,6 +13,7 @@ import { cancelAction, confirmAction } from "./actions";
 import { ReviewForm } from "./review-form";
 import { Stars } from "@/components/stars";
 import { PrepNotes } from "@/components/prep-notes";
+import { salonFeatures } from "@/lib/plan-public";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Seu agendamento", robots: { index: false } };
@@ -65,11 +66,13 @@ export default async function AgendamentoPage({
       .from("salons")
       .select("*")
       .eq("slug", slug)
-      .maybeSingle<{ google_review_url?: string | null } & SalonExtras>(),
+      .maybeSingle<{ id: string; google_review_url?: string | null } & SalonExtras>(),
   ]);
+  const has = salonExtra ? await salonFeatures(salonExtra.id) : () => true;
   const googleUrl = salonExtra?.google_review_url ?? null;
   const payLine = salonExtra ? paymentLine(salonExtra) : null;
-  const canReview = a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
+  // avaliar é o recurso Avaliações (ou a Pesquisa de satisfação, que chega neste link)
+  const canReview = (has("avaliacoes") || has("nps")) && a.status === "completed" && !review && new Date(a.starts_at).getTime() > Date.now() - 60 * 86_400_000;
   // outros serviços da mesma visita (combo) e orientações de preparo
   const { data: visitData } = await supabase.rpc("visit_by_token", { p_token: token });
   const visit = (visitData ?? []) as {
@@ -182,7 +185,7 @@ export default async function AgendamentoPage({
         </Card>
       )}
 
-      {active && (
+      {active && has("preparo_previo") && (
         <PrepNotes
           items={visit
             .filter((v) => v.status === "confirmed")
@@ -190,7 +193,7 @@ export default async function AgendamentoPage({
         />
       )}
 
-      {active && !confirmedAt && (q.lembrete || new Date(a.starts_at).getTime() - Date.now() < 48 * 3_600_000) && (
+      {active && !confirmedAt && has("confirmacao_ativa") && (q.lembrete || new Date(a.starts_at).getTime() - Date.now() < 48 * 3_600_000) && (
         <Card className="flex flex-col gap-3 border-brand-300 dark:border-brand-800">
           <div>
             <h2 className="font-display text-xl font-semibold">Você vem?</h2>
@@ -223,6 +226,8 @@ export default async function AgendamentoPage({
 
       {active && (
         <div className="flex flex-col gap-2">
+          {has("lembretes") && (
+          <>
           <a
             href={googleCalendarUrl(calendarEventFor(a))}
             target="_blank"
@@ -237,6 +242,8 @@ export default async function AgendamentoPage({
           >
             Salvar na agenda do celular (com lembrete)
           </a>
+          </>
+          )}
           {a.salon_whatsapp && (
             <a
               href={msgSalon}

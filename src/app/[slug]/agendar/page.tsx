@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { salonFeatures } from "@/lib/plan-public";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -47,6 +48,9 @@ export default async function AgendarPage({
     redirect(`/entrar?aba=cliente&next=${encodeURIComponent(here)}`);
   }
 
+  const has = await salonFeatures(salon.id);
+  const waitFeature = has("lista_espera");
+  const comboFeature = has("multi_servicos");
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
       .from("services")
@@ -134,7 +138,11 @@ export default async function AgendarPage({
       </div>
       <BookingFlow
         salon={{ id: salon.id, slug: salon.slug, name: salon.name, timezone: salon.timezone }}
-        services={services ?? []}
+        services={
+          has("preparo_previo")
+            ? (services ?? [])
+            : (services ?? []).map((sv) => ({ ...sv, prep_notes: null, prep_confirm: false }))
+        }
         professionals={professionals ?? []}
         links={links ?? []}
         initialService={reschedule?.service_id ?? servico ?? null}
@@ -143,9 +151,10 @@ export default async function AgendarPage({
         initialName={me?.name ?? ""}
         initialPhone={me?.phone ?? ""}
         accountPhone={lockedPhone || undefined}
-        initialCombo={combo === "1"}
+        initialCombo={comboFeature && combo === "1"}
+        comboEnabled={comboFeature}
         initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
-        waitlistEnabled={salon.auto_waitlist === true}
+        waitlistEnabled={salon.auto_waitlist === true && waitFeature}
       />
     </main>
   );

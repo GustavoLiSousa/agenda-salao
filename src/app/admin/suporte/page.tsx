@@ -15,15 +15,37 @@ export default async function AdminSuporte({ searchParams }: { searchParams: Pro
   const { supabase } = await requireAdmin();
   let query = supabase.from("support_tickets").select("*").eq("kind", kind).order("last_message_at", { ascending: false }).limit(200);
   if (!todos) query = query.not("status", "in", `(${CLOSED.join(",")})`);
-  const [{ data, error }, { data: counts }, { count: openErrors }] = await Promise.all([
+  const [{ data, error }, { data: counts }, { count: openErrors }, { data: licenses }, { data: plans }] = await Promise.all([
     query.returns<Ticket[]>(),
     supabase.from("support_tickets").select("kind, status, last_author").returns<Pick<Ticket, "kind" | "status" | "last_author">[]>(),
     supabase.from("app_errors").select("id", { count: "exact", head: true }).is("resolved_at", null),
+    supabase
+      .from("salon_licenses")
+      .select("salon_id, plan_key, extra_features")
+      .returns<{ salon_id: string; plan_key: string | null; extra_features: string[] | null }[]>(),
+    supabase.from("plans").select("key, features").returns<{ key: string; features: string[] }[]>(),
   ]);
+  // salões com "Suporte prioritário" no plano (ou como extra): vão para o topo
+  const priority = new Set(
+    (licenses ?? [])
+      .filter(
+        (l) =>
+          !!l.plan_key &&
+          [...((plans ?? []).find((p) => p.key === l.plan_key)?.features ?? []), ...(l.extra_features ?? [])].includes(
+            "suporte_prioritario",
+          ),
+      )
+      .map((l) => l.salon_id),
+  );
+  const isPriority = (t: Ticket) => !!t.salon_id && priority.has(t.salon_id);
   const pending = (k: string) =>
     (counts ?? []).filter((t) => t.kind === k && t.last_author === "usuario" && !CLOSED.includes(t.status)).length;
   // quem está esperando o suporte aparece primeiro
-  const list = [...(data ?? [])].sort((a, b) => Number(waitingAdmin(b)) - Number(waitingAdmin(a)));
+  const list = [...(data ?? [])].sort(
+    (a, b) =>
+      Number(waitingAdmin(b) && isPriority(b)) - Number(waitingAdmin(a) && isPriority(a)) ||
+      Number(waitingAdmin(b)) - Number(waitingAdmin(a)),
+  );
   const href = (k: string, all: boolean) => `/admin/suporte?tipo=${k}${all ? "&ver=todos" : ""}`;
 
   return (
@@ -79,6 +101,11 @@ export default async function AdminSuporte({ searchParams }: { searchParams: Pro
                       <p className="flex items-center gap-2 font-medium">
                         {waiting && <span className="h-2 w-2 shrink-0 rounded-full bg-fuchsia-600" aria-label="Esperando resposta" />}
                         <span className="truncate">{t.title}</span>
+                        {isPriority(t) && (
+                          <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            ⭐ Prioritário
+                          </span>
+                        )}
                       </p>
                       <p className="break-words text-xs text-stone-500">
                         #{t.id} · {t.author_name ?? t.author_email ?? "Sem nome"}

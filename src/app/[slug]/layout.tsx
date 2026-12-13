@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { brandStyle, getSalonBrand } from "@/lib/brand";
+import { salonFeatures } from "@/lib/plan-public";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
 // Cada salão vira um "app" próprio na tela do celular: nome, ícone e
@@ -8,11 +9,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   if (!isSupabaseConfigured() || !/^[a-z0-9-]{3,60}$/.test(slug)) return {};
   const supabase = await createClient();
-  const { data } = await supabase.from("salons").select("name").eq("slug", slug).maybeSingle<{ name: string }>();
+  const { data } = await supabase.from("salons").select("id, name").eq("slug", slug).maybeSingle<{ id: string; name: string }>();
   if (!data) return {};
+  // "App do salão no celular" é recurso do plano: sem ele, nada de atalho próprio
+  const app = (await salonFeatures(data.id))("app_instalavel");
   return {
-    manifest: `/${slug}/app.webmanifest`,
-    appleWebApp: { capable: true, title: data.name, statusBarStyle: "black-translucent" },
+    ...(app
+      ? {
+          manifest: `/${slug}/app.webmanifest`,
+          appleWebApp: { capable: true, title: data.name, statusBarStyle: "black-translucent" as const },
+        }
+      : {}),
     icons: {
       icon: [{ url: `/${slug}/pwa-icon?size=192`, sizes: "192x192", type: "image/png" }],
       apple: [{ url: `/${slug}/pwa-icon?size=180`, sizes: "180x180", type: "image/png" }],

@@ -1,3 +1,4 @@
+import { lockedFeature } from "@/components/plan-lock";
 import { headers } from "next/headers";
 import { Button, Field, Notice, PageHeader } from "@/components/ui";
 import { isBirthdayMonth, leadStatus, type ClientStats } from "@/lib/clients";
@@ -17,6 +18,8 @@ export default async function ClientesPage({
 }) {
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
+  const locked = await lockedFeature(membership.salon.id, "clientes", "Clientes");
+  if (locked) return locked;
   const salon = membership.salon;
 
   const { data } = await supabase.from("client_stats").select("*").eq("salon_id", salon.id).returns<ClientStats[]>();
