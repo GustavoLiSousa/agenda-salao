@@ -1,12 +1,20 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
 
 /**
- * O plano do salão libera o recurso? Serve para as páginas do cliente (com
- * ou sem conta). Se o banco ainda não tem a função, libera, como antes.
+ * Recursos que o plano do salão libera (plano + extras marcados pelo ADM),
+ * para as páginas do cliente, com ou sem conta. Devolve uma função
+ * "tem o recurso?". Sem plano escolhido, ou banco sem a função, libera tudo.
  */
-export async function salonHasFeature(supabase: SupabaseClient, salonId: string, key: string) {
-  const { data, error } = await supabase.rpc("salon_has_feature", { p_salon: salonId, p_feature: key });
-  if (error) return true;
-  return data !== false;
+export const salonFeatures = cache(async (salonId: string) => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("salon_features", { p_salon: salonId });
+  const list = error || data == null ? null : (data as string[]);
+  return (key: string) => list === null || list.includes(key);
+});
+
+/** Atalho: o salão tem este recurso? */
+export async function salonHasFeature(_supabase: unknown, salonId: string, key: string) {
+  return (await salonFeatures(salonId))(key);
 }

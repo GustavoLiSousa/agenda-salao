@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { salonHasFeature } from "@/lib/plan-public";
+import { salonFeatures } from "@/lib/plan-public";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -48,10 +48,9 @@ export default async function AgendarPage({
     redirect(`/entrar?aba=cliente&next=${encodeURIComponent(here)}`);
   }
 
-  const [waitFeature, comboFeature] = await Promise.all([
-    salonHasFeature(supabase, salon.id, "lista_espera"),
-    salonHasFeature(supabase, salon.id, "multi_servicos"),
-  ]);
+  const has = await salonFeatures(salon.id);
+  const waitFeature = has("lista_espera");
+  const comboFeature = has("multi_servicos");
   const [{ data: services }, { data: professionalsData }] = await Promise.all([
     supabase
       .from("services")
@@ -139,7 +138,11 @@ export default async function AgendarPage({
       </div>
       <BookingFlow
         salon={{ id: salon.id, slug: salon.slug, name: salon.name, timezone: salon.timezone }}
-        services={services ?? []}
+        services={
+          has("preparo_previo")
+            ? (services ?? [])
+            : (services ?? []).map((sv) => ({ ...sv, prep_notes: null, prep_confirm: false }))
+        }
         professionals={professionals ?? []}
         links={links ?? []}
         initialService={reschedule?.service_id ?? servico ?? null}

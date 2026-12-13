@@ -269,6 +269,7 @@ export default async function ConfiguracoesPage({
           </p>
         </Section>
 
+        {hasFeature(plan, "fidelidade") ? (
         <Section title="Cartão fidelidade" desc="Deixe vazio para desligar.">
           <Field
             label="A cada quantas visitas"
@@ -286,6 +287,16 @@ export default async function ConfiguracoesPage({
             placeholder="Ex.: 1 manicure grátis"
           />
         </Section>
+        ) : (
+          <>
+            {/* fora do plano: mantém o que já estava gravado */}
+            <input type="hidden" name="loyalty_visits" value={s.loyalty_visits ?? ""} />
+            <input type="hidden" name="loyalty_reward" value={s.loyalty_reward ?? ""} />
+            <Section title="Cartão fidelidade 🔒" desc="Não está no seu plano. Fale com o suporte para liberar.">
+              <span />
+            </Section>
+          </>
+        )}
 
         <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
           <Button className="shadow-lg">Salvar ajustes</Button>

@@ -290,7 +290,9 @@ export function GuidedBooking({
           )}
           {data && data.services.length > 0 && step === "services" && (
             <div className="flex flex-col gap-2">
-              <Label hint={data.services.length > 2}>Selecione os serviços</Label>
+              <Label hint={data.services.length > 2}>
+                {(data.max ?? MAX_SERVICES) <= 1 ? "Selecione o serviço" : "Selecione os serviços"}
+              </Label>
               <div className={rail}>
                 {data.services.map((s) => {
                   const on = chosen.some((x) => x.id === s.id);
@@ -300,7 +302,13 @@ export function GuidedBooking({
                       type="button"
                       onClick={() =>
                         setChosen((list) =>
-                          on ? list.filter((x) => x.id !== s.id) : list.length >= MAX_SERVICES ? list : [...list, s],
+                          on
+                            ? list.filter((x) => x.id !== s.id)
+                            : (data.max ?? MAX_SERVICES) <= 1
+                              ? [s]
+                              : list.length >= (data.max ?? MAX_SERVICES)
+                                ? list
+                                : [...list, s],
                         )
                       }
                       className={`relative h-44 w-36 shrink-0 snap-start overflow-hidden rounded-2xl text-left shadow-sm transition ${

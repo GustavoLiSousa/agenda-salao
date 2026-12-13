@@ -1,5 +1,6 @@
 "use server";
 
+import { salonFeatures } from "@/lib/plan-public";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -107,6 +108,10 @@ export async function bookComboAction(_: BookState, formData: FormData): Promise
     service_id: String(i.service_id),
     starts_at: String(i.starts_at),
   }));
+  // vários serviços na mesma visita só se o plano do salão libera
+  const { data: salonRow } = await supabase.from("salons").select("id").eq("slug", slug).maybeSingle<{ id: string }>();
+  if (salonRow && !(await salonFeatures(salonRow.id))("multi_servicos"))
+    return { error: "Este salão agenda um serviço por vez. Escolha só um serviço." };
 
   if (!user) {
     // sem login: só nos salões que permitem

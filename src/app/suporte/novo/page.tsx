@@ -1,12 +1,14 @@
 import { Card, PageHeader } from "@/components/ui";
 import { NewTicketForm } from "@/components/support-forms";
 import { openTicket } from "../actions";
-import { requireSupportUser } from "../session";
+import Link from "next/link";
+import { requireSupportUser, supportAccess } from "../session";
 
 export default async function NovoChamado({ searchParams }: { searchParams: Promise<{ tipo?: string; pagina?: string }> }) {
   const { tipo, pagina } = await searchParams;
   const kind = tipo === "ideia" ? "ideia" : "problema";
-  await requireSupportUser(`/suporte/novo?tipo=${kind}`);
+  const { membership } = await requireSupportUser(`/suporte/novo?tipo=${kind}`);
+  const { tickets } = await supportAccess(membership?.salon.id);
   // só caminhos do próprio site (vem do botão "Relatar o problema" da tela de erro)
   const page = pagina && pagina.startsWith("/") && !pagina.startsWith("//") ? pagina.slice(0, 300) : null;
   return (
@@ -21,7 +23,16 @@ export default async function NovoChamado({ searchParams }: { searchParams: Prom
         }
       />
       <Card>
-        <NewTicketForm action={openTicket} kind={kind} page={page} />
+        {kind === "problema" && !tickets ? (
+          <p className="text-sm">
+            🔒 Suporte por chamado não está no plano do seu salão.{" "}
+            <Link href="/planos" className="font-semibold underline">
+              Ver os planos
+            </Link>
+          </p>
+        ) : (
+          <NewTicketForm action={openTicket} kind={kind} page={page} />
+        )}
       </Card>
     </main>
   );

@@ -286,7 +286,7 @@ export default async function AgendaPage({
   }
   // Preferências dos clientes do dia (se a coluna ainda não existir no banco, só não mostra)
   const clientIds = [...new Set(list.map((r) => r.client_id).filter((x): x is string => !!x))];
-  if (clientIds.length && view === "dia") {
+  if (clientIds.length && view === "dia" && hasFeature(await getSalonPlan(salon.id), "preferencias_cliente")) {
     const { data: prefRows } = await supabase
       .from("clients")
       .select(`id, ${PREFS_COLUMNS}`)

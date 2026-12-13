@@ -224,7 +224,7 @@ export default async function PainelPage({
   const next = day === today ? list.find((r) => r.status === "confirmed" && r.starts_at > nowIso) : undefined;
   // preferências de todos os clientes do dia (café, conversa, alergias...) para aparecer no cartão de cada horário
   const dayClientIds = [...new Set(list.map((r) => r.client_id).filter((x): x is string => !!x))];
-  const { data: prefRows } = dayClientIds.length
+  const { data: prefRows } = dayClientIds.length && hasFeature(plan, "preferencias_cliente")
     ? await supabase
         .from("clients")
         .select(`id, ${PREFS_COLUMNS}`)

@@ -1,10 +1,12 @@
+import { lockedFeature } from "@/components/plan-lock";
+import { hasFeature } from "@/lib/plans";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, Badge, Button, Card, Field, LinkButton, Notice, PageHeader, Stat } from "@/components/ui";
 import { daysSince, LEAD_LABEL, leadStatus, RETURN_SOURCE_LABEL, type ClientStats } from "@/lib/clients";
 import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { requireSalon } from "@/lib/session";
+import { getSalonPlan, requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, shortDay, todayIn } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import type { ClientPackage, SalonPackage } from "@/lib/packages";
@@ -61,6 +63,11 @@ export default async function ClientePage({
   const q = await searchParams;
   const { supabase, membership } = await requireSalon();
   const salon = membership.salon;
+  const locked = await lockedFeature(salon.id, "clientes", "Clientes");
+  if (locked) return locked;
+  const plan = await getSalonPlan(salon.id);
+  const showPrefs = hasFeature(plan, "preferencias_cliente");
+  const showPackages = hasFeature(plan, "pacotes");
   const tz = salon.timezone;
   const canEdit = can(membership, "clientes_editar");
 
@@ -95,7 +102,7 @@ export default async function ClientePage({
 
   const st = leadStatus(c, salon.inactive_after_days);
   const since = daysSince(c.last_visit_at);
-  const loyalty = salon.loyalty_visits;
+  const loyalty = hasFeature(plan, "fidelidade") ? salon.loyalty_visits : null;
   const stamps = loyalty ? c.visits % loyalty : 0;
   const rewardsEarned = loyalty ? Math.floor(c.visits / loyalty) : 0;
   const fixed = c.return_source === "cliente" ? c.return_every_days : null;
@@ -107,8 +114,8 @@ export default async function ClientePage({
   );
   const TABS = [
     { key: "retorno", label: "Retorno" },
-    { key: "preferencias", label: "Preferências" },
-    { key: "pacotes", label: "Pacotes" },
+    ...(showPrefs ? [{ key: "preferencias", label: "Preferências" }] : []),
+    ...(showPackages ? [{ key: "pacotes", label: "Pacotes" }] : []),
     ...(loyalty ? [{ key: "fidelidade", label: "Fidelidade" }] : []),
     { key: "historico", label: "Histórico" },
     { key: "dados", label: "Dados" },
@@ -122,7 +129,12 @@ export default async function ClientePage({
     desfeito: "pacotes",
     cancelado: "pacotes",
   };
-  const tab = TABS.some((t) => t.key === q.aba) ? q.aba! : (q.ok && okTab[q.ok]) || "retorno";
+  const fromOk = q.ok ? okTab[q.ok] : undefined;
+  const tab = TABS.some((t) => t.key === q.aba)
+    ? q.aba!
+    : fromOk && TABS.some((t) => t.key === fromOk)
+      ? fromOk
+      : "retorno";
   const tabHref = (k: string) => `/painel/clientes/${c.client_id}?aba=${k}`;
   const nextReturn =
     c.last_visit_at && c.return_every_days ? addDays(dayKey(c.last_visit_at, tz), c.return_every_days) : null;
@@ -158,7 +170,7 @@ export default async function ClientePage({
         </LinkButton>
       </div>
 
-      <PrefsBadges p={prefs} />
+      {showPrefs && <PrefsBadges p={prefs} />}
 
       {q.ok && OK[q.ok] && <Notice kind="success">{OK[q.ok]}</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}

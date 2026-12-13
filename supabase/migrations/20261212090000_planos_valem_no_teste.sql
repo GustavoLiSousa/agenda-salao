@@ -3,8 +3,8 @@
 --    Só o salão sem plano escolhido continua com tudo liberado.
 -- 2) As automações (lembretes, lista de espera, retorno, pesquisa, abandonado)
 --    só rodam se o plano do salão tiver o recurso.
--- 3) A página do cliente pode perguntar se o salão tem um recurso
---    (lista de espera, vários serviços no mesmo dia).
+-- 3) A página do cliente pode perguntar quais recursos o salão tem
+--    (lista de espera, vários serviços, avaliações, app, preparo...).
 -- Pode rodar mais de uma vez.
 
 create or replace function public.salon_features(p_salon uuid) returns text[]
@@ -45,38 +45,50 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.salon_plan_limit(uuid) from public, anon, authenticated;
 
--- Página do cliente (com ou sem conta): "o salão tem lista de espera?" etc.
+-- Página do cliente (com ou sem conta): "o salão tem lista de espera?",
+-- "mostra avaliações?", "tem app?" etc. Só diz quais recursos o salão tem.
 grant execute on function public.salon_has_feature(uuid, text) to anon, authenticated;
+grant execute on function public.salon_features(uuid) to anon, authenticated;
 
--- Automações respeitam o plano. Troca só as condições, mantendo o resto das
--- funções como estão hoje no banco.
+-- Automações respeitam o plano. Troca só as condições e frases, mantendo o
+-- resto das funções como estão hoje no banco. Cada troca só acontece uma vez.
+create or replace function pg_temp.swap(v text, old text, new text) returns text
+language sql immutable as $$
+  select case when position(new in v) > 0 then v else replace(v, old, new) end
+$$;
+
 do $do$
 declare
   v text;
+  v0 text;
 begin
   -- relógio das automações
   v := pg_get_functiondef('private.run_automations()'::regprocedure);
-  if position('salon_has_feature' in v) = 0 then
-    v := replace(v, 'and s.auto_reminders', 'and s.auto_reminders and public.salon_has_feature(s.id, ''lembretes'')');
-    v := replace(v, 'and s.auto_nps', 'and s.auto_nps and public.salon_has_feature(s.id, ''nps'')');
-    v := replace(v, 'and s.auto_recovery', 'and s.auto_recovery and public.salon_has_feature(s.id, ''carrinho_abandonado'')');
-    v := replace(v, 'and s.auto_return', 'and s.auto_return and public.salon_has_feature(s.id, ''campanhas_retorno'')');
-    execute v;
-  end if;
+  v0 := v;
+  v := pg_temp.swap(v, 'and s.auto_reminders', 'and s.auto_reminders and public.salon_has_feature(s.id, ''lembretes'')');
+  v := pg_temp.swap(v, 'and s.auto_nps', 'and s.auto_nps and public.salon_has_feature(s.id, ''nps'')');
+  v := pg_temp.swap(v, 'and s.auto_recovery', 'and s.auto_recovery and public.salon_has_feature(s.id, ''carrinho_abandonado'')');
+  v := pg_temp.swap(v, 'and s.auto_return', 'and s.auto_return and public.salon_has_feature(s.id, ''campanhas_retorno'')');
+  -- lembrete sem "Confirmação anti-falta" no plano: não pede para confirmar
+  v := pg_temp.swap(v,
+    $s$'. Toque no link para CONFIRMAR sua presença ou REAGENDAR:'$s$,
+    $s$case when public.salon_has_feature(r.salon_id, 'confirmacao_ativa') then '. Toque no link para CONFIRMAR sua presença ou REAGENDAR:' else '. Veja os detalhes ou remarque pelo link:' end$s$);
+  v := pg_temp.swap(v,
+    'case when r.client_confirmed_at is null then',
+    $s$case when r.client_confirmed_at is null and public.salon_has_feature(r.salon_id, 'confirmacao_ativa') then$s$);
+  if v <> v0 then execute v; end if;
 
   -- cliente entra na lista de espera
   v := pg_get_functiondef('public.join_waitlist(uuid,uuid,uuid,date,text,text)'::regprocedure);
-  if position('salon_has_feature' in v) = 0 then
-    v := replace(v, 'if not s.auto_waitlist then',
-                    'if not (s.auto_waitlist and public.salon_has_feature(s.id, ''lista_espera'')) then');
-    execute v;
-  end if;
+  v0 := v;
+  v := pg_temp.swap(v, 'if not s.auto_waitlist then',
+                       $s$if not (s.auto_waitlist and public.salon_has_feature(s.id, 'lista_espera')) then$s$);
+  if v <> v0 then execute v; end if;
 
   -- aviso automático para a lista quando alguém desmarca
   v := pg_get_functiondef('private.notify_waitlist(public.appointments)'::regprocedure);
-  if position('salon_has_feature' in v) = 0 then
-    v := replace(v, 'if not found or not s.auto_waitlist then',
-                    'if not found or not (s.auto_waitlist and public.salon_has_feature(s.id, ''lista_espera'')) then');
-    execute v;
-  end if;
+  v0 := v;
+  v := pg_temp.swap(v, 'if not found or not s.auto_waitlist then',
+                       $s$if not found or not (s.auto_waitlist and public.salon_has_feature(s.id, 'lista_espera')) then$s$);
+  if v <> v0 then execute v; end if;
 end $do$;

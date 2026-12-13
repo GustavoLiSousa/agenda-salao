@@ -5,7 +5,8 @@ import { formatDuration, formatPrice } from "@/lib/format";
 import { centsToInput } from "@/lib/parse";
 import { can } from "@/lib/permissions";
 import { planDurationChange, type DurationChange } from "@/lib/service-duration";
-import { requirePermission } from "@/lib/session";
+import { hasFeature } from "@/lib/plans";
+import { getSalonPlan, requirePermission } from "@/lib/session";
 import { formatDateTime, formatTime } from "@/lib/time";
 import type { Service } from "@/lib/types";
 import {
@@ -19,7 +20,7 @@ import {
 
 export const metadata = { title: "Serviços | Agenda Inteligente" };
 
-function ServiceForm({ service }: { service?: Service }) {
+function ServiceForm({ service, prep = true }: { service?: Service; prep?: boolean }) {
   return (
     <form action={saveService} className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
       {service && <input type="hidden" name="id" value={service.id} />}
@@ -65,6 +66,8 @@ function ServiceForm({ service }: { service?: Service }) {
         <div className="sm:col-span-2">
           <Field label="Descrição (aparece para o cliente)" name="description" defaultValue={service?.description ?? ""} />
         </div>
+        {prep ? (
+        <>
         <label className="flex flex-col gap-1.5 sm:col-span-2">
           <span className="text-sm font-medium text-stone-700 dark:text-stone-300">
             Preparo e cuidados (o cliente vê ao agendar)
@@ -82,6 +85,14 @@ function ServiceForm({ service }: { service?: Service }) {
           <input type="checkbox" name="prep_confirm" defaultChecked={!!service?.prep_confirm} className="h-4 w-4 accent-stone-900" />
           O cliente precisa marcar que leu antes de confirmar
         </label>
+        </>
+        ) : (
+          <p className="text-xs text-stone-500 sm:col-span-2">
+            <input type="hidden" name="prep_notes" value={service?.prep_notes ?? ""} />
+            <input type="hidden" name="prep_confirm" value={service?.prep_confirm ? "on" : ""} />
+            🔒 Avisos de preparo para o cliente não estão no seu plano.
+          </p>
+        )}
         <div className="sm:col-span-2">
           <Button className="w-full sm:w-auto">{service ? "Salvar alterações" : "Adicionar serviço"}</Button>
         </div>
@@ -243,6 +254,7 @@ export default async function ServicosPage({
 }) {
   const { erro, ok, ajustar, n, ficou } = await searchParams;
   const { supabase, membership } = await requirePermission("precos");
+  const prep = hasFeature(await getSalonPlan(membership.salon.id), "preparo_previo");
   const { data: services } = await supabase
     .from("services")
     .select("*")
@@ -319,7 +331,7 @@ export default async function ServicosPage({
           <span className="text-stone-400 transition group-open:rotate-45">+</span>
         </summary>
         <div className="border-t border-stone-100 p-4 sm:p-5 dark:border-stone-800">
-          <ServiceForm />
+          <ServiceForm prep={prep} />
         </div>
       </details>
 
@@ -392,7 +404,7 @@ export default async function ServicosPage({
                           {s.category ? ` · ${s.category}` : ""}
                         </p>
                         {s.return_every_days && <p className="text-xs text-stone-400">volta a cada {s.return_every_days} dias</p>}
-                        {s.prep_notes && <p className="text-xs text-amber-700 dark:text-amber-400">⚠️ com orientações de preparo</p>}
+                        {prep && s.prep_notes && <p className="text-xs text-amber-700 dark:text-amber-400">⚠️ com orientações de preparo</p>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end justify-between">
                         <span className="whitespace-nowrap font-display text-lg font-semibold">{formatPrice(s.price_cents)}</span>
@@ -400,7 +412,7 @@ export default async function ServicosPage({
                       </div>
                     </summary>
                     <div className="flex flex-col gap-4 border-t border-stone-100 p-4 dark:border-stone-800">
-                      <ServiceForm service={s} />
+                      <ServiceForm service={s} prep={prep} />
                       <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-stone-800">
                         <form action={toggleService}>
                           <input type="hidden" name="id" value={s.id} />
