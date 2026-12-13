@@ -31,6 +31,7 @@ import {
   type ClientAuthState,
 } from "@/app/minha-conta/entrar/actions";
 import { sendAccessHelp, type AccessHelpState } from "./support-actions";
+import { Captcha } from "@/components/captcha";
 
 type AuthView = "login" | "first-access" | "forgot-password";
 
@@ -203,6 +204,7 @@ export function LoginScreen({
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </Field>
+                  <Captcha resetKey={signed} />
                   {signed.error && <Alert kind="error">{signed.error}</Alert>}
                   <button type="submit" disabled={signingIn} className={`${primaryButton} mt-1`} style={primaryStyle}>
                     <span>{signingIn ? "Entrando..." : "Entrar"}</span>
@@ -430,6 +432,7 @@ function CodeFlow({
               className={inputClass}
             />
           </Field>
+          <Captcha resetKey={firstSent} />
           {firstSent.error && <Alert kind="error">{firstSent.error}</Alert>}
           <button type="submit" disabled={sendingFirst} className={primaryButton} style={primaryStyle}>
             {sendingFirst ? "Enviando..." : "Receber código por e-mail"}
@@ -458,6 +461,7 @@ function CodeFlow({
               className={inputClass}
             />
           </Field>
+          <Captcha resetKey={forgotSent} />
           {forgotSent.error && <Alert kind="error">{forgotSent.error}</Alert>}
           <button type="submit" disabled={sendingForgot} className={primaryButton} style={primaryStyle}>
             {sendingForgot ? "Enviando..." : "Enviar código de recuperação"}

@@ -37,6 +37,8 @@ export async function afterCodeLogin(rawNext: string) {
 function translate(message: string) {
   if (/provider is not enabled|unsupported provider/i.test(message))
     return "O login com Google ainda não foi ativado neste salão. Use o código por e-mail.";
+  if (/captcha/i.test(message))
+    return "Não conseguimos confirmar que você não é um robô. Espere a verificação terminar (ou recarregue a página) e tente de novo.";
   if (/rate limit|too many|security purposes/i.test(message))
     return "Muitos pedidos de código em pouco tempo. Espere um minuto e tente de novo.";
   if (/invalid login credentials/i.test(message))
@@ -69,6 +71,15 @@ export async function googleSignIn(formData: FormData) {
   redirect(data.url);
 }
 
+/**
+ * Anti-robô do login (Cloudflare Turnstile): quem confere é o próprio Supabase,
+ * quando a proteção está ligada lá (Authentication › Attack Protection).
+ */
+function captchaOption(formData: FormData): { captchaToken?: string } {
+  const token = String(formData.get("cf-turnstile-response") ?? "");
+  return token ? { captchaToken: token } : {};
+}
+
 export async function sendCode(_: ClientAuthState, formData: FormData): Promise<ClientAuthState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const next = safeNext(String(formData.get("next") ?? ""), "");
@@ -91,6 +102,7 @@ export async function sendCode(_: ClientAuthState, formData: FormData): Promise<
       // "Esqueci minha senha" da gestão não cria conta nova.
       shouldCreateUser: formData.get("recover") !== "1",
       emailRedirectTo: `${await origin()}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}`,
+      ...captchaOption(formData),
     },
   });
   if (error) return { error: translate(error.message) };
@@ -115,7 +127,7 @@ export async function passwordSignIn(_: ClientAuthState, formData: FormData): Pr
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Digite um e-mail válido." };
   if (!password) return { error: "Digite sua senha." };
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: captchaOption(formData) });
   if (error) return { error: translate(error.message) };
   redirect(withPhone(data.user, next || (await homeFor(supabase, data.user))));
 }
