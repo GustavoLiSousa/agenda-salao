@@ -169,12 +169,14 @@ export default async function LivresPage({
           brandColors={brand1 ? [brand1, parseHex(salon.brand_color_2) ?? brand1] : null}
         />
       ) : (
+        membership.role === "owner" && (
         <Card className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <span>🔒 A arte pronta para o Instagram não está no seu plano. O texto acima você pode copiar e enviar.</span>
           <Link href="/planos" className="font-semibold text-brand-700 underline dark:text-brand-300">
             Ver os planos
           </Link>
         </Card>
+        )
       )}
 
       {hasAny && (

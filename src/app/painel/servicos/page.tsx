@@ -20,7 +20,7 @@ import {
 
 export const metadata = { title: "Serviços | Agenda Inteligente" };
 
-function ServiceForm({ service, prep = true }: { service?: Service; prep?: boolean }) {
+function ServiceForm({ service, prep = true, owner = true }: { service?: Service; prep?: boolean; owner?: boolean }) {
   return (
     <form action={saveService} className="grid grid-cols-1 gap-4 sm:grid-cols-[220px_minmax(0,1fr)]">
       {service && <input type="hidden" name="id" value={service.id} />}
@@ -90,7 +90,7 @@ function ServiceForm({ service, prep = true }: { service?: Service; prep?: boole
           <p className="text-xs text-stone-500 sm:col-span-2">
             <input type="hidden" name="prep_notes" value={service?.prep_notes ?? ""} />
             <input type="hidden" name="prep_confirm" value={service?.prep_confirm ? "on" : ""} />
-            🔒 Avisos de preparo para o cliente não estão no seu plano.
+            {owner && "🔒 Avisos de preparo para o cliente não estão no seu plano."}
           </p>
         )}
         <div className="sm:col-span-2">
@@ -331,7 +331,7 @@ export default async function ServicosPage({
           <span className="text-stone-400 transition group-open:rotate-45">+</span>
         </summary>
         <div className="border-t border-stone-100 p-4 sm:p-5 dark:border-stone-800">
-          <ServiceForm prep={prep} />
+          <ServiceForm prep={prep} owner={membership.role === "owner"} />
         </div>
       </details>
 
@@ -412,7 +412,7 @@ export default async function ServicosPage({
                       </div>
                     </summary>
                     <div className="flex flex-col gap-4 border-t border-stone-100 p-4 dark:border-stone-800">
-                      <ServiceForm service={s} prep={prep} />
+                      <ServiceForm service={s} prep={prep} owner={membership.role === "owner"} />
                       <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-4 dark:border-stone-800">
                         <form action={toggleService}>
                           <input type="hidden" name="id" value={s.id} />

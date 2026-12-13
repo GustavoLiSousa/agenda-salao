@@ -2,6 +2,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { NewTicketForm } from "@/components/support-forms";
 import { openTicket } from "../actions";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireSupportUser, supportAccess } from "../session";
 
 export default async function NovoChamado({ searchParams }: { searchParams: Promise<{ tipo?: string; pagina?: string }> }) {
@@ -9,6 +10,8 @@ export default async function NovoChamado({ searchParams }: { searchParams: Prom
   const kind = tipo === "ideia" ? "ideia" : "problema";
   const { membership } = await requireSupportUser(`/suporte/novo?tipo=${kind}`);
   const { tickets } = await supportAccess(membership?.salon.id);
+  // equipe de salão sem chamado no plano: nem mostra a tela (só o dono vê o cadeado)
+  if (kind === "problema" && !tickets && membership?.role !== "owner") redirect("/suporte");
   // só caminhos do próprio site (vem do botão "Relatar o problema" da tela de erro)
   const page = pagina && pagina.startsWith("/") && !pagina.startsWith("//") ? pagina.slice(0, 300) : null;
   return (
