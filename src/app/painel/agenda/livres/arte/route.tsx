@@ -1,11 +1,11 @@
 import { headers } from "next/headers";
-import { freeSlots, toRanges } from "@/lib/free-slots";
+import { freeSlots, toRanges, toTimes } from "@/lib/free-slots";
 import { can } from "@/lib/permissions";
 import { hasFeature } from "@/lib/plans";
 import { getSalonPlan, requireSalon } from "@/lib/session";
 import { freeArt, isArtColor, isArtModel } from "@/lib/free-art";
 import { artBackgroundUrl, isArtFileName } from "@/lib/art-backgrounds";
-import { addDays, formatTime, isValidDay, todayIn } from "@/lib/time";
+import { addDays, isValidDay, todayIn } from "@/lib/time";
 import { parseDays } from "../days";
 
 export const dynamic = "force-dynamic";
@@ -36,18 +36,18 @@ export async function GET(req: Request) {
           day: d,
           rows: all.map((x) => ({
             pro: x.pro,
-            ranges: toRanges(x.byDay.get(d) ?? [], x.pro.slot_step_min, x.dur, tz, x.until),
+            ranges: toRanges(x.byDay.get(d) ?? [], tz),
           })),
         }))
       : null;
   const list = all
     .filter((x) => x.byDay.get(day)?.length)
     .map((x) => {
-      const starts = x.byDay.get(day)!;
+      const gaps = x.byDay.get(day)!;
       return {
         pro: x.pro,
-        times: starts.map((s) => formatTime(s, tz)),
-        ranges: toRanges(starts, x.pro.slot_step_min, x.dur, tz, x.until),
+        times: toTimes(gaps, x.pro.slot_step_min, x.dur, tz),
+        ranges: toRanges(gaps, tz),
       };
     });
 

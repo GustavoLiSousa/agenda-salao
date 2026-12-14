@@ -50,7 +50,7 @@ export default async function LivresPage({
   const proName = proList.find((p) => p.id === prof)?.name;
   const perPro = (await freeSlots(supabase, salon.id, day, last, prof)).map((x) => ({
     pro: x.pro,
-    byDay: new Map([...x.byDay].map(([k, list]) => [k, toRanges(list, x.pro.slot_step_min, x.dur, tz, x.until)])),
+    byDay: new Map([...x.byDay].map(([k, list]) => [k, toRanges(list, tz)])),
   }));
 
   const h = await headers();
