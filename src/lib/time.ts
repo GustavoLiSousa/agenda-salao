@@ -85,3 +85,11 @@ export function shortDay(day: string) {
 export function isValidDay(day: string | undefined): day is string {
   return !!day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T12:00:00Z`));
 }
+
+/** Dia para mensagens ao cliente: "dia 16/12 (quarta-feira)". */
+export function reminderDay(day: string) {
+  const d = new Date(`${day}T12:00:00Z`);
+  const wd = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(d);
+  const dm = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(d);
+  return `dia ${dm} (${wd})`;
+}
