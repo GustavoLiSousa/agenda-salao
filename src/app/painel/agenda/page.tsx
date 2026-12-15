@@ -10,7 +10,7 @@ import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { hasFeature } from "@/lib/plans";
 import { getSalonPlan, requireSalon } from "@/lib/session";
-import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
+import { addDays, dayKey, formatTime, isValidDay, reminderDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
@@ -1290,7 +1290,7 @@ export default async function AgendaPage({
                       <a
                         href={whatsappLink(
                           i.r.client.phone,
-                          `Olá ${i.r.client.name ?? ""}! Passando para lembrar do seu horário de ${i.r.service?.name} às ${fromMin(i.start)} no ${salon.name}. Te esperamos!`,
+                          `Olá ${i.r.client.name ?? ""}! Passando para lembrar do seu horário de ${i.r.service?.name} no ${reminderDay(day)}, às ${fromMin(i.start)}, no ${salon.name}. Te esperamos!`,
                         )}
                         target="_blank"
                         rel="noreferrer"
@@ -1886,7 +1886,7 @@ function AppointmentRow({
               <a
                 href={whatsappLink(
                   r.client.phone,
-                  `Olá ${name}! Passando para lembrar do seu horário de ${r.service?.name} às ${formatTime(r.starts_at, tz)} no ${salonName}. Te esperamos!`,
+                  `Olá ${name}! Passando para lembrar do seu horário de ${r.service?.name} no ${reminderDay(dayKey(r.starts_at, tz))}, às ${formatTime(r.starts_at, tz)}, no ${salonName}. Te esperamos!`,
                 )}
                 target="_blank"
                 rel="noreferrer"
