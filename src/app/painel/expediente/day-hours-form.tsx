@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Field } from "@/components/ui";
+import { HourTapPicker } from "@/components/hour-tap-picker";
 import { saveDayHours } from "./actions";
 
 type Period = { start_time: string; end_time: string };
@@ -35,6 +36,7 @@ export function DayHoursForm({
   const normal = valid ? weekly[weekdayOf(day)] : [];
   const current = (valid && overrides[day]) || normal;
   const [two, setTwo] = useState(current.length > 1);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [p1, p2] = current;
 
   return (
@@ -68,36 +70,42 @@ export function DayHoursForm({
 
       {/* key: ao trocar o dia, os campos voltam com o horário daquele dia */}
       <div key={day} className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-3">
-          <Field
-            label={two ? "Entrada (1º período)" : "Entrada"}
-            name="start1"
-            type="time"
-            defaultValue={p1 ? hhmm(p1.start_time) : "09:00"}
-            required
-          />
-          <Field
-            label={two ? "Saída (1º período)" : "Saída"}
-            name="end1"
-            type="time"
-            defaultValue={p1 ? hhmm(p1.end_time) : "18:00"}
-            required
-          />
-        </div>
+        <HourTapPicker
+          label={two ? "Entrada (1º período)" : "Entrada"}
+          name="start1"
+          defaultValue={p1 ? hhmm(p1.start_time) : "09:00"}
+          open={openKey === "start1"}
+          onOpen={(o) => setOpenKey(o ? "start1" : null)}
+        />
+        <HourTapPicker
+          label={two ? "Saída (1º período)" : "Saída"}
+          name="end1"
+          defaultValue={p1 ? hhmm(p1.end_time) : "18:00"}
+          endOfDay
+          open={openKey === "end1"}
+          onOpen={(o) => setOpenKey(o ? "end1" : null)}
+        />
         {two ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Field
+          <div className="flex flex-col gap-3">
+            <HourTapPicker
               label="Volta (2º período)"
               name="start2"
-              type="time"
-              defaultValue={p2 ? hhmm(p2.start_time) : ""}
-              required
+              defaultValue={p2 ? hhmm(p2.start_time) : "13:00"}
+              open={openKey === "start2"}
+              onOpen={(o) => setOpenKey(o ? "start2" : null)}
             />
-            <Field label="Saída (2º período)" name="end2" type="time" defaultValue={p2 ? hhmm(p2.end_time) : ""} required />
+            <HourTapPicker
+              label="Saída (2º período)"
+              name="end2"
+              defaultValue={p2 ? hhmm(p2.end_time) : "18:00"}
+              endOfDay
+              open={openKey === "end2"}
+              onOpen={(o) => setOpenKey(o ? "end2" : null)}
+            />
             <button
               type="button"
               onClick={() => setTwo(false)}
-              className="col-span-2 justify-self-start text-sm text-stone-500 underline"
+              className="self-start text-sm text-stone-500 underline"
             >
               Tirar a pausa (trabalhar direto)
             </button>
