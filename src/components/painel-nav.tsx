@@ -32,6 +32,7 @@ export const NAV = [
   { href: "/painel/agenda", label: "Agenda", icon: I.agenda },
   { href: "/painel/clientes", label: "Clientes", icon: I.clients },
   { href: "/painel/ausencias", label: "Ausências", icon: I.clock, proOnly: true, desktopOnly: true },
+  { href: "/painel/expediente", label: "Expediente do dia", icon: I.clock, proOnly: true, desktopOnly: true },
   // Relatórios: tela única; na barra do celular só para quem atende e não é dono
   { href: "/painel/relatorios", label: "Relatórios", icon: I.chart, mobileForPro: true },
   { href: "/painel/servicos", label: "Serviços", icon: I.services, perm: "precos" },
@@ -119,7 +120,7 @@ function Icon({ d }: { d: string }) {
 }
 
 const GROUPS: { title: string; hrefs: string[] }[] = [
-  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/ausencias"] },
+  { title: "Dia a dia", hrefs: ["/painel", "/painel/agenda", "/painel/clientes", "/painel/ausencias", "/painel/expediente"] },
   {
     title: "Negócio",
     hrefs: [

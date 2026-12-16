@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, dayKey, formatTime, weekdayOf, zonedToDate } from "./time";
+import { addDays, dayKey, formatTime, zonedToDate } from "./time";
+import { loadDayOverrides, periodsOn } from "./work-hours";
 
 export type FreePro = { id: string; name: string; slot_step_min: number; photo_url: string | null };
 /** Um trecho livre de verdade (ms): do fim de um cliente até o próximo, ou até o fim do expediente. */
@@ -96,7 +97,7 @@ export async function freeSlots(
       .gt("ends_at", fromIso)
       .returns<Appt[]>();
 
-  const [{ data: links }, apptRes, { data: blocks }, { data: hours }] = await Promise.all([
+  const [{ data: links }, apptRes, { data: blocks }, { data: hours }, overrides] = await Promise.all([
     supabase
       .from("professional_services")
       .select("professional_id, duration_min, service:services(duration_min, active)")
@@ -117,6 +118,8 @@ export async function freeSlots(
       .select("professional_id, weekday, start_time, end_time")
       .in("professional_id", ids)
       .returns<{ professional_id: string; weekday: number; start_time: string; end_time: string }[]>(),
+    // expediente diferente em alguma data (ex.: 24/12 das 03:00 às 23:59)
+    loadDayOverrides(supabase, ids, from, to),
   ]);
   // Sem a coluna do encaixe (SQL antigo), busca sem ela
   const appts = apptRes.error
@@ -160,10 +163,7 @@ export async function freeSlots(
       ];
 
       for (const day of dayList) {
-        const wd = weekdayOf(day);
-        const periods = (hours ?? [])
-          .filter((w) => w.professional_id === p.id && w.weekday === wd)
-          .map((w) => ({
+        const periods = periodsOn(hours ?? [], overrides, p.id, day).map((w) => ({
             start: Math.max(zonedToDate(day, w.start_time.slice(0, 5), tz).getTime(), nowStart),
             end: Math.min(zonedToDate(day, w.end_time.slice(0, 5), tz).getTime(), limit),
           }));

@@ -15,6 +15,7 @@ const ENTITY: Record<string, string> = {
   professionals: "Profissional",
   professional_services: "Serviço do profissional",
   working_hours: "Horário de trabalho",
+  working_day_overrides: "Expediente do dia",
   time_blocks: "Folga / bloqueio",
   packages: "Pacote",
   package_items: "Item do pacote",
