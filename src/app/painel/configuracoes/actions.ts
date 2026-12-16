@@ -102,6 +102,20 @@ export async function saveSettings(formData: FormData) {
     }
   }
 
+  // Agendar para mais alguém (separado: se o SQL ainda não rodou, o resto já foi salvo)
+  if (formData.get("party_section")) {
+    const partyMax = Math.min(3, Math.max(0, parseIntOrNull(formData.get("party_max")) ?? 3));
+    const { error: partyError } = await supabase.from("salons").update({ party_max: partyMax }).eq("id", membership.salon.id);
+    if (partyError) {
+      revalidatePath("/painel", "layout");
+      fail(
+        /party_|column/i.test(partyError.message)
+          ? "Os outros ajustes foram salvos, mas \"Agendar para mais alguém\" ainda não: falta rodar a atualização do banco (agendar_mais_alguem.sql)."
+          : `Os outros ajustes foram salvos, mas "Agendar para mais alguém" não: ${partyError.message}`,
+      );
+    }
+  }
+
   // Ponto no mapa (só mexe se o dono mudou nesta tela)
   if (formData.get("location_changed") === "1") {
     const lat = Number(formData.get("latitude"));

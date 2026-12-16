@@ -269,6 +269,22 @@ export default async function ConfiguracoesPage({
           </p>
         </Section>
 
+        <Section
+          title="Agendar para mais alguém"
+          desc="O cliente marca o horário dele e, no mesmo passo a passo, o do filho, da esposa ou de um amigo. Tudo conta como uma visita só."
+        >
+          <input type="hidden" name="party_section" value="1" />
+          <Select label="Pessoas a mais por agendamento" name="party_max" defaultValue={String(s.party_max ?? 3)}>
+            <option value="0">Desligado</option>
+            <option value="1">Até 1 pessoa a mais</option>
+            <option value="2">Até 2 pessoas a mais</option>
+            <option value="3">Até 3 pessoas a mais</option>
+          </Select>
+          <p className="self-end text-xs text-stone-500">
+            Na Agenda aparece, por exemplo, &quot;Joãozinho (de Carlos)&quot;, com o WhatsApp de quem marcou.
+          </p>
+        </Section>
+
         {hasFeature(plan, "fidelidade") ? (
         <Section title="Cartão fidelidade" desc="Deixe vazio para desligar.">
           <Field

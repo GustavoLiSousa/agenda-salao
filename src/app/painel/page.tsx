@@ -30,6 +30,13 @@ type Appt = {
   client: { name: string | null; phone: string } | null;
   service: { name: string } | null;
   professional: { name: string } | null;
+  /** pai marcou para o filho: para quem é o horário */
+  for_name?: string | null;
+};
+
+const apptLabel = (r: Appt) => {
+  const owner = r.client?.name?.trim() || "Cliente";
+  return r.for_name ? `${r.for_name} (de ${owner.split(/\s+/)[0]})` : owner;
 };
 
 type MonthRow = {
@@ -219,6 +226,20 @@ export default async function PainelPage({
 
   // Dia escolhido
   const list = dayRows ?? [];
+  // para quem é o horário (coluna nova: sem o SQL, só não mostra)
+  if (list.length) {
+    const { data: forRows } = await supabase
+      .from("appointments")
+      .select("id, for_name")
+      .in(
+        "id",
+        list.map((r) => r.id),
+      )
+      .not("for_name", "is", null)
+      .returns<{ id: string; for_name: string }[]>();
+    const forName = new Map((forRows ?? []).map((f) => [f.id, f.for_name]));
+    for (const r of list) r.for_name = forName.get(r.id) ?? null;
+  }
   const active = list.filter((r) => r.status !== "cancelled");
   const expected = active.filter((r) => r.status !== "no_show").reduce((s, r) => s + r.price_cents, 0);
   const next = day === today ? list.find((r) => r.status === "confirmed" && r.starts_at > nowIso) : undefined;
@@ -352,7 +373,7 @@ export default async function PainelPage({
           <div className="flex items-center gap-2">
             <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS[r.status].dot}`} />
             <p className={`truncate text-sm font-semibold ${off ? "line-through" : ""}`}>
-              {r.client?.name ?? "Cliente"}
+              {apptLabel(r)}
             </p>
             {r.status !== "confirmed" && (
               <span className="ml-auto shrink-0 text-[11px] text-stone-500">{STATUS[r.status].label}</span>
@@ -510,7 +531,7 @@ export default async function PainelPage({
                   <span className="text-sm font-semibold">{formatTime(next.starts_at, tz)}</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{next.client?.name ?? "Cliente"}</p>
+                  <p className="truncate font-semibold">{apptLabel(next)}</p>
                   <p className="truncate text-xs text-stone-500">
                     {next.service?.name}
                     {grouped ? ` com ${next.professional?.name}` : ""}

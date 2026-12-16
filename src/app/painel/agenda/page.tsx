@@ -39,7 +39,15 @@ type Row = {
   client: { name: string | null; phone: string } | null;
   service: { name: string } | null;
   professional: { name: string } | null;
+  /** Marcado por outra pessoa (pai para o filho): para quem é o horário. */
+  for_name?: string | null;
 };
+
+/** Nome que aparece na Agenda: "Joãozinho (de Carlos)" quando o pai marcou para o filho. */
+function clientLabel(r: Pick<Row, "client" | "for_name">) {
+  const owner = r.client?.name?.trim() || "Cliente";
+  return r.for_name ? `${r.for_name} (de ${owner.split(/\s+/)[0]})` : owner;
+}
 
 type WaitRow = {
   id: string;
@@ -223,6 +231,19 @@ export default async function AgendaPage({
       .not("client_confirmed_at", "is", null)
       .returns<{ id: string }[]>();
     for (const c of conf ?? []) confirmedIds.add(c.id);
+  }
+
+  // para quem é o horário (pai marcou para o filho). Coluna nova: sem o SQL, só não mostra
+  const allIds = (rows ?? []).map((r) => r.id);
+  if (allIds.length) {
+    const { data: forRows } = await supabase
+      .from("appointments")
+      .select("id, for_name")
+      .in("id", allIds)
+      .not("for_name", "is", null)
+      .returns<{ id: string; for_name: string }[]>();
+    const forName = new Map((forRows ?? []).map((f) => [f.id, f.for_name]));
+    for (const r of rows ?? []) r.for_name = forName.get(r.id) ?? null;
   }
 
   const counts: Record<string, number> = {};
@@ -565,7 +586,7 @@ export default async function AgendaPage({
               className="flex items-center justify-between gap-2 rounded-xl border-l-4 border-violet-400 bg-violet-50 px-3 py-2 text-sm dark:bg-violet-950/40"
             >
               <span className="min-w-0">
-                <b className="block truncate">{r.client?.name ?? "Cliente"}</b>
+                <b className="block truncate">{clientLabel(r)}</b>
                 <span className="block text-xs text-stone-500">
                   {r.service?.name} · {r.professional?.name}
                   {showMoney ? ` · ${formatPrice(r.price_cents)}` : ""}
@@ -961,7 +982,7 @@ export default async function AgendaPage({
                         style={{ top, height: h }}
                       >
                         <b className="tabular-nums">{fromMin(i.start)}</b>{" "}
-                        <span className="font-medium">{(i.r.client?.name ?? "Cliente").split(" ")[0]}</span>
+                        <span className="font-medium">{i.r.for_name || (i.r.client?.name ?? "Cliente").split(" ")[0]}</span>
                         {h > 34 && <span className="block truncate text-stone-500">{i.r.service?.name}</span>}
                       </Link>
                     );
@@ -1205,7 +1226,7 @@ export default async function AgendaPage({
                       <span className="text-xs font-bold tabular-nums">{fromMin(i.start)}</span>
                       {i.kind === "appt" ? (
                         <>
-                          <span className="truncate text-sm font-semibold">{i.r.client?.name ?? "Cliente"}</span>
+                          <span className="truncate text-sm font-semibold">{clientLabel(i.r)}</span>
                           <span className="truncate text-[11px] text-stone-500">{i.r.service?.name}</span>
                         </>
                       ) : i.kind === "block" ? (
@@ -1257,7 +1278,7 @@ export default async function AgendaPage({
                     <Link href={openHref(i)} scroll={false} className="min-w-0 flex-1">
                       {i.kind === "appt" ? (
                         <>
-                          <span className="block truncate font-semibold">{i.r.client?.name ?? "Cliente"}</span>
+                          <span className="block truncate font-semibold">{clientLabel(i.r)}</span>
                           <span className="block truncate text-xs text-stone-500">
                             {i.r.service?.name} · até {fromMin(Math.min(i.end, 1439))}
                             {i.r.status === "completed"
@@ -1294,7 +1315,7 @@ export default async function AgendaPage({
                       <a
                         href={whatsappLink(
                           i.r.client.phone,
-                          `Olá ${i.r.client.name ?? ""}! Passando para lembrar do seu horário de ${i.r.service?.name} no ${reminderDay(day)}, às ${fromMin(i.start)}, no ${salon.name}. Te esperamos!`,
+                          `Olá ${i.r.client.name ?? ""}! Passando para lembrar do ${i.r.for_name ? `horário de ${i.r.for_name}` : "seu horário"} de ${i.r.service?.name} no ${reminderDay(day)}, às ${fromMin(i.start)}, no ${salon.name}. Te esperamos!`,
                         )}
                         target="_blank"
                         rel="noreferrer"
@@ -1838,6 +1859,7 @@ function AppointmentRow({
 }) {
   const st = STATUS[r.status];
   const name = r.client?.name ?? "Cliente";
+  const label = clientLabel(r);
   const action = (status: AppointmentStatus, label: string, cls = "") => (
     <form action={setStatus}>
       <input type="hidden" name="id" value={r.id} />
@@ -1866,7 +1888,7 @@ function AppointmentRow({
           </span>
           <span className="min-w-0 flex-1">
             <span className={`block truncate font-medium ${r.status === "cancelled" ? "line-through" : ""}`}>
-              {name}
+              {label}
             </span>
             <span className="block truncate text-xs text-stone-500">
               {r.service?.name} · até {formatTime(r.ends_at, tz)}
@@ -1912,7 +1934,7 @@ function AppointmentRow({
               <a
                 href={whatsappLink(
                   r.client.phone,
-                  `Olá ${name}! Passando para lembrar do seu horário de ${r.service?.name} no ${reminderDay(dayKey(r.starts_at, tz))}, às ${formatTime(r.starts_at, tz)}, no ${salonName}. Te esperamos!`,
+                  `Olá ${name}! Passando para lembrar do ${r.for_name ? `horário de ${r.for_name}` : "seu horário"} de ${r.service?.name} no ${reminderDay(dayKey(r.starts_at, tz))}, às ${formatTime(r.starts_at, tz)}, no ${salonName}. Te esperamos!`,
                 )}
                 target="_blank"
                 rel="noreferrer"

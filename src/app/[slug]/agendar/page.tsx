@@ -156,6 +156,15 @@ export default async function AgendarPage({
         initialDay={dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null}
         waitlistEnabled={salon.auto_waitlist === true && waitFeature}
       />
+      {!reschedule && (salon.party_max ?? 0) > 0 && (
+        <Link
+          href={`/${salon.slug}/assistente`}
+          className="rounded-2xl border border-dashed border-brand-400 p-4 text-center text-sm text-brand-800 transition hover:border-brand-600 dark:border-brand-700 dark:text-brand-200"
+        >
+          👨‍👦 Vai marcar também para outra pessoa (filho, esposa, amigo)?{" "}
+          <b className="underline">Use o passo a passo</b>: lá dá para marcar todos de uma vez.
+        </Link>
+      )}
     </main>
   );
 }

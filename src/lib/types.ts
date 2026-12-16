@@ -37,6 +37,8 @@ export type Salon = {
   // agendar sem login (Ajustes): só nome e WhatsApp
   guest_booking?: boolean;
   guest_max_open?: number;
+  /** agendar para mais alguém: pessoas a mais por vez (0 = desligado) */
+  party_max?: number;
   // comodidades e formas de pagamento (Ajustes)
   amenities?: string[] | null;
   parking?: "nao" | "gratis" | "pago" | null;

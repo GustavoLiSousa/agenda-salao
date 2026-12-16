@@ -84,8 +84,12 @@ export default async function AgendamentoPage({
     professional_name: string;
     prep_notes: string | null;
     prep_confirm: boolean;
+    /** pai marcou para o filho: para quem é o horário (vazio = quem marcou) */
+    for_name?: string | null;
   }[];
   const others = visit.filter((v) => v.manage_token !== token);
+  const forThis = visit.find((v) => v.manage_token === token)?.for_name ?? null;
+  const whoOf = (v: (typeof visit)[number]) => (v.for_name ? ` (${v.for_name})` : "");
   const loginHref = `/minha-conta/entrar?next=${encodeURIComponent(`${myArea}&vincular=${token}`)}`;
 
   const tz = a.salon_timezone;
@@ -113,7 +117,7 @@ export default async function AgendamentoPage({
       visit.length > 1
         ? `${formatLongDate(a.starts_at, tz)}: ${visit
             .filter((v) => v.status === "confirmed")
-            .map((v) => `${formatTime(v.starts_at, tz)} ${v.service_name} com ${v.professional_name}`)
+            .map((v) => `${formatTime(v.starts_at, tz)} ${v.service_name}${whoOf(v)} com ${v.professional_name}`)
             .join("; ")}`
         : `${a.service_name} com ${a.professional_name}, ${when}`;
     notifySalon = whatsappLink(
@@ -154,6 +158,7 @@ export default async function AgendamentoPage({
           {STATUS[a.status] ?? a.status}
         </p>
         <h1 className="font-display text-3xl font-semibold">{a.service_name}</h1>
+        {forThis && <p className="text-sm font-medium text-brand-700 dark:text-brand-300">Para {forThis}</p>}
         <div className="my-2 h-px bg-stone-100 dark:bg-stone-800" />
         <p className="text-lg font-medium first-letter:uppercase">{when}</p>
         <p className="text-sm text-stone-500">
@@ -171,11 +176,13 @@ export default async function AgendamentoPage({
               <li key={v.manage_token} className={v.status === "cancelled" ? "text-stone-400 line-through" : ""}>
                 {v.manage_token === token ? (
                   <span className="font-medium">
-                    {formatTime(v.starts_at, tz)} {v.service_name} com {v.professional_name} (este)
+                    {formatTime(v.starts_at, tz)} {v.service_name}
+                    {whoOf(v)} com {v.professional_name} (este)
                   </span>
                 ) : (
                   <Link href={`/${slug}/agendamento/${v.manage_token}`} className="hover:underline">
-                    {formatTime(v.starts_at, tz)} {v.service_name} com {v.professional_name} ›
+                    {formatTime(v.starts_at, tz)} {v.service_name}
+                    {whoOf(v)} com {v.professional_name} ›
                   </Link>
                 )}
               </li>
