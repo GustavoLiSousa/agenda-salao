@@ -7,6 +7,7 @@ import { requireSalon } from "@/lib/session";
 import { dayKey, formatTime } from "@/lib/time";
 import { removeAddedService } from "../../actions";
 import { AddServiceForm } from "./form";
+import { orderLikeClient } from "@/lib/service-order";
 
 export const metadata = { title: "Acrescentar serviço | Agenda Inteligente" };
 
@@ -65,11 +66,12 @@ export default async function AcrescentarServicoPage({
   const [{ data: services }, { data: links }, { data: next }] = await Promise.all([
     supabase
       .from("services")
-      .select("id, name, price_cents, duration_min")
+      .select("id, name, price_cents, duration_min, category")
       .eq("salon_id", salon.id)
       .eq("active", true)
+      .order("sort_order")
       .order("name")
-      .returns<{ id: string; name: string; price_cents: number; duration_min: number }[]>(),
+      .returns<{ id: string; name: string; price_cents: number; duration_min: number; category: string | null }[]>(),
     supabase
       .from("professional_services")
       .select("service_id, price_cents, duration_min")
@@ -87,11 +89,11 @@ export default async function AcrescentarServicoPage({
       .limit(1)
       .maybeSingle<{ starts_at: string; client: { name: string | null } | null }>(),
   ]);
-  const options = (services ?? [])
+  const options = orderLikeClient(services ?? [])
     .filter((s) => (links ?? []).some((l) => l.service_id === s.id))
     .map((s) => {
       const l = (links ?? []).find((x) => x.service_id === s.id);
-      return { id: s.id, name: s.name, price_cents: l?.price_cents ?? s.price_cents, duration_min: l?.duration_min ?? s.duration_min };
+      return { id: s.id, name: s.name, category: s.category, price_cents: l?.price_cents ?? s.price_cents, duration_min: l?.duration_min ?? s.duration_min };
     });
 
   const total = appt.price_cents + extras.reduce((n, e) => n + e.price_cents, 0);

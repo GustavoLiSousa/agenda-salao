@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { Button, Field, Notice, Select } from "@/components/ui";
+import { ServiceOptions } from "@/components/service-options";
+import { orderLikeClient } from "@/lib/service-order";
 import { logWalkIn, type WalkInState } from "../actions";
 import { ClientPicker, type PickerClient } from "../novo/client-picker";
 
@@ -9,7 +11,7 @@ type Props = {
   day: string;
   today: string;
   professionals: { id: string; name: string }[];
-  services: { id: string; name: string; price_cents: number }[];
+  services: { id: string; name: string; price_cents: number; category?: string | null }[];
   links: { professional_id: string; service_id: string; price_cents: number | null }[];
   initialProfessional: string;
   clients: PickerClient[];
@@ -23,7 +25,7 @@ export function WalkInForm({ day: initialDay, today, professionals, services, li
   const [pro, setPro] = useState(
     professionals.some((p) => p.id === initialProfessional) ? initialProfessional : professionals[0]?.id ?? "",
   );
-  const servicesForPro = services.filter((s) => links.some((l) => l.professional_id === pro && l.service_id === s.id));
+  const servicesForPro = orderLikeClient(services).filter((s) => links.some((l) => l.professional_id === pro && l.service_id === s.id));
   const [service, setService] = useState(servicesForPro[0]?.id ?? "");
   const [day, setDay] = useState(initialDay);
   const priceOf = (sid: string) => {
@@ -53,11 +55,7 @@ export function WalkInForm({ day: initialDay, today, professionals, services, li
           ))}
         </Select>
         <Select label="Serviço" name="service_id" value={service} onChange={(e) => setService(e.target.value)}>
-          {servicesForPro.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          <ServiceOptions services={servicesForPro} label={(s) => s.name} />
         </Select>
         <Field label="Dia do atendimento" name="day" type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} required />
         {showMoney && (

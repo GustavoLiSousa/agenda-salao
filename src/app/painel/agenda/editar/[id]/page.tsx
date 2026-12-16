@@ -43,7 +43,7 @@ export default async function EditarAgendamentoPage({
     prosQuery = prosQuery.eq("id", membership.professional_id ?? "00000000-0000-0000-0000-000000000000");
   const [{ data: pros }, { data: services }] = await Promise.all([
     prosQuery,
-    supabase.from("services").select("id, name").eq("salon_id", salon.id).order("name"),
+    supabase.from("services").select("id, name, category").eq("salon_id", salon.id).order("sort_order").order("name"),
   ]);
   const ids = (pros ?? []).map((p) => p.id);
   const { data: links } = ids.length
