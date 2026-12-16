@@ -53,7 +53,7 @@ export function HourTapPicker({
             : "border-stone-300 bg-white dark:border-stone-700 dark:bg-stone-900"
         }`}
       >
-        <span className="font-display text-xl font-semibold tabular-nums">{value || "--:--"}</span>
+        <span className="text-xl font-semibold tabular-nums">{value || "--:--"}</span>
         <span className="text-xs text-stone-500">{open ? "fechar ▴" : "trocar ▾"}</span>
       </button>
       {open && (
