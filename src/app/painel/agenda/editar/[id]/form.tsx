@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { Button, Field, Notice, Select } from "@/components/ui";
+import { ServiceOptions } from "@/components/service-options";
+import { orderLikeClient } from "@/lib/service-order";
 import { TimePicker } from "@/components/time-picker";
 import { createClient } from "@/lib/supabase/client";
 import { formatTime } from "@/lib/time";
@@ -13,7 +15,7 @@ type Props = {
   tz: string;
   returnTo: string;
   professionals: { id: string; name: string }[];
-  services: { id: string; name: string }[];
+  services: { id: string; name: string; category?: string | null }[];
   links: { professional_id: string; service_id: string }[];
   initial: { professional: string; service: string; day: string; time: string; notes: string };
 };
@@ -22,7 +24,7 @@ export function EditAppointmentForm({ id, tz, returnTo, professionals, services,
   const [state, action, pending] = useActionState<EditAppointmentState, FormData>(updateAppointment, {});
   const [pro, setPro] = useState(initial.professional);
   // serviços que o profissional faz (e o serviço atual, mesmo que não esteja mais ligado a ele)
-  const servicesForPro = services.filter(
+  const servicesForPro = orderLikeClient(services).filter(
     (s) =>
       links.some((l) => l.professional_id === pro && l.service_id === s.id) ||
       (pro === initial.professional && s.id === initial.service),
@@ -63,11 +65,7 @@ export function EditAppointmentForm({ id, tz, returnTo, professionals, services,
           ))}
         </Select>
         <Select label="Serviço" name="service_id" value={service} onChange={(e) => setService(e.target.value)}>
-          {servicesForPro.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          <ServiceOptions services={servicesForPro} label={(s) => s.name} />
         </Select>
         <Field label="Dia" name="day" type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
       </div>

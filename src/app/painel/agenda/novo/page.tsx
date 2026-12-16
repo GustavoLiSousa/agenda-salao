@@ -21,7 +21,7 @@ export default async function NovoAgendamentoPage({
 
   const [{ data: pros }, { data: services }, { data: clients }] = await Promise.all([
     prosQuery,
-    supabase.from("services").select("id, name").eq("salon_id", salon.id).eq("active", true).order("name"),
+    supabase.from("services").select("id, name, category").eq("salon_id", salon.id).eq("active", true).order("sort_order").order("name"),
     supabase
       .from("clients")
       .select("id, name, phone")
