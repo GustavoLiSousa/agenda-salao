@@ -62,6 +62,13 @@ export default async function AusenciasPage({
         <p className="mt-1 text-sm text-stone-500">
           Folga, médico, curso ou imprevisto: registre antes e a agenda fecha sozinha nesse período.
         </p>
+        <p className="mt-1 text-sm text-stone-500">
+          Vai trabalhar num horário diferente num dia só (mais cedo ou até mais tarde)? Use{" "}
+          <Link href={`/painel/expediente${pro ? `?prof=${pro}` : ""}`} className="font-medium text-brand-700 underline dark:text-brand-300">
+            Expediente do dia
+          </Link>
+          .
+        </p>
       </div>
 
       {q.erro && <Notice kind="error">{q.erro}</Notice>}

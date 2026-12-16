@@ -11,7 +11,8 @@ import { Stars, formatRating } from "@/components/stars";
 import { fullPrice, itemsLabel, validityLabel, type SalonPackage } from "@/lib/packages";
 import { openStatus, openingHours, WEEKDAYS, type WorkingHourRow } from "@/lib/opening-hours";
 import type { MyAppointment } from "@/lib/client-area";
-import { formatLongDate, formatTime } from "@/lib/time";
+import { formatLongDate, formatTime, todayIn, weekdayOf } from "@/lib/time";
+import { loadDayOverrides, periodsOn, type WeeklyHour } from "@/lib/work-hours";
 import { FavoriteButton } from "@/app/minha-conta/salon-card";
 import { ShortcutTile } from "@/components/icons";
 import { getSalonBrand } from "@/lib/brand";
@@ -97,10 +98,13 @@ export default async function SalonPage({
   const { data: workRows } = proIds.length
     ? await supabase
         .from("working_hours")
-        .select("weekday, start_time, end_time")
+        .select("professional_id, weekday, start_time, end_time")
         .in("professional_id", proIds)
-        .returns<WorkingHourRow[]>()
-    : { data: [] as WorkingHourRow[] };
+        .returns<WeeklyHour[]>()
+    : { data: [] as WeeklyHour[] };
+  // "Aberto agora": hoje vale o expediente especial do dia, se alguém mudou só hoje
+  const todayKey = todayIn(salon.timezone);
+  const todayOverrides = await loadDayOverrides(supabase, proIds, todayKey, todayKey);
   type ReviewRow = {
     id: string;
     salon_rating: number;
@@ -149,7 +153,15 @@ export default async function SalonPage({
 
   const hours = openingHours(workRows ?? []);
   const hasHours = hours.some((d) => d.length > 0);
-  const status = hasHours ? openStatus(hours, salon.timezone) : null;
+  const statusRows: WorkingHourRow[] = todayOverrides.length
+    ? [
+        ...(workRows ?? []).filter((r) => r.weekday !== weekdayOf(todayKey)),
+        ...proIds.flatMap((id) =>
+          periodsOn(workRows ?? [], todayOverrides, id, todayKey).map((p) => ({ weekday: weekdayOf(todayKey), ...p })),
+        ),
+      ]
+    : (workRows ?? []);
+  const status = hasHours ? openStatus(openingHours(statusRows), salon.timezone) : null;
   const mapQuery = salon.address ? encodeURIComponent(`${salon.address}`) : null;
   const amenities = amenityItems(salon);
   const payments = paymentItems(salon);

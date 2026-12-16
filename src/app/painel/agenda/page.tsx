@@ -11,6 +11,7 @@ import { can } from "@/lib/permissions";
 import { hasFeature } from "@/lib/plans";
 import { getSalonPlan, requireSalon } from "@/lib/session";
 import { addDays, dayKey, formatTime, isValidDay, shortDay, todayIn, weekdayOf, zonedToDate } from "@/lib/time";
+import { type DayOverride, hasOverride, loadDayOverrides, periodsOn } from "@/lib/work-hours";
 import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
@@ -234,7 +235,7 @@ export default async function AgendaPage({
 
   const shownPros = proList.filter((p) => !prof || p.id === prof);
   const proIds = shownPros.map((p) => p.id);
-  const [{ data: hours }, { data: blocks }] =
+  const [{ data: hours }, { data: blocks }, overrides] =
     !month && proIds.length
       ? await Promise.all([
           week
@@ -260,8 +261,10 @@ export default async function AgendaPage({
                 .returns<
                   { id: string; professional_id: string; starts_at: string; ends_at: string; reason: string | null }[]
                 >(),
+          // expediente diferente num dia só (ex.: 24/12 das 03:00 às 23:59)
+          loadDayOverrides(supabase, proIds, week ? stripStart : day, week ? addDays(stripStart, 6) : day),
         ])
-      : [{ data: [] }, { data: [] }];
+      : [{ data: [] }, { data: [] }, [] as DayOverride[]];
 
   let list = rows ?? [];
   // Serviços acrescentados no atendimento (ex.: marcou corte e pediu barba).
@@ -366,9 +369,10 @@ export default async function AgendaPage({
 
   // O dia de cada profissional: horários, bloqueios e vagas livres (vagas seguidas viram um trecho só)
   const proDays = shownPros.map((p) => {
-    const periods = (hours ?? [])
-      .filter((x) => x.professional_id === p.id)
-      .map((x) => ({ start: toMin(x.start_time), end: toMin(x.end_time) }));
+    const periods = periodsOn(hours ?? [], overrides, p.id, day).map((x) => ({
+      start: toMin(x.start_time),
+      end: toMin(x.end_time),
+    }));
     const busy: Busy<Ref>[] = [
       ...timelineList
         .filter((r) => r.professional_id === p.id && r.status !== "cancelled")
@@ -508,7 +512,7 @@ export default async function AgendaPage({
   // Semana: dias com expediente ou horário de alguém (o domingo sem ninguém some)
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(stripStart, i)).filter(
     (d) =>
-      (hours ?? []).some((x) => x.weekday === weekdayOf(d)) || shownPros.some((p) => proDayCount[`${p.id}|${d}`]),
+      shownPros.some((p) => periodsOn(hours ?? [], overrides, p.id, d).length || proDayCount[`${p.id}|${d}`]),
   );
   const weekMax = Math.max(1, ...weekDays.flatMap((d) => shownPros.map((p) => proDayCount[`${p.id}|${d}`] ?? 0)));
   const weekTitle = (() => {
@@ -1347,6 +1351,17 @@ export default async function AgendaPage({
       on ? "bg-white font-semibold text-stone-900 shadow-sm dark:bg-stone-950 dark:text-stone-100" : "text-stone-600 dark:text-stone-400"
     }`;
   const proFirst = prof ? proList.find((p) => p.id === prof)?.name.split(" ")[0] : undefined;
+  // Expediente diferente neste dia (exceção): link para mudar e aviso no resumo
+  const expedienteHref = `/painel/expediente?data=${day}${(prof || myPro) ? `&prof=${prof || myPro}` : ""}`;
+  const hhmmOf = (t: string) => t.slice(0, 5);
+  const specialDay = shownPros
+    .filter((p) => hasOverride(overrides, p.id, day))
+    .map((p) => {
+      const t = periodsOn(hours ?? [], overrides, p.id, day)
+        .map((x) => `${hhmmOf(x.start_time)}–${hhmmOf(x.end_time)}`)
+        .join(" e ");
+      return shownPros.length > 1 ? `${p.name.split(" ")[0]} ${t}` : t;
+    });
 
   // Resumo do dia + atalhos (no celular fica em cima; no computador, na coluna da direita)
   const resumo = (
@@ -1363,10 +1378,21 @@ export default async function AgendaPage({
         <SumStat label="Livres" value={String(totalFree)} />
         {showMoney && <SumStat label="Previsto" value={formatPrice(expected)} />}
       </div>
-      <div className="mt-2 grid grid-cols-3 gap-2 text-xs font-medium">
+      {specialDay.length > 0 && (
+        <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          🕒 Expediente especial neste dia: {specialDay.join(" · ")}
+        </p>
+      )}
+      <div className="mt-2 grid grid-cols-2 gap-2 text-xs font-medium">
         {[
           { href: encaixeHref, icon: "⚡", label: "Encaixe", title: "Lançar um cliente atendido sem horário marcado" },
           { href: "/painel/ausencias", icon: "⛔", label: "Ausências", title: "Folgas, férias e bloqueios" },
+          {
+            href: expedienteHref,
+            icon: "🕒",
+            label: "Mudar expediente do dia",
+            title: "Trabalhar em outro horário só neste dia, sem mudar a semana",
+          },
           {
             href: livresHref(1),
             icon: "📣",
@@ -1652,7 +1678,7 @@ export default async function AgendaPage({
                     </th>
                     {weekDays.map((d) => {
                       const n = proDayCount[`${p.id}|${d}`] ?? 0;
-                      const off = !n && !(hours ?? []).some((x) => x.professional_id === p.id && x.weekday === weekdayOf(d));
+                      const off = !n && !periodsOn(hours ?? [], overrides, p.id, d).length;
                       const level = n / weekMax;
                       return (
                         <td key={d} className="p-0">

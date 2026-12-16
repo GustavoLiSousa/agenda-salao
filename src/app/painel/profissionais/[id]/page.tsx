@@ -224,7 +224,12 @@ export default async function ProfissionalPage({
           <div>
             <h2 className="font-display text-lg font-semibold">Horário de trabalho</h2>
             <p className="text-xs text-stone-500">
-              Ligue os dias em que atende e escolha entrada e saída. A pausa (almoço) é opcional.
+              Ligue os dias em que atende e escolha entrada e saída. A pausa (almoço) é opcional. Isto vale para todas
+              as semanas; para mudar só um dia (ex.: véspera de Natal), use{" "}
+              <Link href={`/painel/expediente?prof=${pro.id}`} className="text-brand-700 underline dark:text-brand-300">
+                Expediente do dia
+              </Link>
+              .
             </p>
           </div>
           <HoursEditor

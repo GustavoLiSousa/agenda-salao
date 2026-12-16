@@ -256,6 +256,15 @@ export function describe(l: AuditLog, tz: string, maps: NameMaps): { text: strin
         extra,
       };
     }
+    case "working_day_overrides": {
+      const t = `${String(row.start_time ?? "").slice(0, 5)}–${String(row.end_time ?? "").slice(0, 5)}`;
+      const dd = String(row.day ?? "");
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(dd) ? `${dd.slice(8, 10)}/${dd.slice(5, 7)}` : "";
+      return {
+        text: `${who} ${l.action === "apagou" ? "tirou o horário especial" : "definiu horário especial"} de ${pro ?? "profissional"} em ${d}: ${t}`,
+        extra,
+      };
+    }
     case "time_blocks":
       return {
         text: `${who} ${l.action === "apagou" ? "removeu a ausência" : "registrou ausência"} de ${pro ?? "profissional"}: ${when(row.starts_at, tz)} até ${when(row.ends_at, tz)}`,
