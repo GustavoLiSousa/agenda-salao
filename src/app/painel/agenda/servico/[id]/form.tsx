@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { Button, Field, Notice, Select } from "@/components/ui";
+import { ServiceOptions } from "@/components/service-options";
 import { addServiceToAppointment, type AddServiceState } from "../../actions";
 
 type Props = {
   id: string;
   tz: string;
   returnTo: string;
-  services: { id: string; name: string; price_cents: number; duration_min: number }[];
+  services: { id: string; name: string; price_cents: number; duration_min: number; category?: string | null }[];
   showMoney: boolean;
   /** onde o atendimento termina hoje (minutos desde 1970) */
   endsAtMin: number;
@@ -46,11 +47,7 @@ export function AddServiceForm({ id, tz, returnTo, services, showMoney, endsAtMi
       <input type="hidden" name="return_to" value={returnTo} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Serviço a acrescentar" name="service_id" value={service} onChange={(e) => setService(e.target.value)}>
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} · {s.duration_min} min
-            </option>
-          ))}
+          <ServiceOptions services={services} label={(s) => `${s.name} · ${s.duration_min} min`} />
         </Select>
         {showMoney && (
           <Field

@@ -26,11 +26,12 @@ export default async function EncaixePage({
     prosQuery.returns<{ id: string; name: string }[]>(),
     supabase
       .from("services")
-      .select("id, name, price_cents")
+      .select("id, name, price_cents, category")
       .eq("salon_id", salon.id)
       .eq("active", true)
+      .order("sort_order")
       .order("name")
-      .returns<{ id: string; name: string; price_cents: number }[]>(),
+      .returns<{ id: string; name: string; price_cents: number; category: string | null }[]>(),
     supabase
       .from("clients")
       .select("id, name, phone")
