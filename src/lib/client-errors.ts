@@ -21,7 +21,9 @@ export function classifyError(err: unknown): ErrorKind {
     return "versao";
   if (
     (typeof navigator !== "undefined" && navigator.onLine === false) ||
-    /^(TypeError: )?(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed|The network connection was lost\.?)$/i.test(
+    // "network error": Chrome quando a internet cai no meio da resposta (leitura do corpo);
+    // "The Internet connection appears to be offline" / "A network error occurred": Safari
+    /^(TypeError: )?(Failed to fetch|Load failed|network error|fetch failed|NetworkError when attempting to fetch resource\.?|Network request failed|The network connection was lost\.?|The Internet connection appears to be offline\.?|A network error occurred\.?)$/i.test(
       msg.trim(),
     )
   )
