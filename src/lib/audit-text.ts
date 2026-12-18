@@ -46,6 +46,7 @@ const PERM: Record<string, string> = {
   estoque: "estoque",
   clientes_editar: "editar e excluir clientes",
   acrescentar_servico: "acrescentar serviço no atendimento",
+  corrigir_pagamentos: "corrigir pagamentos",
 };
 
 const FIELD: Record<string, string> = {
@@ -80,7 +81,22 @@ const FIELD: Record<string, string> = {
   pct: "comissão %",
   fixed_cents: "comissão fixa",
   mode: "tipo de comissão",
+  discount_cents: "desconto",
+  discount_pct: "desconto %",
+  discount_reason: "motivo do desconto",
+  total_cents: "valor cobrado",
+  method1: "forma",
+  amount1_cents: "valor na forma 1",
+  method2: "segunda forma",
+  amount2_cents: "valor na forma 2",
+  tip_cents: "caixinha",
+  tip_method: "forma da caixinha",
+  free_reason: "não cobrado",
+  note: "observação",
 };
+
+const METHOD: Record<string, string> = { dinheiro: "dinheiro", pix: "Pix", debito: "débito", credito: "crédito" };
+const FREE: Record<string, string> = { pacote: "sessão de pacote", cortesia: "cortesia", outro: "outro motivo" };
 
 const SKIP = new Set([
   "id",
@@ -103,11 +119,17 @@ const SKIP = new Set([
   "extra_inside",
   "avatar_url",
   "manage_token",
+  "appointment_id",
+  "services_cents",
+  "created_by",
 ]);
 
 function val(k: string, v: unknown, tz: string): string {
   if (v === null || v === undefined || v === "") return "vazio";
   if (k === "status" && typeof v === "string") return STATUS[v] ?? v;
+  if ((k === "method1" || k === "method2" || k === "tip_method") && typeof v === "string") return METHOD[v] ?? v;
+  if (k === "free_reason" && typeof v === "string") return FREE[v] ?? v;
+  if (k === "discount_pct") return `${String(v).replace(".", ",")}%`;
   if (k.endsWith("_cents")) return money(v);
   if (typeof v === "boolean") return v ? "sim" : "não";
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) return when(v, tz);
@@ -327,6 +349,15 @@ export function describe(l: AuditLog, tz: string, maps: NameMaps): { text: strin
     }
     case "payments":
       return { text: `${who} ${l.action === "criou" ? "gerou" : "atualizou"} pagamento${para} · ${money(row.amount_cents)}`, extra: changes(l, tz) };
+    case "appointment_payments": {
+      const dia = typeof row.day === "string" ? ` (${row.day.slice(8, 10)}/${row.day.slice(5, 7)})` : "";
+      const de = `${cliente ?? "cliente"}${com}${dia}`;
+      if (l.action === "apagou") return { text: `${who} desfez a baixa do pagamento de ${de}`, extra: payExtra(before) };
+      if (l.action === "alterou") return { text: `${who} corrigiu a baixa do pagamento de ${de}`, extra: changes(l, tz) };
+      return { text: `${who} deu baixa no pagamento de ${de}`, extra: payExtra(row) };
+    }
+    case "payment_skips":
+      return { text: `${who} marcou atendido e pulou a baixa do pagamento de ${cliente ?? "cliente"}${com}`, extra };
     case "deposit_rules":
       return { text: `${who} ${l.action === "apagou" ? "tirou" : "ajustou"} a regra de sinal${servico ? ` de ${servico}` : ""}`, extra: changes(l, tz) };
   }
@@ -336,6 +367,25 @@ export function describe(l: AuditLog, tz: string, maps: NameMaps): { text: strin
 
 function notes(row: Record<string, unknown>) {
   return [row.price_cents ? money(row.price_cents) : "", row.notes ? `obs.: ${row.notes}` : ""].filter(Boolean);
+}
+/** "Pix R$ 50,00 + dinheiro R$ 30,00 · desconto R$ 8,00 (10%, cliente fiel) · caixinha R$ 10,00 (Pix)" */
+function payExtra(r: Record<string, unknown>) {
+  const m = (k: unknown) => METHOD[String(k)] ?? String(k);
+  const out: string[] = [];
+  if (r.free_reason) out.push(`não cobrado: ${FREE[String(r.free_reason)] ?? r.free_reason}`);
+  else if (r.method1)
+    out.push(
+      [`${m(r.method1)} ${money(r.amount1_cents)}`, r.method2 ? `${m(r.method2)} ${money(r.amount2_cents)}` : ""]
+        .filter(Boolean)
+        .join(" + "),
+    );
+  if (Number(r.discount_cents) > 0)
+    out.push(
+      `desconto ${money(r.discount_cents)}${r.discount_pct ? ` (${String(r.discount_pct).replace(".", ",")}%)` : ""}${r.discount_reason ? ` · motivo: ${r.discount_reason}` : ""}`,
+    );
+  if (Number(r.tip_cents) > 0) out.push(`caixinha ${money(r.tip_cents)} (${m(r.tip_method)})`);
+  if (r.note) out.push(`obs.: ${r.note}`);
+  return out;
 }
 function priceExtra(after: Record<string, unknown>) {
   return after.price_cents ? [`valor: ${money(after.price_cents)}`] : [];

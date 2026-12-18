@@ -1,5 +1,6 @@
 import type { createClient } from "@/lib/supabase/server";
 import { formatPrice } from "@/lib/format";
+import { loadDiscounts } from "@/lib/caixa";
 import { addDays, dayKey, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus, Salon } from "@/lib/types";
 
@@ -230,6 +231,8 @@ export type StatementLine = {
   service: string;
   client: string;
   priceCents: number;
+  /** desconto dado na baixa (a comissão sai sobre priceCents − discountCents) */
+  discountCents: number;
   byPackage: boolean;
   courtesy: boolean;
   /** valor gravado quando o atendimento terminou (não muda se a regra mudar) */
@@ -260,6 +263,13 @@ export type ProSummary = {
   /** bônus (somam ao saldo) */
   bonusCents: number;
   paidCents: number;
+  /** caixinhas do período (100% dele, fora da comissão) */
+  tipsCents: number;
+  tipsCount: number;
+  /** caixinha em dinheiro: já ficou com ele na hora */
+  tipsCashCents: number;
+  /** caixinha no Pix/cartão: entrou no caixa do salão e soma no saldo a repassar */
+  tipsToPassCents: number;
   balanceCents: number;
   missingRule: number;
   upcomingCount: number;
@@ -282,7 +292,8 @@ export async function freezeCommissions(supabase: Supa, salonId: string) {
 /**
  * Extrato de comissões do período (datas inclusivas, no fuso do salão).
  * Ganho do profissional = comissão dos serviços feitos + % dos produtos que ele vendeu.
- * Saldo = ganho + bônus − vales/descontos − pagamentos registrados para um período dentro deste.
+ * Saldo = ganho + caixinhas que entraram no caixa (Pix/cartão) + bônus − vales/descontos − pagamentos
+ * registrados para um período dentro deste. Caixinha em dinheiro já ficou com ele na hora.
  */
 export async function loadCommissions(
   supabase: Supa,
@@ -349,6 +360,19 @@ export async function loadCommissions(
         .returns<AdjustmentRow[]>(),
     ]);
 
+  // Desconto dado na baixa do pagamento (coluna nova: sem o SQL da baixa, fica zero)
+  const discountById = await loadDiscounts(supabase, (appts ?? []).map((r) => r.id));
+  // Caixinhas do período (tabela nova: sem o SQL da baixa, fica vazio)
+  let tipsQ = supabase
+    .from("appointment_payments")
+    .select("professional_id, tip_cents, tip_method")
+    .eq("salon_id", salon.id)
+    .gt("tip_cents", 0)
+    .gte("day", from)
+    .lte("day", to);
+  if (professionalId) tipsQ = tipsQ.eq("professional_id", professionalId);
+  const { data: tips } = await tipsQ.returns<{ professional_id: string | null; tip_cents: number; tip_method: string | null }[]>();
+
   // Sessões de pacote: entram na comissão pelo preço do serviço (o cliente já pagou no pacote).
   const doneIds = (appts ?? []).filter((r) => isDone(r, nowIso)).map((r) => r.id);
   const pkg = new Set<string>();
@@ -393,6 +417,10 @@ export async function loadCommissions(
         deductionsCents: 0,
         bonusCents: 0,
         paidCents: 0,
+        tipsCents: 0,
+        tipsCount: 0,
+        tipsCashCents: 0,
+        tipsToPassCents: 0,
         balanceCents: 0,
         missingRule: 0,
         upcomingCount: 0,
@@ -419,7 +447,9 @@ export async function loadCommissions(
       : courtesy
         ? courtesyRule()
         : ruleFor(rules, a.professional_id, a.service_id);
-    const c = frozen ? a.commission_cents : applyRule(rule, a.price_cents);
+    const discount = Math.min(a.price_cents, discountById.get(a.id) ?? 0);
+    const net = a.price_cents - discount;
+    const c = frozen ? a.commission_cents : applyRule(rule, net);
     if (!isDone(a, nowIso)) {
       p.upcomingCount += 1;
       p.upcomingCommissionCents += c ?? 0;
@@ -429,7 +459,7 @@ export async function loadCommissions(
     p.count += 1;
     if (byPackage) p.byPackage += 1;
     if (courtesy) p.courtesyCount += 1;
-    else p.producedCents += a.price_cents;
+    else p.producedCents += net;
     p.serviceCommissionCents += c ?? 0;
     if (c == null) p.missingRule += 1;
     p.lines.push({
@@ -439,6 +469,7 @@ export async function loadCommissions(
       service: a.service?.name ?? "Serviço",
       client: a.client?.name ?? "Cliente",
       priceCents: a.price_cents,
+      discountCents: discount,
       byPackage,
       courtesy,
       frozen,
@@ -466,6 +497,15 @@ export async function loadCommissions(
     p.adjustments.push(adj);
   }
 
+  for (const t of tips ?? []) {
+    if (!t.professional_id) continue;
+    const p = get(t.professional_id);
+    p.tipsCents += t.tip_cents;
+    p.tipsCount += 1;
+    if (t.tip_method === "dinheiro") p.tipsCashCents += t.tip_cents;
+    else p.tipsToPassCents += t.tip_cents;
+  }
+
   for (const pay of payouts ?? []) {
     const p = get(pay.professional_id);
     p.paidCents += pay.amount_cents;
@@ -475,7 +515,7 @@ export async function loadCommissions(
   for (const p of map.values()) {
     p.earnedCents = p.serviceCommissionCents + p.productCommissionCents;
     p.salonCents = p.producedCents - p.serviceCommissionCents;
-    p.balanceCents = p.earnedCents + p.bonusCents - p.deductionsCents - p.paidCents;
+    p.balanceCents = p.earnedCents + p.tipsToPassCents + p.bonusCents - p.deductionsCents - p.paidCents;
   }
 
   return [...map.values()].sort((a, b) => b.earnedCents - a.earnedCents || b.count - a.count || a.name.localeCompare(b.name));

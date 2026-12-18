@@ -75,6 +75,14 @@ export default async function MeusGanhosPage({ searchParams }: { searchParams: P
             hint={day?.upcomingCount ? `+ ${formatPrice(day.upcomingCommissionCents)} previsto` : "Nenhum horário pela frente"}
             tone="from-fuchsia-500 to-rose-500"
           />
+          {!!day?.tipsCents && (
+            <Live
+              label="Caixinha hoje"
+              value={formatPrice(day.tipsCents)}
+              hint={day.tipsCashCents ? `${formatPrice(day.tipsCashCents)} em dinheiro` : "Pix/cartão: entra no a receber"}
+              tone="from-lime-500 to-emerald-500"
+            />
+          )}
           <Live
             label="Produzido hoje"
             value={formatPrice(day?.producedCents ?? 0)}
@@ -92,6 +100,11 @@ export default async function MeusGanhosPage({ searchParams }: { searchParams: P
           <p className="font-display text-3xl font-semibold text-emerald-700 dark:text-emerald-400">
             {formatPrice(s.earnedCents)}
           </p>
+          {s.tipsCents > 0 && (
+            <p className="text-sm text-stone-600 dark:text-stone-400">
+              + <b>{formatPrice(s.tipsCents)}</b> de caixinha ({s.tipsCount}) · fora da comissão
+            </p>
+          )}
         </div>
         <div className="text-right text-sm">
           <p>

@@ -217,7 +217,7 @@ export async function logWalkIn(_: WalkInState, formData: FormData): Promise<Wal
   const price = parsePrice(formData.get("price"));
   if (Number.isNaN(price)) return { error: "Valor inválido." };
 
-  const { error } = await supabase.rpc("log_walk_in", {
+  const { data: walkInId, error } = await supabase.rpc("log_walk_in", {
     p_professional: String(formData.get("professional_id")),
     p_service: String(formData.get("service_id")),
     p_day: day,
@@ -235,7 +235,8 @@ export async function logWalkIn(_: WalkInState, formData: FormData): Promise<Wal
     };
 
   revalidatePath("/painel/agenda");
-  redirect(`/painel/agenda?data=${day}&ok=encaixe`);
+  // já abre a janelinha da baixa do pagamento (pode pular)
+  redirect(`/painel/agenda?data=${day}&ok=encaixe${typeof walkInId === "string" ? `&baixa=${walkInId}` : ""}`);
 }
 
 /** Apaga um encaixe lançado errado. */
@@ -290,4 +291,100 @@ export async function removeAddedService(formData: FormData) {
   if (error) back(returnTo, "erro=" + encodeURIComponent(error.message));
   revalidatePath("/painel/agenda");
   back(returnTo, "ok=servico_tirado");
+}
+
+export type PaymentState = { error?: string };
+
+const PAY_KEYS = ["dinheiro", "pix", "debito", "credito"];
+const pickMethod = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "");
+  return PAY_KEYS.includes(s) ? s : null;
+};
+const missingPaymentsSql = (code?: string) => code === "PGRST202" || code === "42883" || code === "42P01";
+
+/**
+ * Dá baixa no atendimento (ou corrige a baixa): valor dos serviços (travado),
+ * desconto à parte, forma de pagamento (uma ou duas) e caixinha do profissional.
+ * O atendimento fica como atendido.
+ */
+export async function registerPayment(_: PaymentState, formData: FormData): Promise<PaymentState> {
+  const { supabase } = await requireSalon();
+  const id = String(formData.get("id") ?? "");
+  const returnTo = safeReturn(formData.get("return_to"));
+  const free = String(formData.get("free") ?? "");
+  const freeReason = ["pacote", "cortesia", "outro"].includes(free) ? free : null;
+
+  let discount = 0;
+  let pct: number | null = null;
+  if (!freeReason && formData.get("has_discount") === "1") {
+    const services = Number(formData.get("services_cents") ?? 0);
+    if (String(formData.get("discount_mode")) === "pct") {
+      const raw = String(formData.get("discount_pct") ?? "").replace(",", ".").trim();
+      pct = raw ? Number(raw) : 0;
+      if (!Number.isFinite(pct) || pct < 0 || pct > 100) return { error: "Desconto em % precisa ser de 0 a 100." };
+      discount = Math.round((services * pct) / 100);
+      if (!pct) pct = null;
+    } else {
+      discount = parsePrice(formData.get("discount_value")) ?? 0;
+      if (Number.isNaN(discount)) return { error: "Valor do desconto inválido." };
+    }
+  }
+  let amount2 = 0;
+  const method2 = formData.get("split") === "1" ? pickMethod(formData.get("method2")) : null;
+  if (method2) {
+    amount2 = parsePrice(formData.get("amount2")) ?? 0;
+    if (Number.isNaN(amount2)) return { error: "Valor da segunda forma inválido." };
+  }
+  const tip = parsePrice(formData.get("tip")) ?? 0;
+  if (Number.isNaN(tip)) return { error: "Valor da caixinha inválido." };
+  if (formData.get("payout_done") === "1" && formData.get("payout_ok") !== "1")
+    return { error: "A comissão deste período já foi paga. Marque a confirmação para salvar." };
+
+  const { error } = await supabase.rpc("register_payment", {
+    p_appointment: id,
+    p_discount_cents: discount,
+    p_discount_pct: pct,
+    p_discount_reason: String(formData.get("discount_reason") ?? ""),
+    p_method1: freeReason ? null : pickMethod(formData.get("method1")),
+    p_method2: freeReason ? null : method2,
+    p_amount2_cents: amount2,
+    p_tip_cents: tip,
+    p_tip_method: tip > 0 ? pickMethod(formData.get("tip_method")) : null,
+    p_free_reason: freeReason,
+    p_note: String(formData.get("note") ?? ""),
+  });
+  if (error)
+    return {
+      error: missingPaymentsSql(error.code)
+        ? "Falta rodar o SQL da baixa no banco (baixa_pagamento_caixinha.sql)."
+        : error.message,
+    };
+  revalidatePath("/painel", "layout");
+  back(returnTo, "ok=baixa");
+}
+
+/** Pular: marca como atendido e deixa a baixa para depois (fica "sem baixa"). */
+export async function skipPayment(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const id = String(formData.get("id") ?? "");
+  const returnTo = safeReturn(formData.get("return_to"));
+  const { error } = await supabase.rpc("skip_payment", { p_appointment: id });
+  if (error) {
+    // banco sem o SQL da baixa: só marca atendido, como antes
+    if (!missingPaymentsSql(error.code)) back(returnTo, `erro=${encodeURIComponent(error.message)}`);
+    const { error: e2 } = await supabase.from("appointments").update({ status: "completed" }).eq("id", id);
+    if (e2) back(returnTo, `erro=${encodeURIComponent(e2.message)}`);
+  }
+  revalidatePath("/painel", "layout");
+  redirect(returnTo);
+}
+
+/** Desfaz a baixa: o atendimento continua atendido e volta a ficar "sem baixa". */
+export async function removePayment(formData: FormData) {
+  const { supabase } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const { error } = await supabase.rpc("remove_payment", { p_appointment: String(formData.get("id") ?? "") });
+  if (error) back(returnTo, `erro=${encodeURIComponent(error.message)}`);
+  revalidatePath("/painel", "layout");
+  back(returnTo, "ok=baixa_desfeita");
 }

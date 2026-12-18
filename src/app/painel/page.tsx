@@ -10,6 +10,7 @@ import { SalonCover, SalonLogo } from "@/components/salon-brand";
 import { Avatar, Card } from "@/components/ui";
 import { birthdayMessage, comeBackMessage, daysSince, leadStatus, type ClientStats } from "@/lib/clients";
 import { formatPrice, whatsappLink } from "@/lib/format";
+import { loadPending } from "@/lib/caixa";
 import { can } from "@/lib/permissions";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { hasFeature } from "@/lib/plans";
@@ -306,6 +307,10 @@ export default async function PainelPage({
     .sort((a, b) => week.indexOf(a.birthday!.slice(5)) - week.indexOf(b.birthday!.slice(5)));
 
   const { data: isAdmin } = await supabase.rpc("is_platform_admin");
+  // Atendimentos sem baixa: os de dias anteriores ficam em destaque no topo
+  const pending = onlyMine && !myPro ? [] : await loadPending(supabase, salon.id, onlyMine);
+  const pendingOld = pending.filter((r) => dayKey(r.starts_at, tz) < today);
+  const pendingToday = pending.length - pendingOld.length;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
   const proto = h.get("x-forwarded-proto") ?? "https";
@@ -332,6 +337,11 @@ export default async function PainelPage({
   const proFirst = viewedPro?.name.split(" ")[0];
 
   const notices = [
+    pendingToday > 0 && (
+      <Notify key="baixa" href="/painel/agenda/sem-baixa" n={pendingToday}>
+        {pendingToday === 1 ? "atendimento de hoje sem baixa" : "atendimentos de hoje sem baixa"}
+      </Notify>
+    ),
     isAdmin && <Notify key="adm" href="/admin/convites">🎟️ Convites para novos salões</Notify>,
     (joinRequests ?? 0) > 0 && (
       <Notify key="join" href="/painel/profissionais#pedidos" n={joinRequests ?? 0}>
@@ -457,6 +467,25 @@ export default async function PainelPage({
           </Link>
         </div>
       </section>
+
+      {/* Ficou sem baixa em dias anteriores */}
+      {pendingOld.length > 0 && (
+        <Link
+          href="/painel/agenda/sem-baixa"
+          className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <span aria-hidden className="text-xl leading-none">
+            💰
+          </span>
+          <span className="min-w-0 flex-1">
+            <b>
+              {pendingOld.length} {pendingOld.length === 1 ? "atendimento" : "atendimentos"} de dias anteriores sem baixa
+            </b>
+            <span className="block text-xs opacity-80">Registre o pagamento para o caixa e a comissão fecharem certo.</span>
+          </span>
+          <span className="shrink-0 font-semibold">Fechar ›</span>
+        </Link>
+      )}
 
       {/* Avisos que pedem ação */}
       {notices.length > 0 && <div className="flex flex-wrap gap-2">{notices}</div>}

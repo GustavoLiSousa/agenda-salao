@@ -19,6 +19,11 @@ export const PERMISSIONS = [
     hint: "Ex.: cliente marcou só corte e na hora pediu barba. Conta no valor e na comissão.",
   },
   {
+    key: "corrigir_pagamentos",
+    label: "Corrigir pagamentos",
+    hint: "Corrigir ou desfazer a baixa de outro dia ou de outro profissional. No mesmo dia, quem deu a baixa já pode corrigir.",
+  },
+  {
     key: "estoque",
     label: "Controlar estoque e vender produtos",
     hint: "Cadastrar produtos, dar entrada e registrar vendas.",
