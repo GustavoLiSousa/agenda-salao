@@ -16,6 +16,8 @@ import type { AppointmentStatus } from "@/lib/types";
 import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } from "@/lib/timeline";
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { removeFreeSlot, removeWalkIn, restoreBlock, setStatus } from "./actions";
+import { BaixaForm } from "./baixa-form";
+import { loadPayments, loadPending, paidLabel, PAYMENT_COLUMNS, type Payment } from "@/lib/caixa";
 
 export const metadata = { title: "Agenda | Agenda Inteligente" };
 
@@ -41,6 +43,10 @@ type Row = {
   professional: { name: string } | null;
   /** Marcado por outra pessoa (pai para o filho): para quem é o horário. */
   for_name?: string | null;
+  /** Baixa do pagamento (se já foi feita). */
+  payment?: Payment | null;
+  /** Já terminou e ninguém deu baixa. */
+  semBaixa?: boolean;
 };
 
 /** Nome que aparece na Agenda: "Joãozinho (de Carlos)" quando o pai marcou para o filho. */
@@ -108,6 +114,8 @@ export default async function AgendaPage({
     erro?: string;
     ok?: string;
     aba?: string;
+    baixa?: string;
+    volta?: string;
   }>;
 }) {
   const q = await searchParams;
@@ -351,6 +359,23 @@ export default async function AgendaPage({
   const salonUrl = `${proto}://${host}/${salon.slug}`;
   const nowMin = day === today ? minutesInDay(new Date().toISOString(), day, tz) : day < today ? 24 * 60 : 0;
 
+  // Baixa do pagamento: quem já pagou e quem terminou sem baixa (só a partir de quando
+  // o salão passou a controlar). Sem o SQL da baixa, a Agenda segue como antes.
+  const baixaDesde = salon.baixa_desde ?? null;
+  const payments = baixaDesde ? await loadPayments(supabase, list.map((r) => r.id)) : null;
+  const baixaOn = !!payments;
+  if (payments)
+    for (const r of list) {
+      r.payment = payments.get(r.id) ?? null;
+      r.semBaixa =
+        !r.extraOf &&
+        !r.payment &&
+        (r.status === "completed" || (r.status === "confirmed" && Date.parse(r.ends_at) <= Date.now())) &&
+        Date.parse(r.starts_at) >= Date.parse(baixaDesde!);
+    }
+  const pendingAll = baixaOn ? await loadPending(supabase, salon.id, onlyMine || (!!prof && prof === myPro)) : [];
+  const pendingShown = prof ? pendingAll.filter((x) => x.professional_id === prof) : pendingAll;
+
   const monthTitle = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     new Date(`${monthFrom}T12:00:00Z`),
   );
@@ -360,7 +385,8 @@ export default async function AgendaPage({
     return d.toISOString().slice(0, 10);
   };
   const canAddService = can(membership, "acrescentar_servico");
-  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds, canAddService };
+  const rowProps = { tz, returnTo, salonName: salon.name, salonUrl, showMoney, confirmedIds, canAddService, baixaOn };
+  const baixaHref = (id: string) => `${returnTo}&baixa=${id}`;
 
   // Lista de espera do dia: quem pediu aviso se abrir vaga. O salão pode
   // mandar a mensagem à mão pelo WhatsApp (vale mesmo sem WhatsApp automático).
@@ -594,6 +620,19 @@ export default async function AgendaPage({
                   {r.notes ? ` · Obs.: ${r.notes}` : ""}
                 </span>
               </span>
+              {baixaOn && (
+                <Link
+                  href={baixaHref(r.id)}
+                  scroll={false}
+                  className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                    r.payment
+                      ? "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-200"
+                      : "bg-amber-500 text-white"
+                  }`}
+                >
+                  {r.payment ? "Pago" : "💰 Baixa"}
+                </Link>
+              )}
               {canRemoveWalkIn(r) && (
                 <form action={removeWalkIn} className="shrink-0">
                   <input type="hidden" name="id" value={r.id} />
@@ -745,6 +784,19 @@ export default async function AgendaPage({
                     {r.notes ? ` · Obs.: ${r.notes}` : ""}
                   </span>
                 </span>
+                {baixaOn && (
+                  <Link
+                    href={baixaHref(r.id)}
+                    scroll={false}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                      r.payment
+                        ? "border border-emerald-300 text-emerald-800 dark:border-emerald-800 dark:text-emerald-200"
+                        : "bg-amber-500 text-white"
+                    }`}
+                  >
+                    {r.payment ? "Pago" : "💰 Baixa"}
+                  </Link>
+                )}
                 {(membership.role === "owner" || !onlyMine || r.professional_id === myPro) && (
                   <form action={removeWalkIn}>
                     <input type="hidden" name="id" value={r.id} />
@@ -1024,7 +1076,7 @@ export default async function AgendaPage({
   );
 
   // Painel que abre embaixo ao tocar num horário, numa vaga livre ou num bloqueio do quadro
-  const closeHref = href({});
+  const closeHref = q.volta === "sem-baixa" && q.baixa ? "/painel/agenda/sem-baixa" : href({});
   const openAppt = q.abrir ? list.find((r) => r.id === q.abrir) : undefined;
   const [livrePro, livreStart, livreEnd] = (q.livre ?? "").split("_");
   const livreDay = livrePro ? proDays.find((d) => d.p.id === livrePro) : undefined;
@@ -1033,7 +1085,67 @@ export default async function AgendaPage({
   const bloqItem = bloqDay?.items.find((i) => i.kind === "block" && i.b.id === bloqId) as
     | Extract<Item, { kind: "block" }>
     | undefined;
-  const sheetBody = openAppt ? (
+  // Janelinha da baixa (?baixa=id): carrega o atendimento, os serviços acrescentados e a baixa
+  let baixaSheet: React.ReactNode = null;
+  // veio da lista "Sem baixa": depois de salvar (ou fechar) volta para ela
+  const fromPending = q.volta === "sem-baixa";
+  if (q.baixa && baixaOn) {
+    type T = {
+      id: string;
+      status: AppointmentStatus;
+      price_cents: number;
+      extra_of: string | null;
+      starts_at: string;
+      client: { name: string | null } | null;
+      service: { name: string } | null;
+    };
+    const one = (id: string) =>
+      supabase
+        .from("appointments")
+        .select("id, status, price_cents, extra_of, starts_at, client:clients(name), service:services(name)")
+        .eq("id", id)
+        .maybeSingle<T>();
+    let { data: t } = await one(q.baixa);
+    if (t?.extra_of) t = (await one(t.extra_of)).data;
+    if (t && t.status !== "cancelled" && t.status !== "no_show") {
+      const [{ data: ex }, { data: pay }, { data: access }, { data: pkg }, { data: forRow }] = await Promise.all([
+        supabase
+          .from("appointments")
+          .select("price_cents, service:services(name)")
+          .eq("extra_of", t.id)
+          .neq("status", "cancelled")
+          .order("starts_at")
+          .returns<{ price_cents: number; service: { name: string } | null }[]>(),
+        supabase.from("appointment_payments").select(PAYMENT_COLUMNS).eq("appointment_id", t.id).maybeSingle<Payment>(),
+        supabase
+          .rpc("payment_access", { p_appointment: t.id })
+          .maybeSingle<{ can_close: boolean; can_fix: boolean; payout_done: boolean }>(),
+        supabase.from("package_uses").select("appointment_id").eq("appointment_id", t.id).is("undone_at", null).limit(1),
+        supabase.from("appointments").select("for_name").eq("id", t.id).maybeSingle<{ for_name: string | null }>(),
+      ]);
+      const lines = [
+        { name: t.service?.name ?? "Serviço", cents: t.price_cents },
+        ...(ex ?? []).map((x) => ({ name: x.service?.name ?? "Serviço", cents: x.price_cents })),
+      ];
+      const who = clientLabel({ client: { name: t.client?.name ?? null, phone: "" }, for_name: forRow?.for_name ?? null });
+      baixaSheet = (
+        <BaixaForm
+          key={t.id}
+          id={t.id}
+          returnTo={fromPending ? "/painel/agenda/sem-baixa" : returnTo}
+          title={`${who} · ${lines.map((l) => l.name).join(" + ")} · ${formatTime(t.starts_at, tz)}`}
+          lines={lines}
+          servicesCents={lines.reduce((n, l) => n + l.cents, 0)}
+          existing={pay ?? null}
+          byPackage={!!pkg?.length}
+          canFix={!!access?.can_fix}
+          payoutDone={!!access?.payout_done}
+          confirmed={t.status === "confirmed"}
+        />
+      );
+    }
+  }
+  const sheetBody = baixaSheet ?? (openAppt ? (
     <ol>
       <AppointmentRow r={openAppt} {...rowProps} showPro open walkIn={walkInIds.has(openAppt.id)} />
     </ol>
@@ -1081,7 +1193,7 @@ export default async function AgendaPage({
         </form>
       )}
     </div>
-  ) : null;
+  ) : null);
   const sheet = sheetBody && (
     <div className="fixed inset-0 z-40">
       <Link href={closeHref} scroll={false} aria-label="Fechar" className="absolute inset-0 bg-black/40" />
@@ -1281,7 +1393,11 @@ export default async function AgendaPage({
                           <span className="block truncate font-semibold">{clientLabel(i.r)}</span>
                           <span className="block truncate text-xs text-stone-500">
                             {i.r.service?.name} · até {fromMin(Math.min(i.end, 1439))}
-                            {i.r.status === "completed"
+                            {i.r.semBaixa
+                              ? " · sem baixa"
+                              : i.r.payment
+                                ? " · pago"
+                                : i.r.status === "completed"
                               ? " · atendido"
                               : i.r.status === "no_show"
                                 ? " · faltou"
@@ -1327,7 +1443,22 @@ export default async function AgendaPage({
                         </svg>
                       </a>
                     )}
-                    {i.kind === "appt" && i.r.status === "confirmed" && (
+                    {i.kind === "appt" && baixaOn && (i.r.semBaixa || (i.r.status === "confirmed" && !i.r.extraOf)) && (
+                      <Link
+                        href={baixaHref(i.r.id)}
+                        scroll={false}
+                        aria-label={i.r.semBaixa ? "Dar baixa no pagamento" : "Marcar como atendido"}
+                        title={i.r.semBaixa ? "Sem baixa: registrar o pagamento" : "Atendido"}
+                        className={`flex h-9 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold ${
+                          i.r.semBaixa
+                            ? "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+                            : "w-9 border-emerald-300 bg-white text-emerald-700 dark:border-emerald-800 dark:bg-stone-900 dark:text-emerald-300"
+                        }`}
+                      >
+                        {i.r.semBaixa ? "💰" : "✓"}
+                      </Link>
+                    )}
+                    {i.kind === "appt" && !baixaOn && i.r.status === "confirmed" && (
                       <form action={setStatus}>
                         <input type="hidden" name="id" value={i.r.id} />
                         <input type="hidden" name="status" value="completed" />
@@ -1399,6 +1530,18 @@ export default async function AgendaPage({
         <SumStat label="Livres" value={String(totalFree)} />
         {showMoney && <SumStat label="Previsto" value={formatPrice(expected)} />}
       </div>
+      {pendingShown.length > 0 && (
+        <Link
+          href="/painel/agenda/sem-baixa"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+        >
+          <span>
+            💰 <b>{pendingShown.length}</b> {pendingShown.length === 1 ? "atendimento sem baixa" : "atendimentos sem baixa"}
+            {pendingShown.some((x) => dayKey(x.starts_at, tz) !== today) ? " (inclui dias anteriores)" : ""}
+          </span>
+          <span className="shrink-0 font-semibold">Ver ›</span>
+        </Link>
+      )}
       {specialDay.length > 0 && (
         <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           🕒 Expediente especial neste dia: {specialDay.join(" · ")}
@@ -1533,6 +1676,10 @@ export default async function AgendaPage({
                       ? "Serviço acrescentado. Ele já conta no valor e na comissão."
                       : q.ok === "servico_tirado"
                         ? "Serviço acrescentado foi tirado."
+                        : q.ok === "baixa"
+                          ? "Baixa registrada. Para corrigir, toque em \u201cPago\u201d no horário."
+                          : q.ok === "baixa_desfeita"
+                            ? "Baixa desfeita. O atendimento voltou para \u201csem baixa\u201d."
                         : "Horário agendado."}
         </Notice>
       )}
@@ -1842,7 +1989,10 @@ function AppointmentRow({
   open = false,
   walkIn = false,
   canAddService = false,
+  baixaOn = false,
 }: {
+  /** O salão já controla a baixa do pagamento (SQL rodado). */
+  baixaOn?: boolean;
   open?: boolean;
   /** Pode acrescentar serviço no atendimento (dono ou permissão liberada). */
   canAddService?: boolean;
@@ -1859,6 +2009,7 @@ function AppointmentRow({
 }) {
   const st = STATUS[r.status];
   const name = r.client?.name ?? "Cliente";
+  const baixaHref = `${returnTo}${returnTo.includes("?") ? "&" : "?"}baixa=${r.id}`;
   const label = clientLabel(r);
   const action = (status: AppointmentStatus, label: string, cls = "") => (
     <form action={setStatus}>
@@ -1905,8 +2056,16 @@ function AppointmentRow({
               ✓ confirmou
             </span>
           )}
-          {r.status !== "confirmed" && (
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${st.pill}`}>{st.label}</span>
+          {r.semBaixa ? (
+            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+              Sem baixa
+            </span>
+          ) : (
+            r.status !== "confirmed" && (
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${st.pill}`}>
+                {r.payment ? "Pago" : st.label}
+              </span>
+            )
           )}
           <span className="text-stone-400 transition group-open:rotate-90" aria-hidden>
             ›
@@ -1945,10 +2104,33 @@ function AppointmentRow({
             )}
             {r.status === "confirmed" && !r.extraOf && (
               <>
-                {action("completed", "✓ Atendido", "text-emerald-700 dark:text-emerald-300")}
+                {baixaOn ? (
+                  <Link
+                    href={baixaHref}
+                    scroll={false}
+                    className="rounded-lg border border-emerald-400 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-700 dark:bg-stone-900 dark:text-emerald-300"
+                  >
+                    ✓ Atendido
+                  </Link>
+                ) : (
+                  action("completed", "✓ Atendido", "text-emerald-700 dark:text-emerald-300")
+                )}
                 {action("no_show", "Faltou")}
                 {action("cancelled", "Desmarcar", "text-red-600")}
               </>
+            )}
+            {baixaOn && r.status === "completed" && !r.extraOf && (
+              <Link
+                href={baixaHref}
+                scroll={false}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                  r.payment
+                    ? "border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+                    : "bg-amber-500 text-white"
+                }`}
+              >
+                {r.payment ? paidLabel(r.payment) : "💰 Dar baixa"}
+              </Link>
             )}
             {r.status === "completed" && r.client?.phone && (
               <a

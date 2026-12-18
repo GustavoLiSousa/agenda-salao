@@ -61,6 +61,19 @@ export function Statement({
           }
         />
         <Stat label="Ficou para o salão" value={formatPrice(Math.max(0, s.salonCents))} hint="Serviços menos a comissão" />
+        {s.tipsCents > 0 && (
+          <Stat
+            label="Caixinhas"
+            value={<span className="text-emerald-700 dark:text-emerald-400">{formatPrice(s.tipsCents)}</span>}
+            hint={[
+              `${s.tipsCount} ${s.tipsCount === 1 ? "caixinha" : "caixinhas"}, 100% do profissional`,
+              s.tipsCashCents ? `${formatPrice(s.tipsCashCents)} em dinheiro (já com ele)` : "",
+              s.tipsToPassCents ? `${formatPrice(s.tipsToPassCents)} no Pix/cartão (entra no a receber)` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+        )}
         <Stat
           label="Já pago"
           value={formatPrice(s.paidCents)}
@@ -69,8 +82,14 @@ export function Statement({
         <Stat
           label={s.balanceCents >= 0 ? "A receber" : "Pago a mais"}
           hint={
-            s.deductionsCents || s.bonusCents
-              ? `Já com ${s.deductionsCents ? `− ${formatPrice(s.deductionsCents)} de vales` : ""}${s.deductionsCents && s.bonusCents ? " e " : ""}${s.bonusCents ? `+ ${formatPrice(s.bonusCents)} de bônus` : ""}`
+            s.deductionsCents || s.bonusCents || s.tipsToPassCents
+              ? `Já com ${[
+                  s.deductionsCents ? `− ${formatPrice(s.deductionsCents)} de vales` : "",
+                  s.bonusCents ? `+ ${formatPrice(s.bonusCents)} de bônus` : "",
+                  s.tipsToPassCents ? `+ ${formatPrice(s.tipsToPassCents)} de caixinha` : "",
+                ]
+                  .filter(Boolean)
+                  .join(" e ")}`
               : undefined
           }
           value={
@@ -163,7 +182,18 @@ export function Statement({
                     </td>
                     <td className="max-w-[10rem] truncate px-2 py-2 text-stone-600 dark:text-stone-400">{l.client}</td>
                     <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
-                      {l.courtesy ? <s className="text-stone-400">{formatPrice(l.priceCents)}</s> : formatPrice(l.priceCents)}
+                      {l.courtesy ? (
+                        <s className="text-stone-400">{formatPrice(l.priceCents)}</s>
+                      ) : l.discountCents ? (
+                        <>
+                          {formatPrice(l.priceCents - l.discountCents)}
+                          <span className="block text-[10px] text-amber-700 dark:text-amber-400">
+                            − {formatPrice(l.discountCents)} desc.
+                          </span>
+                        </>
+                      ) : (
+                        formatPrice(l.priceCents)
+                      )}
                     </td>
                     <td
                       className="whitespace-nowrap px-2 py-2 text-right text-xs text-stone-500"

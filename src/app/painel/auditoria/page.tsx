@@ -32,6 +32,8 @@ const ENTITY: Record<string, string> = {
   professional_commissions: "Comissão",
   service_commissions: "Comissão por serviço",
   commission_payouts: "Pagamento de comissão",
+  appointment_payments: "Baixa de pagamento",
+  payment_skips: "Baixa pulada",
   commission_adjustments: "Vale / bônus",
   salon_commission_settings: "Regra da casa",
   house_service_commissions: "Regra da casa por serviço",

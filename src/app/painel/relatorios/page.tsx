@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar, Card } from "@/components/ui";
 import { formatPrice } from "@/lib/format";
 import { loadReport, PERIODS, type ReportQuery } from "@/lib/reports";
+import { loadCaixa, PAY_METHODS, type CaixaSummary } from "@/lib/caixa";
 import { requireSalon } from "@/lib/session";
 import { shortDay } from "@/lib/time";
 import { PrintButton } from "./print-button";
@@ -80,6 +81,20 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   }
   const r = await loadReport(supabase, membership, q);
   const { period, summary: s, showMoney, onlyMine } = r;
+  // Caixa por forma de pagamento: hoje, este mês e o período escolhido (se for outro)
+  const mineId = onlyMine ? (membership.professional_id ?? "00000000-0000-0000-0000-000000000000") : undefined;
+  const monthFrom = `${period.today.slice(0, 7)}-01`;
+  const caixaCols: { label: string; c: CaixaSummary | null }[] = showMoney
+    ? await Promise.all([
+        loadCaixa(supabase, membership.salon.id, period.today, period.today, mineId).then((c) => ({ label: "Hoje", c })),
+        loadCaixa(supabase, membership.salon.id, monthFrom, period.today, mineId).then((c) => ({ label: "Este mês", c })),
+        ...(period.key !== "hoje" && period.key !== "mes"
+          ? [loadCaixa(supabase, membership.salon.id, period.from, period.to, mineId).then((c) => ({ label: "Período", c }))]
+          : []),
+      ])
+    : [];
+  const caixaOn = caixaCols.length > 0 && caixaCols.every((x) => x.c);
+  const caixaPeriod = caixaOn ? (caixaCols[2] ?? (period.key === "hoje" ? caixaCols[0] : caixaCols[1])).c! : null;
   const money = (c: number) => (showMoney ? formatPrice(c) : "—");
   const qs = new URLSearchParams({ p: period.key, ...(period.key === "personalizado" ? { de: period.from, ate: period.to } : {}) });
   const rangeLabel = period.from === period.to ? longDate(period.from) : `${longDate(period.from)} a ${longDate(period.to)}`;
@@ -198,6 +213,94 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
           {formatPrice(s.packagesCents)}). Sessões usadas de pacote não entram de novo, porque já foram pagas na venda.
           Comparação com {shortDay(period.prevFrom)} a {shortDay(period.prevTo)}.
         </p>
+      )}
+
+      {/* Caixa: o que entrou por forma de pagamento (baixas) e as caixinhas */}
+      {caixaOn && (
+        <Card className="p-0">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 sm:px-5">
+            <h2 className="font-display text-lg font-semibold">Caixa por forma de pagamento</h2>
+            <Link href="/painel/agenda/sem-baixa" className="text-xs font-semibold text-amber-700 underline dark:text-amber-400">
+              Ver sem baixa
+            </Link>
+          </div>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[420px] text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-stone-500">
+                <tr className="border-b border-stone-100 dark:border-stone-800">
+                  <th className="px-4 py-2 font-medium sm:px-5">Forma</th>
+                  {caixaCols.map((col) => (
+                    <th key={col.label} className="px-2 py-2 text-right font-medium last:pr-4 sm:last:pr-5">
+                      {col.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PAY_METHODS.map((m) => (
+                  <tr key={m.key} className="border-b border-stone-100 dark:border-stone-800">
+                    <td className="px-4 py-2 sm:px-5">
+                      {m.icon} {m.label}
+                    </td>
+                    {caixaCols.map((col) => (
+                      <td key={col.label} className="px-2 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5">
+                        {formatPrice(col.c!.services[m.key])}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr className="border-b border-stone-100 font-semibold dark:border-stone-800">
+                  <td className="px-4 py-2 sm:px-5">Serviços recebidos</td>
+                  {caixaCols.map((col) => (
+                    <td key={col.label} className="px-2 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5">
+                      {formatPrice(col.c!.servicesTotal)}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="border-b border-stone-100 text-stone-600 dark:border-stone-800 dark:text-stone-400">
+                  <td className="px-4 py-2 sm:px-5">Descontos dados</td>
+                  {caixaCols.map((col) => (
+                    <td key={col.label} className="px-2 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5">
+                      {col.c!.discountsCents ? `− ${formatPrice(col.c!.discountsCents)}` : "—"}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="text-emerald-800 dark:text-emerald-300">
+                  <td className="px-4 py-2 sm:px-5">+ Caixinhas (dos profissionais)</td>
+                  {caixaCols.map((col) => (
+                    <td key={col.label} className="px-2 py-2 text-right tabular-nums last:pr-4 sm:last:pr-5">
+                      {formatPrice(col.c!.tipsTotal)}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="px-4 pb-4 pt-2 text-xs text-stone-500 sm:px-5">
+            Só entra aqui o que teve baixa. Caixinha é 100% do profissional e fica fora do faturamento e da comissão.
+            {caixaPeriod && caixaPeriod.freeCount > 0 ? ` ${caixaPeriod.freeCount} baixa(s) sem cobrança (pacote/cortesia).` : ""}
+          </p>
+          {caixaPeriod && caixaPeriod.tipsByPro.length > 0 && (
+            <div className="border-t border-stone-100 px-4 py-3 sm:px-5 dark:border-stone-800">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-500">
+                Caixinhas por profissional · {period.key === "hoje" ? "hoje" : period.key === "mes" ? "este mês" : "período"}
+              </h3>
+              <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+                {caixaPeriod.tipsByPro.map((t) => (
+                  <li key={t.id} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate">
+                      {t.name} <span className="text-xs text-stone-500">({t.count})</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      <b>{formatPrice(t.cents)}</b>
+                      {t.cashCents ? <span className="text-xs text-stone-500"> · {formatPrice(t.cashCents)} em dinheiro</span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
       )}
 
       {/* Gráfico */}

@@ -244,8 +244,13 @@ export function BottomNav({ access }: { access: NavAccess }) {
             const on = active(n.href);
             return (
               <Link key={n.href} href={n.href} className={tab(on)}>
-                <span className={pill(on)}>
+                <span className={`relative ${pill(on)}`}>
                   <Icon d={n.icon} />
+                  {!!access.badges?.[n.href] && (
+                    <span className="absolute -right-0.5 -top-1 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold leading-4 text-white">
+                      {access.badges[n.href]}
+                    </span>
+                  )}
                 </span>
                 <span className="w-full truncate px-0.5 text-center">{n.label}</span>
               </Link>

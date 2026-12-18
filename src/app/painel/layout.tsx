@@ -10,6 +10,7 @@ import { vapidPublicKey } from "@/lib/push";
 import { can } from "@/lib/permissions";
 import { NAV_FEATURE, hasFeature } from "@/lib/plans";
 import { getSalonPlan, isPlatformAdmin, requireUser } from "@/lib/session";
+import { loadPending } from "@/lib/caixa";
 import { supportCounts } from "@/lib/support";
 import { switchSalon } from "./trocar-salao";
 
@@ -19,7 +20,9 @@ export default async function PainelLayout({ children }: { children: React.React
   const { supabase, user, membership, memberships } = await requireUser();
   const owner = membership?.role === "owner";
   const stock = !!membership && can(membership, "estoque");
-  const [plan, admin, { data: license }, { count: unread }, support, { count: lowStock }] = await Promise.all([
+  // atendimentos sem baixa: quem atende vê os seus; dono e recepção, os do salão
+  const seeAll = !!membership && can(membership, "agenda_equipe");
+  const [plan, admin, { data: license }, { count: unread }, support, { count: lowStock }, pending] = await Promise.all([
     membership ? getSalonPlan(membership.salon.id) : Promise.resolve(null),
     isPlatformAdmin(),
     owner
@@ -41,6 +44,9 @@ export default async function PainelLayout({ children }: { children: React.React
           .eq("salon_id", membership!.salon.id)
           .eq("low", true)
       : Promise.resolve({ count: 0 }),
+    membership && (seeAll || membership.professional_id)
+      ? loadPending(supabase, membership.salon.id, !seeAll)
+      : Promise.resolve([]),
   ]);
   const s = membership?.salon;
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
@@ -57,7 +63,10 @@ export default async function PainelLayout({ children }: { children: React.React
     perms: membership?.permissions ?? [],
     admin,
     pro: !!membership?.professional_id,
-    badges: { "/painel/estoque": locked.includes("/painel/estoque") ? 0 : (lowStock ?? 0) },
+    badges: {
+      "/painel/estoque": locked.includes("/painel/estoque") ? 0 : (lowStock ?? 0),
+      "/painel/agenda": pending.length,
+    },
     locked,
   };
   const alert = owner ? licenseAlert(license) : null;

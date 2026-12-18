@@ -3,6 +3,7 @@ import type { Membership } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { applyRule, houseRule, loadRules, proRule, ruleFor, shortRule } from "@/lib/commissions";
 import { leadStatus, type ClientStats } from "@/lib/clients";
+import { loadDiscounts } from "@/lib/caixa";
 import { addDays, dayKey, isValidDay, todayIn, zonedToDate } from "@/lib/time";
 import type { AppointmentStatus } from "@/lib/types";
 
@@ -179,10 +180,14 @@ export async function loadReport(supabase: Supa, membership: Membership, q: Repo
   const isDone = (r: { status: AppointmentStatus; ends_at: string }) =>
     r.status === "completed" || (r.status === "confirmed" && r.ends_at < nowIso);
 
+  // Desconto dado na baixa do pagamento: sai do faturamento e da base da comissão.
+  const disc = await loadDiscounts(supabase, [...(cur ?? []), ...(prev ?? [])].map((r) => r.id));
+  const net = <T extends { id: string; price_cents: number }>(r: T): T =>
+    disc.has(r.id) ? { ...r, price_cents: Math.max(0, r.price_cents - (disc.get(r.id) ?? 0)) } : r;
   // Cortesia/permuta não é faturamento: conta como R$ 0,00 (a comissão usa o preço de tabela).
-  const listPrice = new Map((cur ?? []).map((r) => [r.id, r.price_cents]));
-  const curRows = (cur ?? []).map((r) => (r.courtesy ? { ...r, price_cents: 0 } : r));
-  const prevRows = (prev ?? []).map((r) => (r.courtesy ? { ...r, price_cents: 0 } : r));
+  const listPrice = new Map((cur ?? []).map((r) => [r.id, net(r).price_cents]));
+  const curRows = (cur ?? []).map((r) => (r.courtesy ? { ...r, price_cents: 0 } : net(r)));
+  const prevRows = (prev ?? []).map((r) => (r.courtesy ? { ...r, price_cents: 0 } : net(r)));
   const [pkgIds, prevPkgIds] = await Promise.all([
     packageApptIds(
       supabase,

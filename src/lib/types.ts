@@ -13,6 +13,8 @@ export type Salon = {
   logo_url: string | null;
   cover_url?: string | null;
   timezone: string;
+  /** desde quando o salão controla a baixa do pagamento (vazio = SQL da baixa não rodou) */
+  baixa_desde?: string | null;
   cancel_min_hours: number;
   inactive_after_days: number;
   loyalty_visits: number | null;
