@@ -15,7 +15,7 @@ function cents(v: string) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-function MethodPicker({
+export function MethodPicker({
   name,
   value,
   onChange,
