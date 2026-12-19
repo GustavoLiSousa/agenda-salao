@@ -388,3 +388,42 @@ export async function removePayment(formData: FormData) {
   revalidatePath("/painel", "layout");
   back(returnTo, "ok=baixa_desfeita");
 }
+
+export type BulkPaymentState = { error?: string; failed?: { id: string; error: string }[]; done?: number };
+
+/**
+ * Baixa em massa: vários atendimentos de uma vez, todos na mesma forma de pagamento,
+ * pelo valor cheio (sem desconto nem caixinha). Cada um passa pelas mesmas regras
+ * da baixa normal (register_payment); os que falharem voltam com o motivo.
+ */
+export async function registerPaymentsBulk(_: BulkPaymentState, formData: FormData): Promise<BulkPaymentState> {
+  const { supabase } = await requireSalon();
+  const returnTo = safeReturn(formData.get("return_to"));
+  const method = pickMethod(formData.get("method"));
+  const ids = [...new Set(formData.getAll("ids").map(String).filter(Boolean))].slice(0, 300);
+  if (!ids.length) return { error: "Selecione pelo menos um atendimento." };
+  if (!method) return { error: "Escolha a forma de pagamento." };
+
+  const failed: { id: string; error: string }[] = [];
+  let done = 0;
+  for (let i = 0; i < ids.length; i += 8) {
+    const res = await Promise.all(
+      ids.slice(i, i + 8).map((id) =>
+        supabase.rpc("register_payment", {
+          p_appointment: id,
+          p_discount_cents: 0,
+          p_method1: method,
+          p_tip_cents: 0,
+        }),
+      ),
+    );
+    res.forEach(({ error }, k) => {
+      if (!error) done += 1;
+      else if (missingPaymentsSql(error.code)) failed.push({ id: ids[i + k], error: "Falta rodar o SQL da baixa." });
+      else failed.push({ id: ids[i + k], error: error.message });
+    });
+  }
+  revalidatePath("/painel", "layout");
+  if (failed.length) return { done, failed };
+  back(returnTo, `ok=baixa_massa&n=${done}`);
+}
