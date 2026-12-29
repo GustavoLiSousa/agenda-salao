@@ -5,7 +5,8 @@ import { SalonBanner, SalonLogo } from "@/components/salon-brand";
 import { SalonSwitcher } from "@/components/salon-switcher";
 import { BottomNav, SideNav } from "@/components/painel-nav";
 import { LiveAlerts, PushPrompt } from "@/components/avisos";
-import { licenseAlert } from "@/lib/license";
+import { whatsappLink } from "@/lib/format";
+import { licenseAlert, licenseContactMessage } from "@/lib/license";
 import { vapidPublicKey } from "@/lib/push";
 import { can } from "@/lib/permissions";
 import { NAV_FEATURE, hasFeature } from "@/lib/plans";
@@ -70,6 +71,10 @@ export default async function PainelLayout({ children }: { children: React.React
     locked,
   };
   const alert = owner ? licenseAlert(license) : null;
+  // número do administrador (sem o SQL ou sem número salvo, a faixa fica sem o botão)
+  const { data: contact } = alert
+    ? await supabase.from("platform_settings").select("whatsapp").maybeSingle<{ whatsapp: string | null }>()
+    : { data: null };
   return (
     <div className="min-h-screen pb-24 md:pb-10">
       <header className="print:hidden sticky top-0 z-20 border-b border-stone-200/80 bg-[var(--background)]/90 backdrop-blur dark:border-stone-800">
@@ -131,7 +136,17 @@ export default async function PainelLayout({ children }: { children: React.React
                 : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
             }`}
           >
-            {alert.text}
+            <p>{alert.text}</p>
+            {contact?.whatsapp && license && s && (
+              <a
+                href={whatsappLink(contact.whatsapp, licenseContactMessage(s.name, license))}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+              >
+                Falar no WhatsApp
+              </a>
+            )}
           </div>
         )}
         {membership && <PushPrompt publicKey={vapidPublicKey()} />}

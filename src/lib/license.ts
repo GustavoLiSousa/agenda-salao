@@ -57,3 +57,12 @@ export function licenseAlert(l: { status: string; next_due: string | null } | nu
   if (d <= 5) return { kind: "warn", text: `${what} vence ${d === 0 ? "hoje" : `em ${d} dia${d === 1 ? "" : "s"} (${when})`}.` } as const;
   return null;
 }
+
+/** Mensagem pronta que o dono manda ao administrador pelo botão da faixa. */
+export function licenseContactMessage(salonName: string, l: { status: string; next_due: string | null }, today = todayBR()) {
+  const what = l.status === "teste" ? "o período de teste" : "a licença";
+  if (l.status === "suspensa") return `Olá! Sou do salão "${salonName}". Quero regularizar a licença da Agenda Inteligente, que está suspensa.`;
+  const [y, m, d] = (l.next_due ?? "").split("-");
+  const when = y ? ` (${l.next_due! < today ? "venceu" : "vence"} em ${d}/${m}/${y})` : "";
+  return `Olá! Sou do salão "${salonName}". Quero falar sobre ${what} da Agenda Inteligente${when}.`;
+}

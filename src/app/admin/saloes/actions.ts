@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CYCLES, LICENSE_STATUS } from "@/lib/license";
+import { cleanPhone, isValidPhone } from "@/lib/phone";
 import { FEATURE_KEYS } from "@/lib/plans";
 import { requireAdmin } from "@/lib/session";
 
@@ -20,6 +21,22 @@ function toCents(raw: FormDataEntryValue | null): number | null | "invalido" {
 }
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+/** Salva o WhatsApp do administrador que aparece na faixa de licença do dono. Vazio = sem botão. */
+export async function savePlatformWhatsapp(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const phone = cleanPhone(formData.get("whatsapp"));
+  const fail = (m: string): never => redirect(`/admin/saloes?erro=${encodeURIComponent(m)}`);
+  if (phone && !isValidPhone(phone)) fail("Número inválido. Use o DDD e o número. Ex.: (11) 98888-7777");
+  const { data, error } = await supabase
+    .from("platform_settings")
+    .update({ whatsapp: phone ? `55${phone}` : null, updated_at: new Date().toISOString() })
+    .eq("id", true)
+    .select("id");
+  if (error || !data?.length) fail("Não consegui salvar. Confira se o arquivo whatsapp_do_adm.sql já rodou no Supabase.");
+  revalidatePath("/painel", "layout");
+  redirect("/admin/saloes?ok=whatsapp");
+}
 
 /** Salva valor, ciclo, vencimento, situação e observações da licença. */
 export async function saveLicense(formData: FormData) {

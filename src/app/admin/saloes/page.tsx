@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Badge, Card, Notice, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Field, Notice, PageHeader } from "@/components/ui";
 import { TONE, fmtDate, type AdminSalon, listRpc } from "@/lib/admin";
-import { formatPrice } from "@/lib/format";
+import { formatPhone, formatPrice } from "@/lib/format";
 import { CYCLES, paymentSituation } from "@/lib/license";
 import { requireAdmin } from "@/lib/session";
+import { savePlatformWhatsapp } from "./actions";
 
 export const metadata = { title: "Salões e licenças | Agenda Inteligente" };
 
@@ -14,10 +15,13 @@ const FILTERS = [
   { key: "ativa", label: "Ativos" },
 ];
 
-export default async function AdminSaloes({ searchParams }: { searchParams: Promise<{ f?: string; q?: string }> }) {
-  const { f = "", q = "" } = await searchParams;
+export default async function AdminSaloes({ searchParams }: { searchParams: Promise<{ f?: string; q?: string; ok?: string; erro?: string }> }) {
+  const { f = "", q = "", ok, erro } = await searchParams;
   const { supabase } = await requireAdmin();
-  const { data, error } = await listRpc<AdminSalon>(supabase, "admin_salons");
+  const [{ data, error }, { data: contact }] = await Promise.all([
+    listRpc<AdminSalon>(supabase, "admin_salons"),
+    supabase.from("platform_settings").select("whatsapp").maybeSingle<{ whatsapp: string | null }>(),
+  ]);
   const term = q.trim().toLowerCase();
   const rows = (data ?? [])
     .map((s) => ({ s, sit: paymentSituation(s) }))
@@ -35,6 +39,27 @@ export default async function AdminSaloes({ searchParams }: { searchParams: Prom
     <main className="flex flex-col gap-4">
       <PageHeader title="Salões e licenças" subtitle="Quanto cada salão paga, quando vence e se está em dia." />
       {error && <Notice kind="error">Não consegui carregar: {error.message}</Notice>}
+      {ok === "whatsapp" && <Notice kind="success">WhatsApp salvo.</Notice>}
+      {erro && <Notice kind="error">{erro}</Notice>}
+      <Card>
+        <form action={savePlatformWhatsapp} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <Field
+              label="Seu WhatsApp no aviso de licença"
+              name="whatsapp"
+              type="tel"
+              inputMode="tel"
+              defaultValue={formatPhone(contact?.whatsapp)}
+              placeholder="(11) 98888-7777"
+            />
+          </div>
+          <Button>Salvar número</Button>
+        </form>
+        <p className="mt-2 text-xs text-stone-500">
+          Quando a licença está vencendo, vencida ou suspensa, o proprietário vê o botão &quot;Falar no WhatsApp&quot;, que abre a
+          conversa com este número. Vazio = sem botão.
+        </p>
+      </Card>
       <form className="flex flex-wrap gap-2">
         <input type="hidden" name="f" value={f} />
         <input
