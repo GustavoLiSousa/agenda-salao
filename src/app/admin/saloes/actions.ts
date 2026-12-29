@@ -63,6 +63,22 @@ export async function saveLicense(formData: FormData) {
   back(id, "ok=licenca");
 }
 
+/** Libera, restringe ou bloqueia o salão. Só acontece por esta tela, nunca por vencimento. */
+export async function setSalonAccess(formData: FormData) {
+  const { supabase } = await requireAdmin();
+  const id = String(formData.get("salon_id") ?? "");
+  const level = String(formData.get("level") ?? "");
+  if (!["liberado", "restrito", "bloqueado"].includes(level)) back(id, "erro=" + encodeURIComponent("Opção inválida."));
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from("salon_licenses")
+    .upsert({ salon_id: id, access_level: level, access_changed_at: now, updated_at: now });
+  if (error)
+    back(id, "erro=" + encodeURIComponent("Não consegui mudar o acesso. Confira se o arquivo bloqueio_manual_salao.sql já rodou no Supabase."));
+  revalidatePath("/admin", "layout");
+  back(id, `ok=acesso-${level}`);
+}
+
 /** Registra um pagamento recebido e empurra o vencimento um ciclo para frente. */
 export async function registerPayment(formData: FormData) {
   const { supabase } = await requireAdmin();

@@ -59,6 +59,8 @@ export type NavAccess = {
   badges?: Record<string, number>;
   /** Telas fora do plano do salão: o dono vê com cadeado, a equipe não vê. */
   locked?: string[];
+  /** Acesso restrito pelo administrador: só estes itens aparecem. */
+  only?: string[];
 };
 
 const isLocked = (access: NavAccess, href: string) => !!access.locked?.includes(href);
@@ -72,9 +74,11 @@ function Lock() {
 }
 
 /** O funcionário vê Início, Agenda, Clientes e o que o dono liberou. */
-const visible = ({ owner, perms, admin, pro, locked }: NavAccess) =>
+const visible = ({ owner, perms, admin, pro, locked, only }: NavAccess) =>
   NAV.filter((n) =>
-    !owner && locked?.includes(n.href)
+    only && !only.includes(n.href)
+      ? false
+      : !owner && locked?.includes(n.href)
       ? false
       : "adminOnly" in n
       ? !!admin

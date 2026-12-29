@@ -5,6 +5,7 @@ import { SalonBanner, SalonLogo } from "@/components/salon-brand";
 import { SalonSwitcher } from "@/components/salon-switcher";
 import { BottomNav, SideNav } from "@/components/painel-nav";
 import { LiveAlerts, PushPrompt } from "@/components/avisos";
+import { getSalonAccess } from "@/lib/access";
 import { whatsappLink } from "@/lib/format";
 import { licenseAlert, licenseContactMessage } from "@/lib/license";
 import { vapidPublicKey } from "@/lib/push";
@@ -50,6 +51,7 @@ export default async function PainelLayout({ children }: { children: React.React
       : Promise.resolve([]),
   ]);
   const s = membership?.salon;
+  const { level, contact: adminPhone } = s ? await getSalonAccess(s.id) : { level: "liberado", contact: null };
   const salon = s ? { name: s.name, logo_url: s.logo_url, cover_url: s.cover_url ?? null } : null;
   // telas que o plano do salão não libera (quem atende ainda vê os próprios ganhos em Relatórios)
   const locked = Object.entries(NAV_FEATURE)
@@ -69,8 +71,10 @@ export default async function PainelLayout({ children }: { children: React.React
       "/painel/agenda": pending.length,
     },
     locked,
+    only: level === "restrito" ? ["/painel/agenda", "/suporte", "/admin"] : undefined,
   };
-  const alert = owner ? licenseAlert(license) : null;
+  // restrito ou bloqueado tem aviso próprio
+  const alert = owner && level === "liberado" ? licenseAlert(license) : null;
   // número do administrador (sem o SQL ou sem número salvo, a faixa fica sem o botão)
   const { data: contact } = alert
     ? await supabase.from("platform_settings").select("whatsapp").maybeSingle<{ whatsapp: string | null }>()
@@ -102,7 +106,7 @@ export default async function PainelLayout({ children }: { children: React.React
             )}
           </Link>
           <div className="flex shrink-0 items-center gap-3">
-            {membership && <LiveAlerts userId={user.id} initialUnread={unread ?? 0} />}
+            {membership && level === "liberado" && <LiveAlerts userId={user.id} initialUnread={unread ?? 0} />}
             {membership && memberships.length > 1 && (
               <SalonSwitcher
                 current={membership.salon.id}
@@ -122,7 +126,7 @@ export default async function PainelLayout({ children }: { children: React.React
         </div>
       </header>
       <div className="mx-auto flex max-w-7xl gap-6 px-4">
-        {membership && (
+        {membership && level !== "bloqueado" && (
           <aside className="print:hidden sticky top-[65px] hidden h-[calc(100vh-65px)] w-56 shrink-0 overflow-y-auto border-r border-stone-200/80 py-5 pr-4 md:block dark:border-stone-800">
             <SideNav access={access} />
           </aside>
@@ -149,7 +153,25 @@ export default async function PainelLayout({ children }: { children: React.React
             )}
           </div>
         )}
-        {membership && <PushPrompt publicKey={vapidPublicKey()} />}
+        {level === "restrito" && s && (
+          <div className="print:hidden mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+            <p>
+              O acesso do salão está restrito: a agenda fica só para consulta e o link não aceita agendamentos novos. Os
+              horários já marcados continuam valendo.
+            </p>
+            {owner && adminPhone && (
+              <a
+                href={whatsappLink(adminPhone, `Olá! Sou do salão "${s.name}". Quero liberar o acesso à Agenda Inteligente.`)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 inline-flex rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+              >
+                Falar no WhatsApp
+              </a>
+            )}
+          </div>
+        )}
+        {membership && level === "liberado" && <PushPrompt publicKey={vapidPublicKey()} />}
         {support.unread > 0 && (
           <Link
             href="/suporte"
@@ -172,7 +194,7 @@ export default async function PainelLayout({ children }: { children: React.React
       </div>
       </div>
       <div className="print:hidden">
-        {membership && <BottomNav access={access} />}
+        {membership && level !== "bloqueado" && <BottomNav access={access} />}
       </div>
     </div>
   );

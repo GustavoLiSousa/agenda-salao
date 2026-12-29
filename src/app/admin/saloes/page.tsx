@@ -18,10 +18,16 @@ const FILTERS = [
 export default async function AdminSaloes({ searchParams }: { searchParams: Promise<{ f?: string; q?: string; ok?: string; erro?: string }> }) {
   const { f = "", q = "", ok, erro } = await searchParams;
   const { supabase } = await requireAdmin();
-  const [{ data, error }, { data: contact }] = await Promise.all([
+  const [{ data, error }, { data: contact }, { data: limited }] = await Promise.all([
     listRpc<AdminSalon>(supabase, "admin_salons"),
     supabase.from("platform_settings").select("whatsapp").maybeSingle<{ whatsapp: string | null }>(),
+    supabase
+      .from("salon_licenses")
+      .select("salon_id, access_level")
+      .neq("access_level", "liberado")
+      .returns<{ salon_id: string; access_level: string }[]>(),
   ]);
+  const accessOf = new Map((limited ?? []).map((l) => [l.salon_id, l.access_level]));
   const term = q.trim().toLowerCase();
   const rows = (data ?? [])
     .map((s) => ({ s, sit: paymentSituation(s) }))
@@ -106,7 +112,12 @@ export default async function AdminSaloes({ searchParams }: { searchParams: Prom
                     </p>
                     <p>vence {fmtDate(s.next_due)}</p>
                   </div>
-                  <Badge className={TONE[sit.tone]}>{sit.label}</Badge>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge className={TONE[sit.tone]}>{sit.label}</Badge>
+                    {accessOf.has(s.id) && (
+                      <Badge className={TONE.red}>{accessOf.get(s.id) === "bloqueado" ? "Bloqueado" : "Restrito"}</Badge>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}

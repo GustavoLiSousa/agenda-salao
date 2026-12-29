@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getSalonAccess } from "@/lib/access";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { can, type Permission } from "@/lib/permissions";
 import type { Salon } from "@/lib/types";
@@ -48,10 +49,17 @@ export const isPlatformAdmin = cache(async () => {
   return !!data;
 });
 
-/** Igual ao requireUser, mas exige já ter um salão. O administrador sem salão vai para a área dele. */
-export async function requireSalon() {
+/**
+ * Igual ao requireUser, mas exige já ter um salão. O administrador sem salão vai para a área dele.
+ * Salão com acesso restrito ou bloqueado pelo administrador não passa daqui, nem nas ações que gravam;
+ * só a consulta da agenda (`readOnlyOk`) abre no restrito.
+ */
+export async function requireSalon({ readOnlyOk = false }: { readOnlyOk?: boolean } = {}) {
   const ctx = await requireUser();
   if (!ctx.membership) redirect((await isPlatformAdmin()) ? "/admin" : "/painel/novo-salao");
+  const { level } = await getSalonAccess(ctx.membership.salon.id);
+  if (level === "bloqueado") redirect("/painel/suspenso");
+  if (level === "restrito" && !readOnlyOk) redirect("/painel/agenda");
   return { ...ctx, membership: ctx.membership };
 }
 

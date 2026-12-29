@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { bookingOpen } from "@/lib/access";
+import { BookingUnavailable } from "@/components/booking-unavailable";
 import { salonHasFeature } from "@/lib/plan-public";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -30,10 +32,12 @@ export default async function AssistentePage({ params }: { params: Promise<{ slu
       slug: string;
       name: string;
       logo_url: string | null;
+      whatsapp?: string | null;
       guest_booking?: boolean;
       auto_waitlist?: boolean;
     }>();
   if (!salon) notFound();
+  if (!(await bookingOpen(salon.id))) return <BookingUnavailable salon={salon} />;
 
   // Sempre com a conta aberta: o link costuma chegar pelo WhatsApp
   const {
