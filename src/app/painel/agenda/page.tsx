@@ -7,6 +7,7 @@ import { DayExpander } from "@/components/day-expander";
 import { RememberView } from "@/components/remember-view";
 import { Avatar, Notice } from "@/components/ui";
 import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
+import { getSalonAccess } from "@/lib/access";
 import { can } from "@/lib/permissions";
 import { hasFeature } from "@/lib/plans";
 import { getSalonPlan, requireSalon } from "@/lib/session";
@@ -17,6 +18,7 @@ import { buildTimeline, fromMin, minutesInDay, toMin, type Busy, type Segment } 
 import { PREFS_COLUMNS, PrefsBadges, type ClientPrefs } from "@/lib/preferences";
 import { removeFreeSlot, removeWalkIn, restoreBlock, setStatus } from "./actions";
 import { BaixaForm } from "./baixa-form";
+import { AgendaConsulta } from "./consulta";
 import { loadPayments, loadPending, paidLabel, PAYMENT_COLUMNS, type Payment } from "@/lib/caixa";
 
 export const metadata = { title: "Agenda | Agenda Inteligente" };
@@ -119,7 +121,10 @@ export default async function AgendaPage({
   }>;
 }) {
   const q = await searchParams;
-  const { supabase, membership } = await requireSalon();
+  const { supabase, membership } = await requireSalon({ readOnlyOk: true });
+  // acesso restrito pelo administrador: só consulta, sem nenhum botão que grava
+  if ((await getSalonAccess(membership.salon.id)).level !== "liberado")
+    return <AgendaConsulta supabase={supabase} membership={membership} data={q.data} />;
   const salon = membership.salon;
   const tz = salon.timezone;
   const today = todayIn(tz);

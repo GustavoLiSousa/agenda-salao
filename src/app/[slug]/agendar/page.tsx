@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { salonFeatures } from "@/lib/plan-public";
+import { bookingOpen } from "@/lib/access";
+import { BookingUnavailable } from "@/components/booking-unavailable";
 import { accountPhone, cleanPhone } from "@/lib/phone";
 import { notFound, redirect } from "next/navigation";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
@@ -39,6 +41,7 @@ export default async function AgendarPage({
     const { data } = await supabase.rpc("appointment_by_token", { p_token: remarcar }).maybeSingle<Reschedule>();
     if (data?.status === "confirmed") reschedule = data;
   }
+  if (!reschedule && !(await bookingOpen(salon.id))) return <BookingUnavailable salon={salon} />;
   const guest = !user && !reschedule && salon.guest_booking === true;
   if (!user && !reschedule && !guest) {
     const back = new URLSearchParams();

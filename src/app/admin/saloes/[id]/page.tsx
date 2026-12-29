@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { Badge, Button, Card, Field, Notice, PageHeader, Select } from "@/components/ui";
 import { TONE, fmtDate, fmtDateTime, type AdminSalon, listRpc } from "@/lib/admin";
+import type { AccessLevel } from "@/lib/access";
 import { formatPhone, formatPrice, whatsappLink } from "@/lib/format";
 import { CYCLES, LICENSE_STATUS, paymentSituation, todayBR } from "@/lib/license";
 import { PERMISSIONS } from "@/lib/permissions";
 import { requireAdmin } from "@/lib/session";
 import { featureLabel, type Plan } from "@/lib/plans";
 import { PlanPicker } from "./plan-picker";
+import { AccessCard } from "./access-card";
 import { deletePayment, registerPayment, saveLicense, savePlanAssignment, setDomainStatus } from "../actions";
 
 export const metadata = { title: "Salão | Administração" };
@@ -17,6 +19,9 @@ const OK: Record<string, string> = {
   licenca: "Licença salva.",
   pagamento: "Pagamento registrado. O vencimento foi para o próximo ciclo.",
   apagado: "Pagamento apagado. Se precisar, ajuste o vencimento na licença.",
+  "acesso-liberado": "Acesso liberado. O salão voltou a usar tudo, como estava.",
+  "acesso-restrito": "Salão restrito. O link não aceita agendamentos novos e a agenda ficou só para consulta.",
+  "acesso-bloqueado": "Salão bloqueado. Dono e equipe só veem a tela de acesso suspenso.",
   plano: "Plano e implantação salvos.",
   dominio: "Endereço próprio ativado.",
   "dominio-pendente": "Endereço próprio voltou para pendente.",
@@ -33,7 +38,7 @@ export default async function AdminSalao({
 }) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { supabase } = await requireAdmin();
-  const [{ data: salons }, { data: payments }, { data: plans }] = await Promise.all([
+  const [{ data: salons }, { data: payments }, { data: plans }, { data: access }] = await Promise.all([
     listRpc<AdminSalon>(supabase, "admin_salons"),
     supabase
       .from("license_payments")
@@ -43,6 +48,11 @@ export default async function AdminSalao({
       .limit(50)
       .returns<Payment[]>(),
     supabase.from("plans").select("*").order("sort_order").returns<Plan[]>(),
+    supabase
+      .from("salon_licenses")
+      .select("access_level, access_changed_at")
+      .eq("salon_id", id)
+      .maybeSingle<{ access_level: AccessLevel; access_changed_at: string | null }>(),
   ]);
   const s = (salons ?? []).find((x) => x.id === id);
   if (!s) notFound();
@@ -62,6 +72,8 @@ export default async function AdminSalao({
       />
       {q.ok && OK[q.ok] && <Notice kind="success">{OK[q.ok]}</Notice>}
       {q.erro && <Notice kind="error">{q.erro}</Notice>}
+
+      <AccessCard salonId={s.id} level={access?.access_level ?? "liberado"} since={access?.access_changed_at ?? null} />
 
       <div className="grid gap-5 md:grid-cols-2">
         <Card>

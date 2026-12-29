@@ -4,6 +4,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 import { formatDuration, formatPrice, whatsappLink } from "@/lib/format";
 import type { Professional, Salon, Service } from "@/lib/types";
 import { InstallApp } from "@/components/install-app";
+import { bookingOpen } from "@/lib/access";
 import { salonFeatures } from "@/lib/plan-public";
 import { AppLoginGate } from "@/components/app-login-gate";
 import { SectionNav } from "@/components/section-nav";
@@ -80,6 +81,7 @@ export default async function SalonPage({
   const professionals = professionalsData as unknown as Professional[] | null;
 
   const has = await salonFeatures(salon.id);
+  const canBook = await bookingOpen(salon.id);
   const showReviews = has("avaliacoes");
   const { data: pkgData } = await supabase
     .from("packages")
@@ -696,6 +698,7 @@ export default async function SalonPage({
       {/* Botão fixo */}
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200/80 bg-[#f7f5f2]/90 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
         <div className="mx-auto flex max-w-2xl gap-2">
+          {canBook ? (
           <Link
             href={`/${salon.slug}/assistente`}
             className={`flex flex-1 items-center justify-center rounded-2xl py-4 text-base font-semibold shadow-lg transition active:scale-[0.99] ${
@@ -707,6 +710,11 @@ export default async function SalonPage({
           >
             Agendar horário
           </Link>
+          ) : (
+            <p className="flex-1 py-3 text-center text-sm font-medium text-stone-600 dark:text-stone-300">
+              Agendamento online indisponível no momento. Horários já marcados continuam valendo.
+            </p>
+          )}
         </div>
       </div>
     </main>
